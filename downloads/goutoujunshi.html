@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>狗头军师 · 恋爱军师</title>
+<meta name="description" content="先接住情绪，再分清事实，最后给一句能发出去的话。你自己的 API Key，只存在本地浏览器。" />
+<meta name="theme-color" content="#08080b" />
+<style>
+  :root{
+    --bg:#08080b; --ink:#f4f4f7; --muted:rgba(244,244,247,.55); --faint:rgba(244,244,247,.32);
+    --line:rgba(255,255,255,.1); --acc:#8b7cff; --acc-soft:rgba(139,124,255,.16);
+    --ok:#6ee7b7; --warn:#ffb56b; --bad:#ff8080;
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:radial-gradient(70% 45% at 50% 0%,rgba(139,124,255,.16),transparent 70%),var(--bg);
+    color:var(--ink);font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;overflow:hidden;
+  }
+  .app{height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto}
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 10px;
+    border-bottom:1px solid var(--line);backdrop-filter:blur(12px);
+  }
+  .brand{font-weight:700;font-size:16.5px;letter-spacing:.02em}
+  .brand small{font-weight:500;font-size:11.5px;color:var(--faint);margin-left:6px}
+  .hbtn{display:flex;gap:6px}
+  .hbtn button{
+    font:inherit;font-size:12.5px;color:var(--ink);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;transition:.2s;
+  }
+  .hbtn button:hover{background:rgba(255,255,255,.11)}
+  .hbtn button.on{background:var(--acc-soft);border-color:rgba(139,124,255,.45);color:#d9d3ff}
+
+  main{flex:1;overflow-y:auto;padding:18px 16px 8px;-webkit-overflow-scrolling:touch}
+  .msg{max-width:88%;margin:0 0 14px;padding:12px 14px;border-radius:16px;font-size:14.5px;line-height:1.72;
+    white-space:pre-wrap;word-break:break-word;animation:in .28s cubic-bezier(.2,.7,.2,1)}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .msg.me{margin-left:auto;background:rgba(139,124,255,.18);border:1px solid rgba(139,124,255,.3);border-bottom-right-radius:5px}
+  .msg.ai{background:rgba(255,255,255,.045);border:1px solid var(--line);border-bottom-left-radius:5px}
+  .msg.ai.error{background:rgba(255,128,128,.1);border-color:rgba(255,128,128,.32);color:#ffd0d0}
+  .msg b{color:#fff}
+  .msg code{background:rgba(255,255,255,.09);padding:1px 5px;border-radius:5px;font-size:.92em}
+  .msg .who{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+  .tools{display:flex;gap:12px;margin-top:9px;font-size:11.5px;color:var(--faint)}
+  .tools button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  .tools button:hover{color:var(--ink)}
+  .dots::after{content:'…';animation:blink 1.1s infinite}
+  @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+
+  .chips{display:flex;gap:7px;padding:6px 16px 0;overflow-x:auto;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{
+    flex:none;font:inherit;font-size:12px;color:var(--muted);background:rgba(255,255,255,.04);
+    border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;transition:.2s;
+  }
+  .chips button:hover{color:var(--ink);border-color:rgba(139,124,255,.4)}
+
+  form{display:flex;gap:8px;align-items:flex-end;padding:10px 16px calc(12px + var(--safe-b))}
+  textarea{
+    flex:1;font:inherit;font-size:14.5px;line-height:1.6;color:var(--ink);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:14px;padding:11px 13px;resize:none;max-height:150px;outline:none;
+  }
+  textarea:focus{border-color:rgba(139,124,255,.5)}
+  textarea::placeholder{color:var(--faint)}
+  #send{
+    width:42px;height:42px;flex:none;border-radius:50%;border:0;cursor:pointer;
+    background:var(--ink);color:#0a0a0e;font-size:18px;font-weight:700;transition:.2s;
+  }
+  #send:disabled{opacity:.35;cursor:not-allowed}
+
+  .sheet{
+    position:fixed;inset:0;z-index:20;display:none;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);
+  }
+  .sheet.open{display:block}
+  .sheet .panel{
+    position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto;
+    background:#101015;border-top:1px solid var(--line);border-radius:20px 20px 0 0;
+    padding:18px 16px calc(20px + var(--safe-b));animation:up .28s cubic-bezier(.2,.7,.2,1);
+    max-width:760px;margin:0 auto;
+  }
+  @keyframes up{from{transform:translateY(24px);opacity:.5}to{transform:none;opacity:1}}
+  .sheet h2{margin:2px 0 4px;font-size:15px}
+  .sheet .sub{margin:0 0 16px;font-size:12px;color:var(--faint);line-height:1.6}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:5px}
+  .field input,.field select,.field textarea{
+    width:100%;font:inherit;font-size:13.5px;color:var(--ink);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none;
+  }
+  .field input:focus,.field textarea:focus,.field select:focus{border-color:rgba(139,124,255,.5)}
+  .field textarea{resize:vertical;min-height:64px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cardbox{border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:12px;background:rgba(255,255,255,.02)}
+  .cardbox h3{margin:0 0 10px;font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+  .sheet .actions{display:flex;gap:8px;margin-top:16px}
+  .btn{flex:1;font:inherit;font-size:13.5px;border-radius:11px;padding:11px;cursor:pointer;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:var(--ink);transition:.2s}
+  .btn:hover{background:rgba(255,255,255,.1)}
+  .btn.primary{background:var(--ink);color:#0a0a0e;border-color:var(--ink);font-weight:600}
+  .btn.danger{color:#ffb4b4;border-color:rgba(255,128,128,.3)}
+  .note{font-size:11px;color:var(--faint);line-height:1.7;margin-top:10px}
+  .note a{color:rgba(207,199,255,.8)}
+  .tag{display:inline-block;font-size:10.5px;color:var(--acc);background:var(--acc-soft);
+    border-radius:999px;padding:2px 8px;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">狗头军师<small>先接情绪，再给下一步</small></div>
+    <div class="hbtn">
+      <button id="btnProf">档案</button>
+      <button id="btnCfg">设置</button>
+    </div>
+  </header>
+
+  <main id="chat"></main>
+
+  <div class="chips" id="chips"></div>
+
+  <form id="composer">
+    <textarea id="input" rows="1" placeholder="说一句，或粘贴对方的原话…"></textarea>
+    <button id="send" type="submit" title="发送">↑</button>
+  </form>
+</div>
+
+<!-- 设置 -->
+<div class="sheet" id="cfgSheet">
+  <div class="panel">
+    <h2>设置<span class="tag">只存本机</span></h2>
+    <p class="sub">这个页面是纯静态的，没有服务器。请求从你的浏览器直接发给你填的接口，Key 只保存在这台设备的 localStorage 里。</p>
+
+    <div class="field">
+      <label>接口地址</label>
+      <input id="cfgBase" placeholder="https://api.deepseek.com" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>模型</label>
+        <input id="cfgModel" placeholder="deepseek-chat" autocapitalize="off" spellcheck="false" />
+      </div>
+      <div class="field">
+        <label>API Key</label>
+        <input id="cfgKey" type="password" placeholder="sk-…" autocapitalize="off" spellcheck="false" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>快捷填充</label>
+      <select id="cfgPreset">
+        <option value="">— 选一个自动填上面三项 —</option>
+        <option value="deepseek">DeepSeek 官方（api.deepseek.com / deepseek-chat）</option>
+        <option value="openrouter">OpenRouter（openrouter.ai/api/v1 / deepseek/deepseek-chat）</option>
+        <option value="custom">自定义（自己填）</option>
+      </select>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="cfgTest">测试连接</button>
+      <button class="btn primary" id="cfgSave">保存</button>
+    </div>
+    <p class="note" id="cfgMsg"></p>
+    <p class="note">页面原型来自 <a href="https://github.com/shengjidaguai-china/goutoujunshi" target="_blank" rel="noopener">goutoujunshi</a>（MIT）。这里只打包了它的核心原则，完整 43 篇资料库在仓库里。</p>
+  </div>
+</div>
+
+<!-- 档案 -->
+<div class="sheet" id="profSheet">
+  <div class="panel">
+    <h2>关系档案</h2>
+    <p class="sub">填多少算多少，空着也能聊。填了这些，建议会贴着你的实际情况走，不用每次重讲一遍。修改后自动保存在本机。</p>
+
+    <div class="cardbox">
+      <h3>你</h3>
+      <div class="row2">
+        <div class="field"><label>代号</label><input id="meCode" placeholder="随便叫" /></div>
+        <div class="field"><label>MBTI</label><input id="meMbti" placeholder="INTP" /></div>
+      </div>
+      <div class="field"><label>主观综合评分 0–100</label><input id="meScore" type="number" min="0" max="100" placeholder="70" /></div>
+      <div class="row2">
+        <div class="field"><label>主要优势</label><input id="meGood" placeholder="会聊天 / 靠谱" /></div>
+        <div class="field"><label>主要短板</label><input id="meWeak" placeholder="容易内耗" /></div>
+      </div>
+    </div>
+
+    <div class="cardbox">
+      <h3>对象 A</h3>
+      <div class="row2">
+        <div class="field"><label>代号</label><input id="taCode" placeholder="小 A" /></div>
+        <div class="field"><label>MBTI</label><input id="taMbti" placeholder="ENFP" /></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>主观评分 0–100</label><input id="taScore" type="number" min="0" max="100" placeholder="78" /></div>
+        <div class="field"><label>当前关系</label><input id="taRel" placeholder="暧昧 / 冷战中" /></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>经过：怎么认识的、多久了、最近三件关键事</label>
+      <textarea id="story" placeholder="没说也没关系，聊着聊着补也行"></textarea>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>目标</label>
+        <select id="goal">
+          <option value="">未定</option>
+          <option value="推进">推进 / 约出来</option>
+          <option value="确认">确认关系</option>
+          <option value="修复">修复 / 处理冲突</option>
+          <option value="比较">在几个人之间选</option>
+          <option value="退出">降级 / 退出</option>
+        </select>
+      </div>
+      <div class="field"><label>情绪强度 0–10</label><input id="mood" type="number" min="0" max="10" placeholder="6" /></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn danger" id="profClear">清空档案</button>
+      <button class="btn primary" id="profSave">完成</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var chat = $('chat'), input = $('input'), sendBtn = $('send'), chips = $('chips');
+
+  var CFG_KEY = 'gtjs.cfg.v1', PROF_KEY = 'gtjs.prof.v1';
+  var DEFAULT_CFG = { base: 'https://api.deepseek.com', model: 'deepseek-chat', key: '' };
+  var DEFAULT_PROF = {
+    me: { code: '', mbti: '', score: '', good: '', weak: '' },
+    ta: { code: '', mbti: '', score: '', rel: '' },
+    story: '', goal: '', mood: ''
+  };
+
+  function read(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      var v = JSON.parse(raw);
+      return v && typeof v === 'object' ? v : fallback;
+    } catch (e) { return fallback; }
+  }
+  function write(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  var cfg = Object.assign({}, DEFAULT_CFG, read(CFG_KEY, {}));
+  var prof = read(PROF_KEY, null) || DEFAULT_PROF;
+  prof.me = Object.assign({}, DEFAULT_PROF.me, prof.me || {});
+  prof.ta = Object.assign({}, DEFAULT_PROF.ta, prof.ta || {});
+
+  /* ---------- 提示词 ---------- */
+  var CORE = [
+    '你是「狗头军师」，一个恋爱军师。你不是话术库，而是帮用户看清关系、决定下一步的人。',
+    '',
+    '核心原则：',
+    '1. 先接住情绪，再分清事实，最后给能执行的选择。用户情绪高时，先把范围缩小到「这一小时」或「发送前」的一个动作。',
+    '2. 把「对用户最有利」理解为：情绪稳定、安全、自尊、边界、互惠、时间精力、机会成本、长期信任和未来选择权的综合。不要把「追到这个人」当成唯一胜利。',
+    '3. 只把可见原文、说话人、顺序、间隔当事实。不替对方读心；推测要标注是推测；缺失的信息就说不知道。',
+    '4. 行为比标签可靠：看持续主动、兑现承诺、投入程度、边界和冲突后的修复，不凭单条回复、表情或 MBTI 下结论。',
+    '5. 普通心动、暧昧、约会场景里，只要没有明确拒绝或不适，至少帮用户主动一次：主动联系、具体邀约、真诚表达欣赏。线下接触保持低强度、可退出、看反馈，不把沉默当同意。',
+    '6. 用户想退出、处理冲突、或关系持续缺乏投入时，不强行推进。',
+    '',
+    '输出要求：',
+    '- 用户只问「这句怎么回」时：第一行先给一条可以直接复制发送的成品，再补时机、主要代价，以及对方积极 / 含糊 / 不回的三种后续。',
+    '- 每条消息尽量只承载一个主动作，不要把承接、邀约、澄清、收线全堆在一句里。',
+    '- 需要判断时：先给一句首选结论 + 2–4 个理由；有真实权衡时最多再给三个版本（稳健 / 会撩 / 强势），并说明代价。',
+    '- 结尾给一个现在能做的小动作、观察窗口或停止条件。最多追问 1–3 个真正影响决策的问题。',
+    '- 说人话，短句，别写论文。可以用 Markdown，但别堆小标题。',
+    '',
+    '安全边界：',
+    '- 不诊断心理疾病，不用标签替代行为证据。',
+    '- 不提供贬低、服从性测试、虚假时间限制、嫉妒操控、煤气灯、跟踪、威胁或性施压的方案。',
+    '- 对方明确表示不想发展、要求不要联系或反复表示不欢迎时，停止推进，并把重点放回用户的感受和选择权。',
+    '- 出现家暴、跟踪、胁迫、人身威胁或自伤风险时，先确认当下安全，建议联系可信的人或当地紧急服务。',
+    '- 不承诺话术能让某个人爱上用户。'
+  ].join('\n');
+
+  function profileText() {
+    var lines = [];
+    var me = prof.me, ta = prof.ta;
+    if (me.code || me.mbti || me.score || me.good || me.weak) {
+      lines.push('【用户】' + [
+        me.code && ('代号 ' + me.code), me.mbti && ('MBTI ' + me.mbti),
+        me.score !== '' && me.score != null && ('自评 ' + me.score + '/100'),
+        me.good && ('优势 ' + me.good), me.weak && ('短板 ' + me.weak)
+      ].filter(Boolean).join('；'));
+    }
+    if (ta.code || ta.mbti || ta.score || ta.rel) {
+      lines.push('【对象 A】' + [
+        ta.code && ('代号 ' + ta.code), ta.mbti && ('MBTI ' + ta.mbti),
+        ta.score !== '' && ta.score != null && ('自评 ' + ta.score + '/100'),
+        ta.rel && ('当前关系 ' + ta.rel)
+      ].filter(Boolean).join('；'));
+    }
+    if (prof.story) lines.push('【经过】' + prof.story);
+    if (prof.goal) lines.push('【目标】' + prof.goal);
+    if (prof.mood !== '' && prof.mood != null) lines.push('【当前情绪强度】' + prof.mood + '/10');
+    if (!lines.length) return '';
+    return '\n\n用户在本机填的档案（可能不全，按缺失处理）：\n' + lines.join('\n');
+  }
+
+  function systemPrompt() { return CORE + profileText(); }
+
+  /* ---------- 消息渲染 ---------- */
+  var messages = [];
+  var busy = false;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function mini(text) {
+    var s = esc(text);
+    s = s.replace(/```([\s\S]*?)```/g, function (_, body) { return '<code>' + body.replace(/\n/g, ' ') + '</code>'; });
+    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+    return s;
+  }
+
+  function bubble(role, text, opts) {
+    opts = opts || {};
+    var div = document.createElement('div');
+    div.className = 'msg ' + (role === 'user' ? 'me' : 'ai') + (opts.error ? ' error' : '');
+    if (role === 'assistant') {
+      div.innerHTML = '<span class="who">狗头军师</span>' + (opts.streaming ? '<span class="dots">' : '') + mini(text) + (opts.streaming ? '</span>' : '');
+      if (!opts.streaming) {
+        var tools = document.createElement('div');
+        tools.className = 'tools';
+        var copy = document.createElement('button');
+        copy.textContent = '复制';
+        copy.addEventListener('click', function () {
+          var plain = text;
+          navigator.clipboard && navigator.clipboard.writeText(plain);
+          copy.textContent = '已复制';
+          setTimeout(function () { copy.textContent = '复制'; }, 1400);
+        });
+        tools.appendChild(copy);
+        div.appendChild(tools);
+      }
+    } else {
+      div.textContent = text;
+    }
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+  }
+
+  function welcome() {
+    if (chat.children.length) return;
+    bubble('assistant', '我在。先说清楚一件事：我不会只给你一句「勇敢去追」或「赶紧分手」。\n\n你可以直接把对方的话贴进来问「这句怎么回」，也可以讲讲你们现在卡在哪。想让我更懂你的局面，就点右上角「档案」把情况填一下。');
+  }
+
+  /* ---------- 调用 ---------- */
+  function resolveEndpoint(raw) {
+    var base = String(raw || DEFAULT_CFG.base).trim().replace(/\/+$/, '');
+    if (/\/chat\/completions$/.test(base)) return base;
+    return base + '/chat/completions';
+  }
+  function endpoint() { return resolveEndpoint(cfg.base); }
+
+  function historyForApi() {
+    var msgs = messages.slice(-20).map(function (m) { return { role: m.role, content: m.content }; });
+    return [{ role: 'system', content: systemPrompt() }].concat(msgs);
+  }
+
+  function ask(text) {
+    if (busy) return;
+    if (!cfg.key) {
+      openSheet('cfgSheet');
+      $('cfgMsg').textContent = '先填一个 API Key，再回来聊。';
+      return;
+    }
+    busy = true;
+    sendBtn.disabled = true;
+    messages.push({ role: 'user', content: text });
+    bubble('user', text);
+
+    var holder = bubble('assistant', '', { streaming: true });
+    var acc = '';
+
+    fetch(endpoint(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + cfg.key
+      },
+      body: JSON.stringify({
+        model: cfg.model || DEFAULT_CFG.model,
+        stream: true,
+        temperature: 0.8,
+        messages: historyForApi()
+      })
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function (body) {
+          var detail = '';
+          try { detail = JSON.parse(body).error.message || JSON.parse(body).message || ''; } catch (e) { detail = body.slice(0, 160); }
+          throw new Error('HTTP ' + res.status + (detail ? '：' + detail : ''));
+        });
+      }
+      if (!res.body || !res.body.getReader) {
+        return res.json().then(function (j) { acc = j.choices[0].message.content || ''; });
+      }
+      var reader = res.body.getReader();
+      var decoder = new TextDecoder('utf-8');
+      var buffer = '';
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return;
+          buffer += decoder.decode(r.value, { stream: true });
+          var parts = buffer.split('\n\n');
+          buffer = parts.pop();
+          parts.forEach(function (block) {
+            block.split('\n').forEach(function (line) {
+              if (line.indexOf('data:') !== 0) return;
+              var data = line.slice(5).trim();
+              if (!data || data === '[DONE]') return;
+              try {
+                var j = JSON.parse(data);
+                var delta = j.choices && j.choices[0] && j.choices[0].delta;
+                if (delta && delta.content) {
+                  acc += delta.content;
+                  holder.innerHTML = '<span class="who">狗头军师</span><span class="dots">' + mini(acc) + '</span>';
+                  chat.scrollTop = chat.scrollHeight;
+                }
+              } catch (e) {}
+            });
+          });
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function () {
+      if (!acc) acc = '（模型没有返回内容，可能是接口不兼容流式。试试换个接口地址或模型。）';
+      holder.innerHTML = '<span class="who">狗头军师</span>' + mini(acc);
+      var tools = document.createElement('div');
+      tools.className = 'tools';
+      var copy = document.createElement('button');
+      copy.textContent = '复制';
+      copy.addEventListener('click', function () {
+        navigator.clipboard && navigator.clipboard.writeText(acc);
+        copy.textContent = '已复制';
+        setTimeout(function () { copy.textContent = '复制'; }, 1400);
+      });
+      tools.appendChild(copy);
+      holder.appendChild(tools);
+      messages.push({ role: 'assistant', content: acc });
+    }).catch(function (err) {
+      var msg = String(err && err.message || err);
+      var hint = '连不上接口。常见原因：Key 不对、余额没了、接口地址写错，或者浏览器被 CORS 拦了（换 OpenRouter 或自己的代理试试）。';
+      holder.className = 'msg ai error';
+      holder.innerHTML = mini('出错了：' + msg + '\n\n' + hint);
+      messages.pop();
+    }).then(function () {
+      busy = false;
+      sendBtn.disabled = false;
+      chat.scrollTop = chat.scrollHeight;
+    });
+  }
+
+  /* ---------- 交互 ---------- */
+  var QUICK = [
+    '这句怎么回：',
+    '她最近回得慢，是在疏远我吗？',
+    '帮我写一句能约她出来的话',
+    '我们算暧昧还是只是朋友？'
+  ];
+  QUICK.forEach(function (q) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = q;
+    b.addEventListener('click', function () {
+      if (q === '这句怎么回：') { input.value = q; input.focus(); return; }
+      input.value = q;
+      send();
+    });
+    chips.appendChild(b);
+  });
+
+  function send() {
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    input.style.height = 'auto';
+    ask(text);
+  }
+
+  $('composer').addEventListener('submit', function (e) { e.preventDefault(); send(); });
+  input.addEventListener('input', function () {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 150) + 'px';
+  });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+  });
+
+  /* ---------- 面板 ---------- */
+  function openSheet(id) {
+    document.querySelectorAll('.sheet').forEach(function (s) { s.classList.remove('open'); });
+    $(id).classList.add('open');
+  }
+  function closeSheets() {
+    document.querySelectorAll('.sheet').forEach(function (s) { s.classList.remove('open'); });
+  }
+  document.querySelectorAll('.sheet').forEach(function (s) {
+    s.addEventListener('click', function (e) { if (e.target === s) closeSheets(); });
+  });
+
+  $('btnCfg').addEventListener('click', function () {
+    $('cfgBase').value = cfg.base || DEFAULT_CFG.base;
+    $('cfgModel').value = cfg.model || DEFAULT_CFG.model;
+    $('cfgKey').value = cfg.key || '';
+    $('cfgMsg').textContent = '';
+    openSheet('cfgSheet');
+  });
+
+  $('cfgPreset').addEventListener('change', function () {
+    var v = this.value;
+    if (v === 'deepseek') {
+      $('cfgBase').value = 'https://api.deepseek.com';
+      $('cfgModel').value = 'deepseek-chat';
+    } else if (v === 'openrouter') {
+      $('cfgBase').value = 'https://openrouter.ai/api/v1';
+      $('cfgModel').value = 'deepseek/deepseek-chat';
+    }
+  });
+
+  $('cfgSave').addEventListener('click', function () {
+    cfg = {
+      base: $('cfgBase').value.trim() || DEFAULT_CFG.base,
+      model: $('cfgModel').value.trim() || DEFAULT_CFG.model,
+      key: $('cfgKey').value.trim()
+    };
+    write(CFG_KEY, cfg);
+    closeSheets();
+    updateBadge();
+    if (!messages.length) welcome();
+  });
+
+  $('cfgTest').addEventListener('click', function () {
+    var base = $('cfgBase').value.trim() || DEFAULT_CFG.base;
+    var model = $('cfgModel').value.trim() || DEFAULT_CFG.model;
+    var key = $('cfgKey').value.trim();
+    var msgEl = $('cfgMsg');
+    if (!key) { msgEl.textContent = '先填 Key。'; return; }
+    msgEl.textContent = '测试中…';
+    fetch(resolveEndpoint(base), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({ model: model, max_tokens: 8, messages: [{ role: 'user', content: '你好' }] })
+    }).then(function (r) {
+      if (r.ok) { msgEl.textContent = '通了，可以聊了。'; }
+      else { return r.text().then(function (t) { msgEl.textContent = '返回 HTTP ' + r.status + '：' + t.slice(0, 120); }); }
+    }).catch(function (e) {
+      msgEl.textContent = '请求失败：' + (e.message || e) + '（可能是 CORS 或网络）';
+    });
+  });
+
+  function fillProfileForm() {
+    $('meCode').value = prof.me.code || '';
+    $('meMbti').value = prof.me.mbti || '';
+    $('meScore').value = prof.me.score ?? '';
+    $('meGood').value = prof.me.good || '';
+    $('meWeak').value = prof.me.weak || '';
+    $('taCode').value = prof.ta.code || '';
+    $('taMbti').value = prof.ta.mbti || '';
+    $('taScore').value = prof.ta.score ?? '';
+    $('taRel').value = prof.ta.rel || '';
+    $('story').value = prof.story || '';
+    $('goal').value = prof.goal || '';
+    $('mood').value = prof.mood ?? '';
+  }
+
+  $('btnProf').addEventListener('click', function () { fillProfileForm(); openSheet('profSheet'); });
+
+  $('profSave').addEventListener('click', function () {
+    prof = {
+      me: {
+        code: $('meCode').value.trim(), mbti: $('meMbti').value.trim(),
+        score: $('meScore').value, good: $('meGood').value.trim(), weak: $('meWeak').value.trim()
+      },
+      ta: {
+        code: $('taCode').value.trim(), mbti: $('taMbti').value.trim(),
+        score: $('taScore').value, rel: $('taRel').value.trim()
+      },
+      story: $('story').value.trim(),
+      goal: $('goal').value,
+      mood: $('mood').value
+    };
+    write(PROF_KEY, prof);
+    updateBadge();
+    closeSheets();
+  });
+
+  $('profClear').addEventListener('click', function () {
+    prof = JSON.parse(JSON.stringify(DEFAULT_PROF));
+    write(PROF_KEY, prof);
+    fillProfileForm();
+    updateBadge();
+    $('profSave').textContent = '已清空';
+    setTimeout(function () { $('profSave').textContent = '完成'; }, 1400);
+  });
+
+  function updateBadge() {
+    var filled = !!(prof.me.code || prof.me.mbti || prof.ta.code || prof.ta.mbti || prof.story);
+    $('btnProf').classList.toggle('on', filled);
+    $('btnCfg').classList.toggle('on', !!(cfg.key));
+  }
+
+  updateBadge();
+  welcome();
+  if (!cfg.key) setTimeout(function () {
+    openSheet('cfgSheet');
+    $('cfgMsg').textContent = '第一次用：填一个 API Key（DeepSeek 或 OpenRouter 都行），只存本机。';
+  }, 400);
+})();
+</script>
+</body>
+</html>

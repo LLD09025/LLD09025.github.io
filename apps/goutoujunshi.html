@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>狗头军师 · 爱偷懒的端</title>
+<meta name="description" content="先接住情绪，再分清事实，最后给一句能发出去的话。填上你的 API Key 就能用的恋爱军师，纯单文件网页。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="狗头军师 · 爱偷懒的端" />
+<meta property="og:description" content="不只替你回消息，帮你看清关系、判断局势、决定下一步。" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon violet" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M20.5 4.5H3.5v11h8l4.5 4v-4h4.5v-11Z"/><path d="M8 8.5h8M8 12h5"/></svg>
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · 网页工具</span>
+      <h1>狗头军师</h1>
+      <div class="meta">
+        <span>v1.0</span><span>Web</span><span>28 KB</span><span>2026-11-28 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="lede" style="margin:0 0 22px;color:rgba(244,244,247,.62);line-height:1.85;font-size:14.5px">
+    先接住情绪，再分清事实，最后给一句能发出去的话。不是话术库，也不替你读心——它帮你看清这段关系在哪、下一步走不走。
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="../downloads/goutoujunshi.html">
+      打开狗头军师
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#how">
+      怎么用
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      大多数恋爱建议只有两个答案：「勇敢去追」或「赶紧分手」。中间那些真实的纠结——她到底是在忙还是不想理我、这句话是不是我说的太满了、值不值得再主动一次——没人认真回答。
+    </p>
+    <p>
+      <strong>狗头军师</strong>原本是 GitHub 上的一个 AI 技能包（43 篇关系资料 + 一套分析流程，MIT 协议）。我把它最核心的那部分压进了一个网页：不用装 App，不用注册，填上你自己的模型 Key 就能聊。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i>「这句怎么回」——第一行直接给一条能复制发送的成品，再补时机和对方可能的三种反应</li>
+      <li><i></i>把已知事实、合理推测、还不知道的分开摆，不拿单条回复替人定性</li>
+      <li><i></i>算互惠、可靠、现实条件、机会成本和退出成本，而不是只算「怎么追到」</li>
+      <li><i></i>档案只填一次：MBTI、自评、关系阶段、经过、目标、情绪强度，之后每次都带着背景说话</li>
+      <li><i></i>尊重拒绝和边界，不提供贬低、PUA、跟踪、性施压那套方案</li>
+      <li><i></i>纯单文件，无后端、无统计、无账号；Key 只存在你自己的浏览器里</li>
+    </ul>
+  </section>
+
+  <section id="how">
+    <h2><span class="n">03</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>点上面的「打开狗头军师」，第一次会弹出设置：选 DeepSeek 或 OpenRouter，把 API Key 填进去、点「测试连接」。</span></li>
+      <li><b>2</b><span>想让它更懂你的局面，就点右上角「档案」，把你自己、对象、经过、目标填一下；懒得填也能直接聊。</span></li>
+      <li><b>3</b><span>把对方的话贴进输入框问「这句怎么回」，或者直接说「她最近回得慢，是在疏远我吗」。</span></li>
+    </ol>
+    <p class="hint">
+      Key 从哪来：<a href="https://platform.deepseek.com/" target="_blank" rel="noopener">DeepSeek 开放平台</a>注册后创建，按量计费，聊一次通常几分钱到几毛钱；
+      <a href="https://openrouter.ai/" target="_blank" rel="noopener">OpenRouter</a> 也行，它允许浏览器直接调用。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>隐私和限制</h2>
+    <ul class="feats">
+      <li><i></i>没有服务器：请求从你的浏览器直接发给你填的接口地址，我不经手你的聊天内容</li>
+      <li><i></i>Key 和档案只存在 localStorage，换个浏览器就没了；清浏览器数据也会清掉</li>
+      <li><i></i>必须在网页里用（https 页面），直接双击本地文件会被浏览器的跨域策略拦住</li>
+      <li><i></i>它给的是建议，不是判决；重要的事自己判断，涉及安全风险请先保人身安全</li>
+    </ul>
+    <p class="notice" style="margin-top:16px">
+      页面里只打包了军师的核心原则，完整的 43 篇资料库、长期记忆和聊天导出分析在源码仓库：
+      <a href="https://github.com/shengjidaguai-china/goutoujunshi" target="_blank" rel="noopener">shengjidaguai-china/goutoujunshi</a>（MIT）。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-28</time><span>v1.0 第一版：单文件、自带档案、支持 DeepSeek / OpenRouter</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

@@ -20,7 +20,8 @@ site/
 ├── assets/tool.css         介绍页共用的样式
 ├── downloads/
 │   ├── moyu-timer.html     摸鱼计时器（示例，可直接下载的网页小工具）
-│   └── word-count.html     码字统计（示例，可直接下载的网页小工具）
+│   ├── word-count.html     码字统计（示例，可直接下载的网页小工具）
+│   └── goutoujunshi.html   狗头军师（需要自己填模型 API Key，纯前端）
 └── README.md               这份说明
 ```
 

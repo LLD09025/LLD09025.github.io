@@ -1086,7 +1086,7 @@ function cardHTML(app, i) {
       <h3>${app.page ? `<a class="ttl" href="${app.page}">${app.name}</a>` : app.name} <em>${app.version}</em></h3>
       <p>${app.desc}</p>
       <div class="foot">
-        <span class="meta">${app.size} · ${app.date}${dlCount ? ` · 已下载 <b class="dl-num"${app.dlParts ? ` title="各版本：${app.dlParts.join(' / ')}"` : ''}>${dlCount}</b> 次` : ''}</span>
+        <span class="meta">${app.size} · ${app.date}${dlCount === 0 || dlCount ? ` · 已下载 <b class="dl-num"${app.dlParts ? ` title="各版本：${app.dlParts.join(' / ')}"` : ''}>${dlCount}</b> 次` : ''}</span>
         ${app.page ? `<a class="dl ghost" href="${app.page}">介绍</a>` : ''}
         ${btn}
       </div>

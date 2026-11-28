@@ -10,9 +10,13 @@
 site/
 ├── index.html              主页（样式、动效、软件列表都在这一个文件里）
 ├── legal.html              免责声明 / 隐私政策 / 使用条款 / 版权许可
-├── apps/                   每个软件的介绍页（带在线预览 iframe）
-│   ├── moyu-timer.html
-│   └── word-count.html
+├── apps/                   每个软件的介绍页
+│   ├── moyu-timer.html     网页工具（带 iframe 在线预览）
+│   ├── word-count.html     网页工具（带 iframe 在线预览）
+│   ├── xiaoyu.html         安卓：小鱼
+│   ├── sherlock.html       安卓：夏洛克
+│   └── folia.html          安卓：Folia 背屏版
+├── assets/apps/            各应用的图标与截图（从 APK 里抠出来的真实图标）
 ├── assets/tool.css         介绍页共用的样式
 ├── downloads/
 │   ├── moyu-timer.html     摸鱼计时器（示例，可直接下载的网页小工具）

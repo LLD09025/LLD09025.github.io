@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>404 · 这条鱼游走了 · 爱偷懒的端</title>
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#08080b" />
+<link rel="icon" href="assets/favicon.png" />
+<style>
+  :root{--bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.58);--faint:rgba(244,244,247,.34);
+    --line:rgba(255,255,255,.09);--violet:#8b7cff;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",ui-serif,Georgia,serif;
+    --ease-out:cubic-bezier(.22,1,.36,1)}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--bg);color:var(--ink);
+    font:16px/1.7 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;
+    background-image:radial-gradient(60% 45% at 50% 0%,rgba(139,124,255,.2),transparent 70%)}
+  .box{position:relative;text-align:center;padding:32px;max-width:520px}
+  .code{font:600 clamp(72px,22vw,140px)/1 ui-monospace,Menlo,monospace;letter-spacing:-.05em;
+    background:linear-gradient(120deg,#fff,#cfc9ff 45%,#8b7cff);-webkit-background-clip:text;
+    background-clip:text;color:transparent}
+  h1{margin:14px 0 0;font-size:clamp(20px,4.6vw,26px);font-weight:600;letter-spacing:-.02em}
+  h1 em{font-family:var(--serif);font-style:italic;font-weight:500;color:#d6d1ff}
+  p{color:var(--muted);font-size:14.5px;margin:14px 0 0}
+  .joke{margin-top:10px;font-size:13px;color:var(--faint);min-height:2.4em}
+  .actions{display:flex;gap:10px;justify-content:center;margin-top:32px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:999px;
+    font-size:14px;font-weight:600;text-decoration:none;transition:transform .3s var(--ease-out),background .3s}
+  .btn-primary{background:var(--ink);color:#0a0a0e}
+  .btn-primary:hover{transform:translateY(-2px)}
+  .btn-ghost{border:1px solid var(--line);color:var(--ink);background:rgba(255,255,255,.03)}
+  .btn-ghost:hover{background:rgba(255,255,255,.07);transform:translateY(-2px)}
+  .fish{position:fixed;bottom:14vh;left:-140px;width:96px;animation:swim 14s linear infinite;
+    filter:drop-shadow(0 20px 30px rgba(0,0,0,.5))}
+  @keyframes swim{
+    0%{transform:translate(0,0) scaleX(1)}
+    48%{transform:translate(110vw,-18px) scaleX(1)}
+    50%{transform:translate(110vw,40px) scaleX(-1)}
+    98%{transform:translate(-10vw,20px) scaleX(-1)}
+    100%{transform:translate(-10vw,20px) scaleX(-1)}
+  }
+  .tiny{margin-top:38px;font-size:11.5px;color:rgba(244,244,247,.25)}
+  .tiny a{color:var(--muted);text-decoration:none;border-bottom:1px solid rgba(255,255,255,.2)}
+  @media (prefers-reduced-motion:reduce){.fish{animation:none;left:50%;transform:translateX(-50%);bottom:6vh}}
+</style>
+</head>
+<body>
+  <img class="fish" src="assets/apps/xiaoyu-pet.png" alt="" />
+
+  <div class="box">
+    <div class="code">404</div>
+    <h1>这条鱼<em>游走了</em>。</h1>
+    <p>你要找的页面不在这里。可能是地址打错了，也可能是我手滑删了。</p>
+    <p class="joke" id="joke"></p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/">回首页</a>
+      <a class="btn btn-ghost" href="/#apps">看看软件</a>
+    </div>
+    <p class="tiny">实在找不到东西？<a href="mailto:3900178448@qq.com">写信骂我</a>，我改。</p>
+  </div>
+
+<script>
+  const jokes = [
+    '顺便说一句：摸鱼的时候，鱼也会摸你。',
+    '这条鱼每次跑掉都会留下一个 404，很讲规矩。',
+    '我没有把页面弄丢，是页面自己走了。',
+    '404 不是错误，是它在跟你开玩笑。',
+    '你可以试试狂点刷新，说不定它就回来了（并不会）。'
+  ];
+  document.getElementById('joke').textContent = jokes[Math.floor(Math.random() * jokes.length)];
+</script>
+</body>
+</html>

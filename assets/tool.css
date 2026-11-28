@@ -87,6 +87,10 @@ strong{color:var(--ink);font-weight:600}
 footer{margin-top:60px;padding-top:24px;border-top:1px solid var(--line-soft);
   display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--faint)}
 footer a:hover{color:var(--ink)}
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.35s;
+  animation-timing-function:cubic-bezier(.22,1,.36,1)}
+
 @media (max-width:640px){
   .feats{grid-template-columns:1fr}
   .icon{width:54px;height:54px;border-radius:15px}

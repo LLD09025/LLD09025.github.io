@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>法律与免责声明 · 爱偷懒的端</title>
+<meta name="description" content="爱偷懒的端个人网站的免责声明、隐私政策、使用条款与版权许可。" />
+<meta name="theme-color" content="#08080b" />
+<link rel="icon" href="assets/favicon.png" />
+<style>
+  :root{
+    --bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.6);--faint:rgba(244,244,247,.36);
+    --line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.055);
+    --violet:#8b7cff;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",ui-serif,Georgia,serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 var(--sans);
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(60% 40% at 50% -10%,rgba(139,124,255,.16),transparent 70%)}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:rgba(139,124,255,.32);color:#fff}
+  .top{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;
+    padding:14px clamp(18px,5vw,40px);border-bottom:1px solid var(--line-soft);
+    background:rgba(8,8,11,.72);backdrop-filter:blur(16px)}
+  .top .back{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);
+    padding:8px 14px;border:1px solid var(--line);border-radius:999px;transition:.25s}
+  .top .back:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+  .top .who{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+  main{max-width:1180px;margin:0 auto;padding:clamp(36px,7vw,76px) clamp(18px,5vw,40px) 80px;
+    display:grid;grid-template-columns:1fr 240px;gap:clamp(28px,5vw,64px);align-items:start}
+  header.doc{grid-column:1/-1;padding-bottom:26px;border-bottom:1px solid var(--line)}
+  .eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--faint);margin-bottom:14px}
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--line)}
+  h1{margin:0;font-size:clamp(28px,5.4vw,44px);font-weight:600;letter-spacing:-.03em;line-height:1.15}
+  .doc-meta{margin-top:14px;font-size:13px;color:var(--faint)}
+  .doc-meta code{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+  nav.toc{position:sticky;top:92px;font-size:13px;order:2}
+  nav.toc h5{margin:0 0 12px;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--faint);font-weight:500}
+  nav.toc a{display:block;padding:7px 0 7px 12px;color:var(--muted);border-left:1px solid var(--line);
+    transition:color .25s,border-color .25s}
+  nav.toc a:hover{color:var(--ink);border-color:var(--violet)}
+  article{order:1;min-width:0}
+  section{padding:34px 0;border-bottom:1px solid var(--line-soft);scroll-margin-top:80px}
+  section:last-of-type{border-bottom:0}
+  .num{font-family:var(--mono);font-size:12px;color:var(--violet);letter-spacing:.08em}
+  h2{margin:8px 0 18px;font-size:clamp(21px,3.6vw,27px);font-weight:600;letter-spacing:-.02em}
+  h3{margin:26px 0 8px;font-size:15px;font-weight:600;color:var(--ink);letter-spacing:.01em}
+  p{margin:0 0 14px;color:var(--muted)}
+  strong{color:var(--ink);font-weight:600}
+  ul{margin:0 0 16px;padding-left:20px;color:var(--muted)}
+  li{margin:6px 0}
+  li::marker{color:var(--faint)}
+  .callout{margin:20px 0;padding:16px 18px;border:1px solid var(--line);border-left:2px solid var(--violet);
+    border-radius:10px;background:rgba(139,124,255,.06);font-size:14.5px;color:var(--muted)}
+  .callout b{color:var(--ink)}
+  table{width:100%;border-collapse:collapse;margin:8px 0 18px;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  th{color:var(--faint);font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  td{color:var(--muted)}
+  footer{border-top:1px solid var(--line-soft);padding:26px clamp(18px,5vw,40px);font-size:12.5px;color:var(--faint);
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  footer a:hover{color:var(--ink)}
+  @media (max-width:820px){
+    main{grid-template-columns:1fr}
+    nav.toc{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="index.html">← 返回首页</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <header class="doc">
+    <span class="eyebrow">法律与免责</span>
+    <h1>免责声明、隐私政策<br />与使用条款</h1>
+    <p class="doc-meta">
+      最后更新：<strong>2026 年 11 月 28 日</strong> · 适用站点：<code>lld09025.github.io</code>
+    </p>
+  </header>
+
+  <nav class="toc">
+    <h5>目录</h5>
+    <a href="#disclaimer">01 免责声明</a>
+    <a href="#privacy">02 隐私政策</a>
+    <a href="#terms">03 使用条款</a>
+    <a href="#license">04 版权与许可</a>
+    <a href="#takedown">05 侵权与联系</a>
+    <a href="#changes">06 条款变更</a>
+  </nav>
+
+  <article>
+
+    <div class="callout">
+      <b>先看这一句：</b>本站是一个 16 岁高中生的个人非商业网站，所有软件都免费提供、按「现状」交付，
+      不提供任何形式的担保。下载前请你自己判断是否适合你的设备与需求。
+    </div>
+
+    <section id="disclaimer">
+      <span class="num">01</span>
+      <h2>免责声明</h2>
+
+      <h3>软件按「现状」提供</h3>
+      <p>
+        本站提供的全部软件、脚本与工具（以下统称「软件」）均按<strong>「现状」（as-is）</strong>提供，
+        不附带任何明示或默示的担保，包括但不限于对适销性、特定用途适用性、无缺陷、无病毒或不侵权的担保。
+      </p>
+
+      <h3>使用风险由你承担</h3>
+      <p>
+        你理解并同意：下载、安装、运行本站软件的风险由你自己承担。因使用或无法使用软件而导致的任何
+        直接或间接损失（包括但不限于数据丢失、设备故障、业务中断、时间损失），在法律允许的最大范围内，
+        本站作者不承担责任。
+      </p>
+
+      <h3>关于安全性</h3>
+      <p>
+        本站发布的软件均为作者自己编写或自行构建，不含广告 SDK、不含后台上传、不收集个人信息。
+        但请理解：作者是在读学生，无法像商业公司那样提供安全审计或签名背书。
+        建议你在安装前自行核对文件来源与哈希值；<strong>在重要设备上安装任何第三方软件前，请先备份数据</strong>。
+      </p>
+
+      <h3>内容与外部链接</h3>
+      <p>
+        本站的教程、说明与观点仅代表作者个人，可能存在错误或过时。站内指向 GitHub 等第三方网站的链接，
+        其内容、可用性与安全性由该第三方负责，本站无法控制，也不对其作出任何担保。
+      </p>
+
+      <h3>非专业建议</h3>
+      <p>
+        本站内容不构成法律、医疗、投资或其他专业建议。涉及此类问题时，请咨询有资质的专业人士。
+      </p>
+    </section>
+
+    <section id="privacy">
+      <span class="num">02</span>
+      <h2>隐私政策</h2>
+
+      <h3>本站不主动收集你的信息</h3>
+      <ul>
+        <li>不设置 Cookie，不使用 localStorage 记录你的浏览行为；</li>
+        <li>不加载任何统计分析、广告、社交分享或第三方字体脚本；</li>
+        <li>不要求注册、不要求登录，也不存在账号体系。</li>
+      </ul>
+
+      <h3>托管方会记录访问日志</h3>
+      <p>
+        本站托管在 <strong>GitHub Pages</strong>。作为托管服务提供方，GitHub 会按其自身隐私政策记录访问日志
+        （通常包括 IP 地址、浏览器标识、访问时间与请求路径），用于安全防护与流量统计。
+        这部分数据处理由 GitHub 负责，不受本站控制，详见 GitHub 的隐私声明。
+      </p>
+
+      <h3>站内的一处外部请求</h3>
+      <p>
+        首页「开源」区块会由你的浏览器直接向 <code>api.github.com</code> 请求本站仓库的公开信息
+        （Star 数、Fork 数、更新时间）。这是一次普通的公开接口请求，不涉及你的个人信息，
+        但会让 GitHub 看到你的 IP 地址。
+      </p>
+
+      <h3>你主动发来的邮件</h3>
+      <p>
+        如果你通过邮箱联系作者，邮件地址与正文会被用于回复与问题排查。作者不会将其用于营销，
+        也不会出售或提供给第三方；问题处理完毕后，可应你的要求删除相关邮件。
+      </p>
+
+      <h3>未成年人</h3>
+      <p>
+        本站作者本人是未成年人，站点为个人非商业项目。本站不面向儿童收集任何信息；
+        若你是未成年人并使用本站软件，请在监护人知情的前提下进行。
+      </p>
+    </section>
+
+    <section id="terms">
+      <span class="num">03</span>
+      <h2>使用条款</h2>
+
+      <h3>你可以做的事</h3>
+      <ul>
+        <li>免费下载、安装、使用本站软件，包括在个人设备与日常工作中使用；</li>
+        <li>把本站软件推荐给别人，或在自己的文章、视频中介绍它（注明来源即可）；</li>
+        <li>基于 MIT 许可使用本站的网站源码（见第 04 节）。</li>
+      </ul>
+
+      <h3>请不要做的事</h3>
+      <ul>
+        <li>把本站软件或页面整体打包后作为自己的作品发布、出售，或去掉作者署名；</li>
+        <li>在软件中植入广告、捆绑安装包、修改后以「官方版」名义传播；</li>
+        <li>利用本站内容从事违法违规活动，或以任何方式攻击、压测本站及其托管服务；</li>
+        <li>以自动化方式高频抓取本站内容，影响他人正常访问。</li>
+      </ul>
+
+      <h3>无技术支持承诺</h3>
+      <p>
+        本站软件由作者在课余时间维护，<strong>不承诺</strong>修复任何特定问题、不承诺更新频率、
+        不承诺对旧版本继续提供支持。但作者很乐意接收反馈，收到邮件后通常会亲自回复。
+      </p>
+
+      <h3>服务可用性</h3>
+      <p>
+        本站可能因维护、迁移或托管方原因随时中断或改变形态，作者不对持续可用性作出承诺。
+      </p>
+
+      <h3>适用法律</h3>
+      <p>
+        本条款适用<strong>中华人民共和国法律</strong>。如发生争议，双方应先友好协商解决。
+      </p>
+    </section>
+
+    <section id="license">
+      <span class="num">04</span>
+      <h2>版权与许可</h2>
+
+      <table>
+        <tr><th>对象</th><th>授权方式</th></tr>
+        <tr><td>本站网站源码（HTML / CSS / JS）</td><td>MIT 许可，可自由使用、修改、再发布，保留版权声明即可</td></tr>
+        <tr><td>站内文字、设计、头像与插画</td><td>版权所有 © 2026 爱偷懒的端，转载注明出处，禁止商用</td></tr>
+        <tr><td>「摸鱼计时器」「码字统计」等小工具</td><td>免费使用；可自由分享原版安装包/文件，请勿改名冒用</td></tr>
+        <tr><td>第三方名称与商标（如 GitHub）</td><td>归各自所有者所有，本站仅作指代使用</td></tr>
+      </table>
+
+      <p>
+        网站源码的 MIT 许可全文见仓库根目录的
+        <a href="https://github.com/LLD09025/LLD09025.github.io/blob/main/LICENSE" target="_blank" rel="noopener"><strong>LICENSE</strong></a> 文件。
+      </p>
+    </section>
+
+    <section id="takedown">
+      <span class="num">05</span>
+      <h2>侵权与联系</h2>
+      <p>
+        本站尊重他人的知识产权与合法权益。如果你认为本站的任何内容（文字、图片、代码或软件）
+        侵犯了你的权利，请发邮件到
+        <a href="mailto:3900178448@qq.com"><strong>3900178448@qq.com</strong></a>，并说明：
+      </p>
+      <ul>
+        <li>涉及的具体页面地址或文件；</li>
+        <li>你拥有何种权利，以及相应的权属证明；</li>
+        <li>你希望的处理方式（删除、署名、替换等）。</li>
+      </ul>
+      <p>
+        核实后作者会尽快处理，通常在 3 个工作日内回复。恶意或虚假投诉将不予受理。
+      </p>
+    </section>
+
+    <section id="changes">
+      <span class="num">06</span>
+      <h2>条款变更</h2>
+      <p>
+        本页内容可能随网站功能变化而更新，更新后即在本页生效，不另行通知。
+        建议你在下载或使用本站软件前，回来看一眼「最后更新」日期。继续使用本站，
+        即视为你接受当时生效的版本。
+      </p>
+      <p class="doc-meta" style="margin-top:24px">
+        本页为个人站点的通用条款，力求清楚、诚实、不绕弯；它不构成法律意见。
+        若你计划把本站用于商业用途，建议咨询专业律师。
+      </p>
+    </section>
+
+  </article>
+</main>
+
+<footer>
+  <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+  <span><a href="index.html">首页</a> · <a href="https://github.com/LLD09025/LLD09025.github.io" target="_blank" rel="noopener">源码</a> · <a href="mailto:3900178448@qq.com">邮箱</a></span>
+</footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

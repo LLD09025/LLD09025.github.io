@@ -1460,12 +1460,30 @@ function putVal(id, n) {
 
 /* ---- 下载量：所有 Release 附件求和，并回填到每张卡片 ---- */
 (async () => {
+  const CK = 'duan_dl_cache_v1';
+  const TTL = 10 * 60 * 1000;
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
-      headers: { 'Accept': 'application/vnd.github+json' }
-    });
-    if (!res.ok) throw new Error(res.status);
-    const rels = await res.json();
+    let rels = null;
+    try {
+      const c = JSON.parse(localStorage.getItem(CK) || 'null');
+      if (c && Date.now() - c.t < TTL) rels = c.rels;
+    } catch (e) {}
+
+    if (!rels) {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
+        headers: { 'Accept': 'application/vnd.github+json' }
+      });
+      if (!res.ok) throw new Error(res.status);
+      rels = await res.json();
+      try {
+        localStorage.setItem(CK, JSON.stringify({
+          t: Date.now(),
+          rels: rels.map(r => ({ assets: r.assets.map(a => ({
+            name: a.name, download_count: a.download_count
+          })) }))
+        }));
+      } catch (e) {}
+    }
 
     const byName = new Map();          // 文件名 -> 下载次数
     let total = 0;

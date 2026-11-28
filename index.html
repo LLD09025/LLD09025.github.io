@@ -428,7 +428,7 @@ footer .row span{display:flex;align-items:center;gap:8px}
       <div class="me reveal" style="--i:0">
         <span class="ava"><img src="assets/avatar.jpg" alt="爱偷懒的端的头像" width="52" height="52" /></span>
         <span class="me-txt">
-          <b>爱偷懒的端 <span class="tag">16 岁</span></b>
+          <b>爱偷懒的端 <span class="tag">腾冲一中</span></b>
           <span class="me-sub"><i class="live"></i><span id="status">正在偷懒</span></span>
         </span>
       </div>
@@ -473,7 +473,7 @@ footer .row span{display:flex;align-items:center;gap:8px}
       </div>
       <div class="body reveal" style="--i:1">
         <p>
-          我是云南腾冲第一中学的高一学生，今年 16。写代码是自己学的，从瞎折腾开始，
+          我是<strong>云南腾冲第一中学</strong>的高一学生，今年 16。写代码是自己学的，从瞎折腾开始，
           后来发现<strong>把脑子里那点想法真的跑起来</strong>，比什么都上头。
         </p>
         <p>
@@ -489,7 +489,7 @@ footer .row span{display:flex;align-items:center;gap:8px}
         <div class="now">
           <h4>关于我</h4>
           <ul>
-            <li><i class="st on"></i><b>学校</b><span>云南腾冲第一中学 · 高一</span></li>
+            <li><i class="st on"></i><b>学校</b><span>云南腾冲第一中学 · 高一在读</span></li>
             <li><i class="st wip"></i><b>年龄</b><span>16 岁，自学写代码</span></li>
             <li><i class="st off"></i><b>在折腾</b><span>小软件、小硬件，想到就动手</span></li>
           </ul>
@@ -644,6 +644,17 @@ footer .row span{display:flex;align-items:center;gap:8px}
    ============================================================ */
 const APPS = [
   {
+    name: '小鱼',
+    version: 'v32.4',
+    platforms: ['android'],
+    icon: 'bolt',
+    tone: 'amber',
+    size: '428 MB',
+    date: '2026-11-28',
+    desc: '桌面宠物：会记住你说过的话、会闹脾气，也能陪你写代码。自带 AI 模型配置，不收集数据。',
+    file: 'https://github.com/LLD09025/LLD09025.github.io/releases/download/xiaoyu-32.4-share/xiaoyu-32.4-share.apk'
+  },
+  {
     name: '摸鱼计时器',
     version: 'v1.2',
     platforms: ['web'],
@@ -698,9 +709,10 @@ function cardHTML(app, i) {
     .join('');
 
   const disabled = !app.file;
+  const external = !disabled && /^https?:\/\//.test(app.file);
   const btn = disabled
     ? `<span class="dl" aria-disabled="true">即将上线</span>`
-    : `<a class="dl" href="${app.file}" download>
+    : `<a class="dl" href="${app.file}"${external ? ' target="_blank" rel="noopener"' : ' download'}>
          <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
          下载
        </a>`;

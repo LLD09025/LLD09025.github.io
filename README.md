@@ -210,3 +210,9 @@ bash /sdcard/Download/DSH-Go/publish-kit/publish.sh "这次改了什么"
 `~/.lld-publish/` 并 chmod 600。这是正常的，不是多此一举。
 
 **撤销这个权限**：GitHub 仓库 → Settings → Deploy keys → 删掉 `phone-publisher-*`。
+
+---
+
+## 从别的环境发布
+
+见 [PUBLISHING.md](PUBLISHING.md)：手机存储里有 `publish-kit/`，任何能读 /sdcard 的环境都能发布。

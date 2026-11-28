@@ -1,5 +1,7 @@
 # 爱偷懒的端 · 个人网站
 
+> 发布器已通过测试：任何能读 /sdcard 的环境都能发布。
+
 **已上线：https://lld09025.github.io/**
 仓库：https://github.com/LLD09025/LLD09025.github.io （推送到 main 后约 30 秒自动更新）
 

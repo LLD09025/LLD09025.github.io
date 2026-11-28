@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>墨匣 · 本地小说阅读器 · 爱偷懒的端</title>
-<meta name="description" content="墨匣：把 txt / epub / 压缩包丢进去就是一本能读能听的书。四套主题、系统朗读逐句高亮、同一 WiFi 下和朋友互传，全程离线。" />
+<meta name="description" content="墨匣：把 txt / epub / 压缩包丢进去就是一本能读能听的书。四套主题、逐句朗读高亮（可免 key 用在线语音）、同一 WiFi 下和朋友互传。" />
 <meta name="theme-color" content="#08080b" />
 <meta property="og:title" content="墨匣 · 本地小说阅读器" />
 <meta property="og:description" content="导入即读，逐句朗读，局域网互传。全程离线，没有账号。" />
@@ -28,14 +28,14 @@
       <span class="eyebrow">软件 · Android</span>
       <h1>墨匣</h1>
       <div class="meta">
-        <span>v1.1</span><span>Android</span><span>113 KB</span><span>2026-11-28 更新</span>
+        <span>v1.2</span><span>Android</span><span>125 KB</span><span>2026-11-28 更新</span>
       </div>
     </div>
   </div>
 
   <div class="actions">
-    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/moxia-1.1/moxia-1.1.apk" target="_blank" rel="noopener">
-      下载 v1.1（113 KB）
+    <a class="btn btn-primary" href="../downloads/moxia-1.2.apk" download>
+      下载 v1.2（125 KB）
       <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
     </a>
     <a class="btn btn-ghost" href="#how">
@@ -52,7 +52,8 @@
     </p>
     <p>
       于是有了墨匣：界面是暗色 + 一点金色，正文能调字号行距、四套底色随手切，
-      想闭眼听就让系统语音念，当前读到哪句就亮哪句。安装包 113 KB，没有账号，没有推送，没有广告。
+      想闭眼听就让它念，当前读到哪句就亮哪句——嫌系统合成音太像机器人，设置里可以切到免 key 的在线语音，
+      人声自然得多。安装包 125 KB，没有账号，没有推送，没有广告。
     </p>
     <p>
       它<strong>不抓取任何网站的内容</strong>，也不做任何站点的登录——书都是你自己导进去的本地文件。
@@ -68,12 +69,13 @@
       <li><i></i>导入 zip：整个压缩包扔进去，里面几个 txt 就自动变成几章</li>
       <li><i></i>粘贴文本：复制一段文字直接成书，带「第一章」就自动分章</li>
       <li><i></i>四套底色：宣纸 / 护眼绿 / 夜色 / 纯黑，配宋体或黑体</li>
-      <li><i></i>朗读：系统语音逐句念，念到哪句哪句亮，自动跟着滚</li>
+      <li><i></i>朗读：逐句念、念到哪句哪句亮、自动跟着滚，整章连播不中断</li>
+      <li><i></i>三条朗读链路：免 key 在线语音（谷歌 / 有道，音色自然）· 手机自带 TTS 引擎（离线，可一键切换引擎）· 自填 OpenAI 兼容 API</li>
       <li><i></i>倍速 0.8–2 倍，音色可选，读完一章自动接下一章</li>
       <li><i></i>局域网传书：4 位配对码，同一 WiFi 直接互拉整本书</li>
       <li><i></i>外观自定义：强调色、阅读背景色、背景图（从相册选，自动模糊压暗）</li>
       <li><i></i>划词翻译：选中文字就译，可选免费接口或自填 OpenAI 兼容接口</li>
-      <li><i></i>朗读可选引擎：系统语音 / 自建 API（/audio/speech，逐句高亮跟读）</li>
+      <li><i></i>引擎坏了会自愈：合成超时自动重连，被系统冻结也能唤回来，不会念一句就哑掉</li>
       <li><i></i>粘贴的内容可再编辑、末尾继续追加，保存后自动重新分章</li>
       <li><i></i>设置里内置完整法律条款、免责声明与作者信息</li>
     </ul>
@@ -94,7 +96,7 @@
   <section id="how">
     <h2><span class="n">04</span>怎么用</h2>
     <ol class="steps">
-      <li><b>1</b><span>下载 APK 装上（113 KB，秒装），允许一次未知来源安装。</span></li>
+      <li><b>1</b><span>下载 APK 装上（125 KB，秒装），允许一次未知来源安装。</span></li>
       <li><b>2</b><span>点右上角 ＋，三种导入随你挑：从文件、粘贴文本、局域网传书。</span></li>
       <li><b>3</b><span>点正文中部可以收起上下栏，进入干净的全屏阅读；上滑到底直接进下一章。</span></li>
       <li><b>4</b><span>想听就点底栏「朗读」；要换字体字号，点「设置」。</span></li>
@@ -111,7 +113,7 @@
     <ul class="feats">
       <li><i></i><span>纯本地阅读器：不抓取任何网站内容，不接入任何站点的账号，书都是你自己导入的文件</span></li>
       <li><i></i><span>导入内容的著作权归原作者与出版方所有，请确认你有权使用；作者不对你的使用方式负责</span></li>
-      <li><i></i><span>朗读调用手机自带的语音引擎，未安装中文语音包时可能没有声音</span></li>
+      <li><i></i><span>朗读默认走手机自带的语音引擎（离线）；切到「在线·免费」时，被你选中朗读的文字会发送给该语音服务商，不经过作者的任何服务器</span></li>
       <li><i></i><span>局域网传书只在同一局域网直连，内容由传收双方自行负责，不经过任何服务器</span></li>
     </ul>
     <div class="notice">
@@ -130,11 +132,11 @@
     <dl class="kv">
       <dt>作者</dt><dd>爱偷懒的端（个人项目，非商业软件）</dd>
       <dt>包名</dt><dd>com.dsh.yuesheng</dd>
-      <dt>版本</dt><dd>1.1</dd>
+      <dt>版本</dt><dd>1.2</dd>
       <dt>系统</dt><dd>Android 7.0 及以上</dd>
-      <dt>体积</dt><dd>113 KB</dd>
-      <dt>权限</dt><dd>局域网（传书）· 朗读用系统语音引擎</dd>
-      <dt>联网</dt><dd>只在局域网内通信，不访问任何外部服务器</dd>
+      <dt>体积</dt><dd>125 KB</dd>
+      <dt>权限</dt><dd>局域网（传书）· 朗读用系统语音引擎或在线语音</dd>
+      <dt>联网</dt><dd>系统语音与局域网传书都离线；只有你主动选「在线语音 / 在线 API」时才会联网</dd>
       <dt>更新</dt><dd>2026-11-28</dd>
     </dl>
   </section>
@@ -142,6 +144,8 @@
   <section id="versions">
     <h2><span class="n">07</span>版本下载</h2>
     <ul class="log">
+      <li><time>v1.2</time><span><strong>125 KB</strong> · 2026-11-28 · 朗读重做：整章连播不断句、暂停续播、免 key 在线语音、引擎可切换与自愈 ·
+        <a href="../downloads/moxia-1.2.apk" download>下载 APK</a></span></li>
       <li><time>v1.1</time><span><strong>113 KB</strong> · 2026-11-28 · 首版：四种导入、四套主题、逐句朗读高亮、局域网传书 ·
         <a href="https://github.com/LLD09025/LLD09025.github.io/releases/download/moxia-1.1/moxia-1.1.apk" target="_blank" rel="noopener">下载 APK</a></span></li>
     </ul>
@@ -150,6 +154,9 @@
   <section>
     <h2><span class="n">08</span>更新记录</h2>
     <ul class="log">
+      <li><time>11-28</time><span>v1.2 朗读重做：改成「先合成再播放」的管线，一章从头念到尾不再念一句就停；关掉朗读后可以随时重新起播</span></li>
+      <li><time>11-28</time><span>v1.2 新增「在线·免费」语音：免 key 直接用谷歌 / 有道的中文音色，比系统合成音自然；离线时自动回落到系统引擎</span></li>
+      <li><time>11-28</time><span>v1.2 设置里可以列出手机内所有语音引擎并一键切换；合成超时自动重连，被系统冻结也能唤醒</span></li>
       <li><time>11-28</time><span>修复：朗读条不再压住底栏按钮（按底栏实测高度上浮）；朗读启动失败会自动收起并提示原因</span></li>
       <li><time>11-28</time><span>设置页重做：分组外观（强调色 / 背景色 / 背景图）、划词翻译、朗读引擎、完整法律条款</span></li>
       <li><time>11-28</time><span>App 内新增「设置 → 关于」免责说明；站点补免责章节与作者署名</span></li>

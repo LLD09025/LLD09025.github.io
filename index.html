@@ -337,6 +337,7 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
 .card .foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;row-gap:10px;
   margin-top:20px;padding-top:16px;border-top:1px solid var(--line-soft)}
 .card .foot .meta{margin-right:auto}
+.dl-num{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .dl.ghost{background:transparent;border-color:var(--line-soft);color:var(--muted);font-weight:500}
 .dl.ghost:hover{background:rgba(255,255,255,.08);color:var(--ink);border-color:rgba(255,255,255,.2)}
 .meta{font-size:11.5px;color:var(--faint);font-family:var(--mono);letter-spacing:.02em}
@@ -1047,6 +1048,7 @@ function cardHTML(app, i) {
     .map(p => `<span class="chip">${PLATFORM_LABEL[p] || p}</span>`)
     .join('');
 
+  const dlCount = app.dl;   // 由 GitHub Releases 拉回后回填，undefined 时不显示
   const disabled = !app.file;
   const external = !disabled && /^https?:\/\//.test(app.file);
   const btn = disabled
@@ -1067,7 +1069,7 @@ function cardHTML(app, i) {
       <h3>${app.page ? `<a class="ttl" href="${app.page}">${app.name}</a>` : app.name} <em>${app.version}</em></h3>
       <p>${app.desc}</p>
       <div class="foot">
-        <span class="meta">${app.size} · ${app.date}</span>
+        <span class="meta">${app.size} · ${app.date}${dlCount ? ` · 已下载 <b class="dl-num">${dlCount}</b> 次` : ''}</span>
         ${app.page ? `<a class="dl ghost" href="${app.page}">介绍</a>` : ''}
         ${btn}
       </div>
@@ -1456,7 +1458,7 @@ function putVal(id, n) {
   }
 })();
 
-/* ---- 下载量：所有 Release 附件求和 ---- */
+/* ---- 下载量：所有 Release 附件求和，并回填到每张卡片 ---- */
 (async () => {
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
@@ -1464,10 +1466,28 @@ function putVal(id, n) {
     });
     if (!res.ok) throw new Error(res.status);
     const rels = await res.json();
+
+    const byName = new Map();          // 文件名 -> 下载次数
     let total = 0;
-    for (const r of rels) for (const a of r.assets) total += a.download_count || 0;
+    for (const r of rels) {
+      for (const a of r.assets) {
+        byName.set(a.name, a.download_count || 0);
+        total += a.download_count || 0;
+      }
+    }
     putVal('stat-downloads', total);
-    window.__DL_TOTAL__ = total;
+
+    // 回填卡片：file 里带 apk 名字的那条
+    let changed = false;
+    APPS.forEach(app => {
+      const m = /^https?:\/\//.test(app.file || '') ? (app.file.split('/').pop() || '') : '';
+      if (m && byName.has(m)) { app.dl = byName.get(m); changed = true; }
+    });
+    if (changed) {
+      grid.innerHTML = APPS.map(cardHTML).join('');
+      // 重新绑定入场动画（新节点没有 .in）
+      grid.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+    }
   } catch (e) {
     putVal('stat-downloads', null);
   }

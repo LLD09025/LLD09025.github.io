@@ -36,7 +36,19 @@
       "tag": "folia-backscreen-0.7.29",
       "size": 43664,
       "count": 1
+    },
+    {
+      "name": "moxia-1.2.apk",
+      "tag": "moxia-1.2",
+      "size": 127868,
+      "count": 0
+    },
+    {
+      "name": "goutoujunshi-1.0.apk",
+      "tag": "goutoujunshi-1.0",
+      "size": 82792,
+      "count": 0
     }
   ],
-  "updated": "2026-11-28T14:20:35+00:00"
+  "updated": "2026-11-28T14:26:33+00:00"
 }

@@ -1,0 +1,66 @@
+name: 发版（把 dist 里的 APK 变成 Release）
+
+# 给「只能 git push、调不了 GitHub API」的环境用的通道：
+#   1. 把 APK 放进 dist/，提交并 push
+#   2. 打个 tag 推上去：   git tag apk-moxia-1.4 && git push origin apk-moxia-1.4
+#   GitHub 自己在这边建 Release、传资产、再把 dist 里的文件删掉
+#
+# 约定：tag 形如 apk-<文件名>，对应文件是 dist/<文件名>.apk
+#   例：tag apk-moxia-1.4  →  dist/moxia-1.4.apk
+
+on:
+  push:
+    tags:
+      - "apk-*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 找出要发的文件
+        id: find
+        run: |
+          set -e
+          TAG="${GITHUB_REF_NAME}"          # apk-moxia-1.4
+          NAME="${TAG#apk-}"                # moxia-1.4
+          FILE="dist/${NAME}.apk"
+          if [ ! -f "$FILE" ]; then
+            echo "::error::找不到 $FILE（tag 是 $TAG）"
+            ls -la dist || true
+            exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "file=$FILE  $(du -h "$FILE" | cut -f1)"
+
+      - name: 建 Release 并上传
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release create "${{ github.ref_name }}" \
+            "${{ steps.find.outputs.file }}" \
+            --title "${{ steps.find.outputs.name }} (Android)" \
+            --notes "自动发布：来自 tag \`${{ github.ref_name }}\`" \
+            --repo "${{ github.repository }}"
+
+      - name: 清掉 dist 里的安装包（避免仓库变胖）
+        run: |
+          set -e
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q "${{ steps.find.outputs.file }}" || true
+          if git diff --cached --quiet; then
+            echo "没有需要清理的"
+            exit 0
+          fi
+          git commit -q -m "发布 ${{ steps.find.outputs.name }} 后清理 dist"
+          git pull -q --rebase origin main || true
+          git push origin HEAD:main

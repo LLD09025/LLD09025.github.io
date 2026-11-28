@@ -10,6 +10,10 @@
 site/
 ├── index.html              主页（样式、动效、软件列表都在这一个文件里）
 ├── legal.html              免责声明 / 隐私政策 / 使用条款 / 版权许可
+├── apps/                   每个软件的介绍页（带在线预览 iframe）
+│   ├── moyu-timer.html
+│   └── word-count.html
+├── assets/tool.css         介绍页共用的样式
 ├── downloads/
 │   ├── moyu-timer.html     摸鱼计时器（示例，可直接下载的网页小工具）
 │   └── word-count.html     码字统计（示例，可直接下载的网页小工具）
@@ -76,6 +80,9 @@ python3 -m http.server 8099
 ```
 
 保存、刷新页面，卡片就出来了。筛选按钮会自动按 `platforms` 工作。
+
+想让它有独立介绍页（含在线预览、功能列表、更新记录），复制 `apps/moyu-timer.html`
+改内容，然后在 `APPS` 里加一行 `page: 'apps/你的文件名.html'`，卡片上的标题和「介绍」按钮就会指过去。
 `file` 留空的话，按钮会显示「即将上线」，点不动。
 
 如果文件很大（超过 25 MB），别放进 `downloads/`。把文件传到网盘或 GitHub Releases，

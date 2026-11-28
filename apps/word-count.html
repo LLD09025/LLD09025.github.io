@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>码字统计 · 爱偷懒的端</title>
+<meta name="description" content="粘一段文字，立刻看到字数、汉字数、英文词数、行数和预计朗读时长。只在本地计算，不上传。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="码字统计 · 爱偷懒的端" />
+<meta property="og:description" content="粘一段文字，立刻看到字数与朗读时长，只在本地计算。" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon cyan" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M5 6h14M5 11h9M5 16h12M5 21h6"/></svg>
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · 网页小工具</span>
+      <h1>码字统计</h1>
+      <div class="meta">
+        <span>v1.0</span><span>Web</span><span>5.2 KB</span><span>2026-11-25 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="../downloads/word-count.html" download>
+      下载这个文件
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#try">
+      先玩一下
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      写作文、写文案、写讲稿的时候，我总在猜「这段念出来大概多久」「够不够八百字」。
+      网上的字数统计工具打开要先看广告，还会把整段文字传到别人的服务器上。
+    </p>
+    <p>
+      所以我写了一个<strong>只在你浏览器里算</strong>的版本：粘进去、看一眼、关掉。
+      文字一个字节都不会离开你的设备。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i>六个实时数字：总字符、汉字数、英文词数、行数、段落数</li>
+      <li><i></i>按「300 字/分钟」估算的朗读时长，写讲稿时很有用</li>
+      <li><i></i>一根彩色比例条，一眼看出中文、英文、数字各占多少</li>
+      <li><i></i>一键复制原文、一键清空，不打断你的输入</li>
+      <li><i></i>中文、英文、数字分开计数，不会把标点算成字</li>
+      <li><i></i>纯前端、零依赖、断网也能用</li>
+    </ul>
+  </section>
+
+  <section id="try">
+    <h2><span class="n">03</span>就在下面玩</h2>
+    <p>下面这个框里跑的就是那个文件本身，试着粘一段字进去。</p>
+    <div class="frame">
+      <div class="bar"><i></i><i></i><i></i><span>word-count.html</span></div>
+      <iframe src="../downloads/word-count.html" title="码字统计在线预览" loading="lazy" sandbox="allow-scripts"></iframe>
+    </div>
+    <p class="hint">觉得好用，就点上面那个「下载这个文件」，存到手机或电脑里，双击用浏览器打开即可。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>下载文件，用浏览器打开。</span></li>
+      <li><b>2</b><span>把文字粘进上面的大框，数字会跟着变。</span></li>
+      <li><b>3</b><span>写完点「复制原文」，粘回你的文档里就行。</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-25</time><span>v1.0 第一版：六个数字 + 比例条 + 复制清空</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>摸鱼计时器 · 爱偷懒的端</title>
+<meta name="description" content="一个极简的倒计时小工具：5/15/25/45 分钟，空格暂停，时间到会响。纯单文件，离线可用，无广告。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="摸鱼计时器 · 爱偷懒的端" />
+<meta property="og:description" content="一个极简的倒计时小工具，纯单文件，离线可用。" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon violet" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.6"/><path d="M9.5 2.5h5"/></svg>
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · 网页小工具</span>
+      <h1>摸鱼计时器</h1>
+      <div class="meta">
+        <span>v1.2</span><span>Web</span><span>4.8 KB</span><span>2026-11-27 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="../downloads/moyu-timer.html" download>
+      下载这个文件
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#try">
+      先玩一下
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      我需要的计时器只有三个动作：<strong>点开始、走开、回来</strong>。
+      但大多数计时器 App 要注册、要会员、要给你推「专注力课程」——一打开就是半屏广告。
+    </p>
+    <p>
+      所以我自己写了一个：一个 HTML 文件，双击就能用，关掉就结束，<strong>不留任何记录</strong>。
+      它不催你、不统计你、不评价你，只是安安静静地倒计时。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i>四个预设：5 / 15 / 25 / 45 分钟，一点就换</li>
+      <li><i></i>空格键开始暂停，R 键重置，手不用离开键盘</li>
+      <li><i></i>时间到会响三声，手机还会震动一下</li>
+      <li><i></i>标签页标题显示剩余时间，切到别的窗口也看得见</li>
+      <li><i></i>超时不会自动重来，只把数字变成橙色提醒你</li>
+      <li><i></i>纯单文件、零依赖、断网也能用</li>
+    </ul>
+  </section>
+
+  <section id="try">
+    <h2><span class="n">03</span>就在下面玩</h2>
+    <p>下面这个框里跑的就是那个文件本身，不是截图。</p>
+    <div class="frame">
+      <div class="bar"><i></i><i></i><i></i><span>moyu-timer.html</span></div>
+      <iframe src="../downloads/moyu-timer.html" title="摸鱼计时器在线预览" loading="lazy" sandbox="allow-scripts"></iframe>
+    </div>
+    <p class="hint">觉得好用，就点上面那个「下载这个文件」，存到手机或电脑里，双击用浏览器打开即可。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>下载文件，用浏览器打开（手机可以「用其他应用打开 → 浏览器」）。</span></li>
+      <li><b>2</b><span>选一个时长，按空格或点「开始」，然后把窗口丢到一边。</span></li>
+      <li><b>3</b><span>响了三声就回来。想提前结束，点「暂停」或按 R 重置。</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-27</time><span>v1.2 颜色更克制，超时变成橙色，标签页标题实时显示</span></li>
+      <li><time>11-20</time><span>v1.1 加上空格 / R 快捷键和三个预设</span></li>
+      <li><time>11-12</time><span>v1.0 第一版，只是为了自己上课不走神</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

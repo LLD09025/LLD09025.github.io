@@ -329,9 +329,14 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
   padding:4px 8px;border:1px solid var(--line-soft);border-radius:6px;background:rgba(255,255,255,.03)}
 .card h3{margin:16px 0 0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .card h3 em{font-size:11px;font-style:normal;color:var(--faint);font-family:var(--mono);letter-spacing:0}
+.card h3 a.ttl{transition:color .3s var(--ease-out)}
+.card h3 a.ttl:hover{color:var(--violet)}
 .card p{color:var(--muted);font-size:14px;line-height:1.7;margin:9px 0 0;flex:1}
-.card .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;
+.card .foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;row-gap:10px;
   margin-top:20px;padding-top:16px;border-top:1px solid var(--line-soft)}
+.card .foot .meta{margin-right:auto}
+.dl.ghost{background:transparent;border-color:var(--line-soft);color:var(--muted);font-weight:500}
+.dl.ghost:hover{background:rgba(255,255,255,.08);color:var(--ink);border-color:rgba(255,255,255,.2)}
 .meta{font-size:11.5px;color:var(--faint);font-family:var(--mono);letter-spacing:.02em}
 .dl{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:9px 15px;
   border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);
@@ -611,7 +616,7 @@ footer .flinks a:hover{color:var(--ink)}
       <div class="empty" id="empty" hidden>这一类还没有，再等等。</div>
 
       <!-- 加软件：编辑页面底部 APPS 列表，把文件丢进 downloads/ 即可（详见 README） -->
-      <p class="note reveal">全部免费、无需注册、没有会员墙。觉得哪个不好用，写信骂我也行（认真的）。</p>
+      <p class="note reveal">点名字或「介绍」看详细说明，里面有可以直接玩的在线预览。全部免费、无需注册、没有会员墙。</p>
     </div>
   </section>
 
@@ -922,7 +927,8 @@ const APPS = [
     size: '4.8 KB',
     date: '2026-11-27',
     desc: '极简倒计时：点开始、走开、回来。没有注册，没有广告，关掉网页就结束。',
-    file: 'downloads/moyu-timer.html'
+    file: 'downloads/moyu-timer.html',
+    page: 'apps/moyu-timer.html'
   },
   {
     name: '码字统计',
@@ -933,7 +939,8 @@ const APPS = [
     size: '5.2 KB',
     date: '2026-11-25',
     desc: '粘一段文字，立刻看到字数、中英文占比和预计朗读时长。写稿时很好用。',
-    file: 'downloads/word-count.html'
+    file: 'downloads/word-count.html',
+    page: 'apps/word-count.html'
   },
   {
     name: '示例 · 桌面小工具',
@@ -985,10 +992,11 @@ function cardHTML(app, i) {
         </span>
         <span class="chips">${chips}</span>
       </div>
-      <h3>${app.name} <em>${app.version}</em></h3>
+      <h3>${app.page ? `<a class="ttl" href="${app.page}">${app.name}</a>` : app.name} <em>${app.version}</em></h3>
       <p>${app.desc}</p>
       <div class="foot">
         <span class="meta">${app.size} · ${app.date}</span>
+        ${app.page ? `<a class="dl ghost" href="${app.page}">介绍</a>` : ''}
         ${btn}
       </div>
     </article>`;
@@ -1000,7 +1008,7 @@ document.getElementById('stat-count').textContent = String(APPS.length).padStart
 /* 下载按钮点击反馈 */
 grid.addEventListener('click', e => {
   const a = e.target.closest('a.dl');
-  if (!a) return;
+  if (!a || !a.hasAttribute('download')) return;
   const original = a.innerHTML;
   setTimeout(() => {
     a.classList.add('done');

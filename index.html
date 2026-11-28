@@ -940,6 +940,7 @@ footer .flinks a:hover{color:var(--ink)}
 const APPS = [
   {
     name: '墨匣',
+    dlKey: 'moxia',
     version: 'v1.3',
     platforms: ['android'],
     icon: 'box',
@@ -953,6 +954,7 @@ const APPS = [
   },
   {
     name: '夏洛克',
+    dlKey: 'sherlock',
     version: 'v1.1',
     platforms: ['android'],
     icon: 'search',
@@ -966,6 +968,7 @@ const APPS = [
   },
   {
     name: '小鱼',
+    dlKey: 'xiaoyu',
     version: 'v32.4',
     platforms: ['android'],
     icon: 'bolt',
@@ -979,6 +982,7 @@ const APPS = [
   },
   {
     name: 'Folia 背屏版',
+    dlKey: 'folia',
     version: 'v0.7.29',
     platforms: ['android'],
     icon: 'text',
@@ -1028,6 +1032,7 @@ const APPS = [
   },
   {
     name: '狗头军师 · 安卓版',
+    dlKey: 'goutoujunshi',
     version: 'v1.0',
     platforms: ['android'],
     icon: 'chat',
@@ -1081,7 +1086,7 @@ function cardHTML(app, i) {
       <h3>${app.page ? `<a class="ttl" href="${app.page}">${app.name}</a>` : app.name} <em>${app.version}</em></h3>
       <p>${app.desc}</p>
       <div class="foot">
-        <span class="meta">${app.size} · ${app.date}${dlCount ? ` · 已下载 <b class="dl-num">${dlCount}</b> 次` : ''}</span>
+        <span class="meta">${app.size} · ${app.date}${dlCount ? ` · 已下载 <b class="dl-num"${app.dlParts ? ` title="各版本：${app.dlParts.join(' / ')}"` : ''}>${dlCount}</b> 次` : ''}</span>
         ${app.page ? `<a class="dl ghost" href="${app.page}">介绍</a>` : ''}
         ${btn}
       </div>
@@ -1470,24 +1475,28 @@ function putVal(id, n) {
   }
 })();
 
-/* ---- 下载量：读仓库里预先算好的 data/stats.json（不会撞 GitHub 限流） ---- */
+/* ---- 下载量：读 data/stats.json，同一个软件的新旧版本合并统计 ---- */
 (async () => {
   try {
     const res = await fetch('data/stats.json?t=' + Math.floor(Date.now() / 3600000), { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status);
     const st = await res.json();
+    const assets = (st.assets || []).filter(a => /[.]apk$/i.test(a.name));
 
-    putVal('stat-downloads', st.total);
-
-    const byName = new Map();
-    for (const a of st.assets || []) byName.set(a.name, a.count);
-
-    // 回填卡片：从 file 里取文件名对上去
+    // 按「文件名前缀」合并：moxia-1.1 + moxia-1.2 都算墨匣
     let changed = false;
     APPS.forEach(app => {
-      const m = /^https?:\/\//.test(app.file || '') ? (app.file.split('/').pop() || '') : '';
-      if (m && byName.has(m)) { app.dl = byName.get(m); changed = true; }
+      if (!app.dlKey) return;
+      const mine = assets.filter(a => a.name.toLowerCase().startsWith(app.dlKey.toLowerCase()));
+      if (!mine.length) return;
+      app.dl = mine.reduce((sum, a) => sum + (a.count || 0), 0);
+      app.dlParts = mine.map(a => a.name.replace(/[.]apk$/i, '') + ':' + a.count);
+      changed = true;
     });
+
+    const total = assets.reduce((s, a) => s + (a.count || 0), 0);
+    putVal('stat-downloads', total);
+
     if (changed) {
       grid.innerHTML = APPS.map(cardHTML).join('');
       grid.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));

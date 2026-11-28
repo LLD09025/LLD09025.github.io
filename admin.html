@@ -359,6 +359,14 @@ function ago(iso) {
   return Math.round(s / 86400) + ' 天前';
 }
 
+const DL_GROUPS = [
+  { key: 'moxia',       name: '墨匣' },
+  { key: 'sherlock',    name: '夏洛克' },
+  { key: 'xiaoyu',      name: '小鱼' },
+  { key: 'folia',       name: 'Folia 背屏版' },
+  { key: 'goutoujunshi',name: '狗头军师' }
+];
+
 async function loadDownloads() {
   const list = document.getElementById('dl-list');
   const src = document.getElementById('dl-src');
@@ -366,29 +374,41 @@ async function loadDownloads() {
     const res = await fetch('data/stats.json?t=' + Math.floor(Date.now() / 3600000), { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status);
     const st = await res.json();
-    const assets = (st.assets || []).slice();
-    const total = st.total || 0;
-    const bytes = assets.reduce((s, a) => s + (a.size || 0), 0);
-    const max = Math.max(1, ...assets.map(a => a.count || 0));
+    const all = st.assets || [];
+    const apks = all.filter(a => /[.]apk$/i.test(a.name));
+
+    const total = apks.reduce((s, a) => s + (a.count || 0), 0);
+    const bytes = apks.reduce((s, a) => s + (a.size || 0), 0);
 
     document.getElementById('dl-kpis').innerHTML = `
-      <div class="kpi hi"><b>${total}</b><span>总下载次数</span></div>
-      <div class="kpi"><b>${assets.length}</b><span>安装包数量</span></div>
+      <div class="kpi hi"><b>${total}</b><span>总下载（含旧版）</span></div>
+      <div class="kpi"><b>${apks.length}</b><span>安装包数</span></div>
       <div class="kpi"><b>${fmtBytes(bytes)}</b><span>累计体积</span></div>`;
 
-    list.innerHTML = assets.map(a => `
+    // 按软件合并
+    const groups = DL_GROUPS.map(g => {
+      const mine = apks.filter(a => a.name.toLowerCase().startsWith(g.key));
+      return {
+        name: g.name,
+        count: mine.reduce((s, a) => s + (a.count || 0), 0),
+        parts: mine.map(a => a.name.replace(/[.]apk$/i, '') + ' ×' + (a.count || 0))
+      };
+    });
+    const max = Math.max(1, ...groups.map(g => g.count));
+
+    list.innerHTML = groups.map(g => `
       <div class="row">
         <div class="nm">
-          <b>${a.name}</b>
-          <span>${a.tag} · ${fmtBytes(a.size || 0)}</span>
-          <div class="bar-mini"><i style="width:${((a.count || 0) / max * 100).toFixed(1)}%"></i></div>
+          <b>${g.name}</b>
+          <span>${g.parts.length ? g.parts.join(' · ') : '暂无安装包'}</span>
+          <div class="bar-mini"><i style="width:${(g.count / max * 100).toFixed(1)}%"></i></div>
         </div>
-        <div class="cnt"><strong>${a.count || 0}</strong><small>次</small></div>
+        <div class="cnt"><strong>${g.count}</strong><small>次</small></div>
       </div>`).join('');
 
     document.getElementById('dl-updated').textContent =
       st.updated ? ago(st.updated) + '更新' : '已加载';
-    src.textContent = `${assets.length} 个文件`;
+    src.textContent = `${apks.length} 个安装包`;
   } catch (e) {
     list.innerHTML = `<div class="err-box">统计文件拉不到：${e.message}</div>`;
     document.getElementById('dl-updated').textContent = '加载失败';

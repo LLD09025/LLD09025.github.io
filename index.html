@@ -307,6 +307,7 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
 .card::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .45s var(--ease);
   background:radial-gradient(340px circle at var(--mx,50%) var(--my,0%),rgba(139,124,255,.16),transparent 68%);
   pointer-events:none}
+.card.reveal:not(.in){transform:perspective(1000px) translateY(26px)}
 .card::after{content:"";position:absolute;left:18%;right:18%;top:0;height:1px;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);
   opacity:0;transition:opacity .5s var(--ease-out)}
@@ -350,6 +351,7 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
    9.5 开源区（bento）
    ============================================================ */
 .bento{display:grid;grid-template-columns:1.35fr 1fr;grid-auto-rows:auto;gap:14px;margin-top:38px}
+.bento .b.reveal:not(.in){transform:translateY(22px)}
 .bento .b{position:relative;padding:24px;border:1px solid var(--line);border-radius:var(--r-lg);
   background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));overflow:hidden}
 .bento .b::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;

@@ -13,6 +13,7 @@ site/
 ├── apps/                   每个软件的介绍页
 │   ├── moyu-timer.html     网页工具（带 iframe 在线预览）
 │   ├── word-count.html     网页工具（带 iframe 在线预览）
+│   ├── moxia.html          安卓：墨匣（本地小说阅读器）
 │   ├── xiaoyu.html         安卓：小鱼
 │   ├── sherlock.html       安卓：夏洛克
 │   └── folia.html          安卓：Folia 背屏版

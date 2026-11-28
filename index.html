@@ -930,7 +930,7 @@ if (!REDUCE) {
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     set('gh-stars', r.stargazers_count);
     set('gh-forks', r.forks_count);
-    set('gh-size', Math.max(1, Math.round(r.size / 1024)) + ' MB');
+    set('gh-size', r.size < 1024 ? r.size + ' KB' : (r.size / 1024).toFixed(1) + ' MB');
     set('gh-pushed', ago(r.pushed_at));
     set('gh-vis', r.visibility === 'public' ? 'Public' : 'Private');
     if (r.description) set('gh-desc', r.description);

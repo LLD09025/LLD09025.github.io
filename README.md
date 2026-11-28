@@ -135,3 +135,45 @@ python3 -m http.server 8099
 - 更新日志页面（每个软件一行版本记录）
 - 留言板或评论区（需要后端或第三方服务）
 - 中英双语切换
+
+---
+
+## 站点后台（admin.html）
+
+地址：`https://lld09025.github.io/admin.html`
+
+- 进去要密码；**页面里没有明文密码**，只存一段 PBKDF2-SHA256 的盐和哈希。
+- 能看：每个安装包的下载次数（GitHub Releases 真实数据）、总下载、星标 / Fork / 仓库体积。
+- 十分钟不动会自动锁上；关掉标签页也会锁（sessionStorage）。
+- 试错 5 次锁 30 秒。
+
+**改密码**：随便找一台能跑 Python 的机器，执行
+
+```bash
+python3 - <<'EOF'
+import hashlib, base64
+pw = b'你的新密码'
+salt = b'lld09025-admin-v1-salt'
+print('HASH:', hashlib.pbkdf2_hmac('sha256', pw, salt, 260000, 32).hex())
+print('SALT:', base64.b64encode(salt).decode())
+EOF
+```
+
+把输出的 `HASH` 换掉 `admin.html` 里的 `HASH_HEX`，`SALT` 换掉 `SALT_B64` 就行。
+
+**安全边界（重要）**：这是纯前端门禁，挡的是「随手点进来的人」，挡不住懂技术的人——
+静态站的代码谁都能下载。所以后台里只放本来就公开的数据（下载次数、星标）。
+不要往里放私密信息。想真正安全，换成 Cloudflare Access（登录指定邮箱才放行）。
+
+---
+
+## 访客统计（现在没有，三步开通）
+
+GitHub Pages 不提供访客数。想要「正在看网站的人」，用免费的 GoatCounter：
+
+1. 去 https://www.goatcounter.com/signup 注册，子域名建议 `lld-duan`
+2. 它会给你一段 `<script data-goatcounter="https://lld-duan.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>`
+3. 把那段发我，我加到 `index.html`、`legal.html`、`admin.html` 和 `apps/*.html` 里
+
+之后 `lld-duan.goatcounter.com` 就是你的实时看板：实时访客、来源、热门页面、国家。
+它不写 Cookie、不收集个人信息，符合你站上「0 Cookie」的声明。

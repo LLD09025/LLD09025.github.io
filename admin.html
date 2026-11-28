@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow, noarchive" />
+<meta name="referrer" content="no-referrer" />
+<title>站点后台</title>
+<meta name="theme-color" content="#08080b" />
+<link rel="icon" href="assets/favicon.png" />
+<style>
+  :root{
+    --bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.58);--faint:rgba(244,244,247,.34);
+    --line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.055);
+    --violet:#8b7cff;--cyan:#4fd1c5;--amber:#ffb56b;--red:#ff7b7b;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --ease-out:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 var(--sans);
+    -webkit-font-smoothing:antialiased;overscroll-behavior-y:none;
+    background-image:radial-gradient(65% 40% at 50% -10%,rgba(139,124,255,.16),transparent 70%)}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  ::selection{background:rgba(139,124,255,.32);color:#fff}
+
+  /* ---------- 锁屏 ---------- */
+  .lock{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;
+    background:radial-gradient(60% 50% at 50% 0%,rgba(139,124,255,.2),transparent 70%),var(--bg)}
+  .lock-box{width:min(100%,360px);text-align:center}
+  .lock-icon{width:54px;height:54px;margin:0 auto 22px;border-radius:16px;display:grid;place-items:center;
+    border:1px solid rgba(255,255,255,.14);background:linear-gradient(145deg,rgba(139,124,255,.45),rgba(139,124,255,.12))}
+  .lock-icon svg{width:24px;height:24px;stroke:#d6cfff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .lock h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em}
+  .lock p{margin:8px 0 26px;font-size:13px;color:var(--faint)}
+  .pin{display:flex;gap:10px}
+  .pin input{flex:1;height:52px;padding:0 18px;border-radius:14px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--ink);font:500 18px/1 var(--mono);letter-spacing:.32em;
+    text-align:center;outline:none;transition:border-color .25s,background .25s}
+  .pin input:focus{border-color:rgba(139,124,255,.6);background:rgba(255,255,255,.07)}
+  .pin input::placeholder{letter-spacing:.1em;font-size:14px;color:var(--faint)}
+  .pin button{width:52px;height:52px;flex:none;border-radius:14px;background:var(--ink);color:#0a0a0e;
+    display:grid;place-items:center;transition:transform .25s var(--ease-out)}
+  .pin button:hover{transform:translateY(-2px)}
+  .pin button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .err{height:20px;margin-top:12px;font-size:12.5px;color:var(--red);opacity:0;transition:opacity .25s}
+  .err.show{opacity:1}
+  .lock-foot{margin-top:34px;font-size:11px;color:rgba(244,244,247,.22)}
+
+  /* ---------- 后台 ---------- */
+  .app{display:none;padding-bottom:60px}
+  .app.on{display:block}
+  .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
+    padding:12px 16px;border-bottom:1px solid var(--line-soft);
+    background:rgba(8,8,11,.82);backdrop-filter:blur(18px) saturate(150%)}
+  .bar b{font-size:13.5px;font-weight:600;letter-spacing:.01em}
+  .bar .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);flex:none;
+    box-shadow:0 0 0 3px rgba(79,209,197,.16)}
+  .bar .sp{flex:1}
+  .bar button{font-size:12.5px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);
+    color:var(--muted);transition:.25s}
+  .bar button:hover{color:var(--ink);border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05)}
+
+  main{max-width:760px;margin:0 auto;padding:22px 16px 0}
+  .sec{margin-bottom:30px}
+  .sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .sec-h h2{margin:0;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);font-weight:500}
+  .sec-h span{font-size:11px;color:var(--faint);font-family:var(--mono)}
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:9px}
+  .kpi{padding:15px;border:1px solid var(--line);border-radius:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012))}
+  .kpi b{display:block;font:600 24px/1.15 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .kpi span{display:block;margin-top:3px;font-size:11.5px;color:var(--faint)}
+  .kpi.hi b{color:#c3f5f0}
+
+  .row{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid var(--line);
+    border-radius:13px;background:rgba(255,255,255,.025);margin-bottom:8px}
+  .row .nm{flex:1;min-width:0}
+  .row .nm b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .nm span{display:block;font-size:11px;color:var(--faint);font-family:var(--mono);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .cnt{text-align:right;flex:none}
+  .row .cnt strong{display:block;font:600 17px/1.2 var(--mono);font-variant-numeric:tabular-nums}
+  .row .cnt small{font-size:10.5px;color:var(--faint)}
+  .row .bar-mini{height:3px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:6px;overflow:hidden}
+  .row .bar-mini i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));
+    border-radius:3px;transition:width .8s var(--ease-out)}
+
+  .note{padding:15px;border:1px solid var(--line);border-left:2px solid var(--amber);border-radius:12px;
+    background:rgba(255,181,107,.055);font-size:13px;color:var(--muted);line-height:1.65}
+  .note b{color:var(--ink)}
+  .note code{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.06);
+    padding:1px 5px;border-radius:4px;color:var(--ink)}
+  .steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px;font-size:13px;color:var(--muted)}
+  .steps li{display:flex;gap:10px}
+  .steps b{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;
+    font:600 11px/1 var(--mono);color:var(--ink);border:1px solid var(--line);background:rgba(255,255,255,.05)}
+  .btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:999px;
+    font-size:13px;font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.04);
+    transition:transform .25s var(--ease-out),background .25s,border-color .25s}
+  .btn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2);transform:translateY(-1px)}
+  .btn.pri{background:var(--ink);color:#0a0a0e;border-color:var(--ink)}
+  .skeleton{height:52px;border-radius:13px;margin-bottom:8px;
+    background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.08),rgba(255,255,255,.04));
+    background-size:200% 100%;animation:sh 1.4s linear infinite}
+  @keyframes sh{to{background-position:-200% 0}}
+  .err-box{padding:13px 15px;border-radius:12px;border:1px solid rgba(255,123,123,.3);
+    background:rgba(255,123,123,.08);font-size:12.5px;color:#ffc2c2}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= 锁屏 ================= -->
+<div class="lock" id="lock">
+  <div class="lock-box">
+    <div class="lock-icon">
+      <svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.7" r="1.2"/></svg>
+    </div>
+    <h1>站点后台</h1>
+    <p>需要密码才能进入</p>
+    <div class="pin">
+      <input id="pw" type="password" inputmode="numeric" autocomplete="current-password"
+             placeholder="输入密码" aria-label="密码" maxlength="32" />
+      <button id="go" type="button" aria-label="进入">
+        <svg viewBox="0 0 24 24"><path d="M5 12h13M12.5 5.5 19 12l-6.5 6.5"/></svg>
+      </button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <div class="lock-foot">密码不会保存在页面里，只留一段校验用的哈希值</div>
+  </div>
+</div>
+
+<!-- ================= 后台 ================= -->
+<div class="app" id="app">
+  <div class="bar">
+    <span class="dot"></span>
+    <b>站点后台</b>
+    <span class="sp"></span>
+    <button id="refresh" type="button">刷新</button>
+    <button id="logout" type="button">锁定</button>
+  </div>
+
+  <main>
+    <div class="sec">
+      <div class="sec-h"><h2>下载总览</h2><span id="dl-updated">—</span></div>
+      <div class="kpis" id="dl-kpis">
+        <div class="kpi"><b>—</b><span>总下载次数</span></div>
+        <div class="kpi"><b>—</b><span>安装包数量</span></div>
+        <div class="kpi"><b>—</b><span>累计体积</span></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><h2>每个安装包</h2><span id="dl-src">GitHub Releases</span></div>
+      <div id="dl-list">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><h2>站点概况</h2><span id="repo-updated">—</span></div>
+      <div class="kpis" id="repo-kpis">
+        <div class="kpi"><b>—</b><span>星标</span></div>
+        <div class="kpi"><b>—</b><span>Fork</span></div>
+        <div class="kpi"><b>—</b><span>仓库体积</span></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><h2>正在看网站的人</h2><span>需要统计服务</span></div>
+      <div class="note">
+        <b>先说结论：现在看不到，而且静态站天生看不到。</b><br />
+        你的网站放在 GitHub Pages 上，没有服务器、没有数据库，所以没有任何地方能记录
+        「此刻谁在看」。GitHub 只给仓库页的统计，不给 Pages 站点的访客数。
+        下面三步做完就有了，全程免费、不弹 Cookie 同意条。
+        <ol class="steps">
+          <li><b>1</b><span>去 <a href="https://www.goatcounter.com/signup" target="_blank" rel="noopener" style="color:var(--ink);border-bottom:1px solid rgba(255,255,255,.25)">goatcounter.com</a> 注册（免费，选一个子域名，比如 <code>lld-duan</code>）。</span></li>
+          <li><b>2</b><span>注册完它会给你一段脚本，把它发给我，我给你加到每个页面里。</span></li>
+          <li><b>3</b><span>之后打开 <code>lld-duan.goatcounter.com</code> 就能看到实时访客、来源、活跃页面。</span></li>
+        </ol>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <a class="btn" href="https://www.goatcounter.com/signup" target="_blank" rel="noopener">去注册 GoatCounter</a>
+        <a class="btn" href="https://www.goatcounter.com/" target="_blank" rel="noopener">它长什么样</a>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-h"><h2>说明</h2><span>关于安全</span></div>
+      <div class="note">
+        这页的密码只做「别让人随手点进来」这一件事，<b>不是真正的安全防护</b>：
+        静态站的前端代码谁都能下载，哈希值也在里面，懂行的人绕得过去。
+        所以我把已经公开的东西放在这（下载次数、星标都本来就是公开的），
+        真正私密的东西别往这种页面里放。想更稳的话，下一步可以把它换成
+        Cloudflare Access（登录邮箱才放行）。
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   1. 密码校验（PBKDF2-SHA256，页面里只有盐和哈希，没有明文）
+   ============================================================ */
+const SALT_B64 = 'bGxkMDkwMjUtYWRtaW4tdjEtc2FsdA==';   // "lld09025-admin-v1-salt"
+const ITER = 260000;
+const HASH_HEX = 'c5220af19ef893122fdf9a5871672feff57e002ec67ee49cb384a25a945c42a6';
+const UNLOCK_KEY = 'duan_admin_unlocked';
+const IDLE_MS = 10 * 60 * 1000;
+
+const lockEl = document.getElementById('lock');
+const appEl = document.getElementById('app');
+const pwEl = document.getElementById('pw');
+const errEl = document.getElementById('err');
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function toHex(buf) {
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let out = 0;
+  for (let i = 0; i < a.length; i++) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return out === 0;
+}
+async function hashPw(pw) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: b64ToBytes(SALT_B64), iterations: ITER, hash: 'SHA-256' },
+    key, 256
+  );
+  return toHex(bits);
+}
+
+let fails = 0, lockUntil = 0, idleTimer = null;
+
+function showErr(msg) {
+  errEl.textContent = msg;
+  errEl.classList.add('show');
+  clearTimeout(showErr.t);
+  showErr.t = setTimeout(() => errEl.classList.remove('show'), 3200);
+}
+
+async function tryUnlock() {
+  const now = Date.now();
+  if (now < lockUntil) {
+    showErr(`试错太多次，请等 ${Math.ceil((lockUntil - now) / 1000)} 秒`);
+    return;
+  }
+  const pw = pwEl.value.trim();
+  if (!pw) { showErr('先输入密码'); return; }
+
+  const h = await hashPw(pw);
+  pwEl.value = '';
+  if (safeEqual(h, HASH_HEX)) {
+    sessionStorage.setItem(UNLOCK_KEY, String(Date.now()));
+    enter();
+  } else {
+    fails++;
+    if (fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; showErr('错太多次了，等 30 秒再试'); }
+    else showErr(`密码不对（第 ${fails} 次）`);
+  }
+}
+
+function enter() {
+  lockEl.style.display = 'none';
+  appEl.classList.add('on');
+  bumpIdle();
+  loadAll();
+}
+
+function lockNow() {
+  sessionStorage.removeItem(UNLOCK_KEY);
+  appEl.classList.remove('on');
+  lockEl.style.display = '';
+  pwEl.value = '';
+  pwEl.focus();
+}
+
+function bumpIdle() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(lockNow, IDLE_MS);
+}
+
+document.getElementById('go').addEventListener('click', tryUnlock);
+pwEl.addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+document.getElementById('logout').addEventListener('click', lockNow);
+document.getElementById('refresh').addEventListener('click', () => { CACHE.clear(); loadAll(); });
+['pointerdown', 'keydown', 'scroll'].forEach(ev =>
+  addEventListener(ev, () => { if (appEl.classList.contains('on')) bumpIdle(); }, { passive: true }));
+
+/* 会话内已解锁则直接进 */
+if (sessionStorage.getItem(UNLOCK_KEY)) {
+  const t = Number(sessionStorage.getItem(UNLOCK_KEY));
+  if (Date.now() - t < 12 * 3600 * 1000) enter();
+} else {
+  setTimeout(() => pwEl.focus(), 300);
+}
+
+/* ============================================================
+   2. 数据：GitHub 公开接口
+   ============================================================ */
+const REPO = 'LLD09025/LLD09025.github.io';
+const CACHE = new Map();
+const CACHE_MS = 5 * 60 * 1000;
+
+async function ghJSON(path) {
+  const hit = CACHE.get(path);
+  if (hit && Date.now() - hit.t < CACHE_MS) return hit.v;
+  const res = await fetch('https://api.github.com' + path, {
+    headers: { 'Accept': 'application/vnd.github+json' }
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(res.status === 403
+      ? 'GitHub 说请求太频繁了（未登录每小时 60 次），过几分钟再刷新'
+      : `请求失败：${res.status} ${body.slice(0, 80)}`);
+  }
+  const v = await res.json();
+  CACHE.set(path, { t: Date.now(), v });
+  return v;
+}
+
+function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function ago(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return '刚刚';
+  if (s < 3600) return Math.round(s / 60) + ' 分钟前';
+  if (s < 86400) return Math.round(s / 3600) + ' 小时前';
+  return Math.round(s / 86400) + ' 天前';
+}
+
+async function loadDownloads() {
+  const list = document.getElementById('dl-list');
+  const src = document.getElementById('dl-src');
+  try {
+    const rels = await ghJSON(`/repos/${REPO}/releases`);
+    const assets = [];
+    for (const r of rels) {
+      for (const a of r.assets) {
+        assets.push({
+          name: a.name, tag: r.tag_name, size: a.size,
+          count: a.download_count, updated: a.updated_at, url: a.browser_download_url
+        });
+      }
+    }
+    assets.sort((x, y) => y.count - x.count);
+
+    const total = assets.reduce((s, a) => s + a.count, 0);
+    const bytes = assets.reduce((s, a) => s + a.size, 0);
+    const max = Math.max(1, ...assets.map(a => a.count));
+
+    document.getElementById('dl-kpis').innerHTML = `
+      <div class="kpi hi"><b>${total}</b><span>总下载次数</span></div>
+      <div class="kpi"><b>${assets.length}</b><span>安装包数量</span></div>
+      <div class="kpi"><b>${fmtBytes(bytes)}</b><span>累计体积</span></div>`;
+
+    list.innerHTML = assets.map(a => `
+      <div class="row">
+        <div class="nm">
+          <b>${a.name}</b>
+          <span>${a.tag} · ${fmtBytes(a.size)} · ${ago(a.updated)}更新</span>
+          <div class="bar-mini"><i style="width:${(a.count / max * 100).toFixed(1)}%"></i></div>
+        </div>
+        <div class="cnt">
+          <strong>${a.count}</strong>
+          <small>次</small>
+        </div>
+      </div>`).join('');
+
+    document.getElementById('dl-updated').textContent = '刚刚刷新';
+    src.textContent = `${assets.length} 个文件`;
+  } catch (e) {
+    list.innerHTML = `<div class="err-box">${e.message}</div>`;
+    document.getElementById('dl-updated').textContent = '加载失败';
+  }
+}
+
+async function loadRepo() {
+  try {
+    const r = await ghJSON(`/repos/${REPO}`);
+    document.getElementById('repo-kpis').innerHTML = `
+      <div class="kpi"><b>${r.stargazers_count}</b><span>星标</span></div>
+      <div class="kpi"><b>${r.forks_count}</b><span>Fork</span></div>
+      <div class="kpi"><b>${r.size < 1024 ? r.size + ' KB' : (r.size / 1024).toFixed(1) + ' MB'}</b><span>仓库体积</span></div>`;
+    document.getElementById('repo-updated').textContent = ago(r.pushed_at) + '推送';
+  } catch (e) {
+    document.getElementById('repo-kpis').innerHTML =
+      `<div class="err-box" style="grid-column:1/-1">${e.message}</div>`;
+    document.getElementById('repo-updated').textContent = '加载失败';
+  }
+}
+
+function loadAll() { loadDownloads(); loadRepo(); }
+</script>
+</body>
+</html>

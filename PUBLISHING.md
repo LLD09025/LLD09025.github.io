@@ -55,3 +55,28 @@ GitHub 仓库 → Settings → Deploy keys → 删掉标题以 `phone-publisher-
 密钥放在 `/sdcard` 上，任何有存储权限的 App 理论上都能读到。
 它的权限只有「这一个仓库的读写」，泄露的损失也限于这个仓库（别人可以改你的网站）。
 如果哪天不放心，去 GitHub 删掉这把 key，再跑一遍生成流程换新的。
+
+---
+
+## 发安装包（不用 API 令牌）
+
+另一个环境只能 `git push`、调不了 GitHub API，也能发 Release：
+
+```bash
+# 1. 把 APK 放进 dist/，文件名就是以后 Release 上的名字
+cp ~/你的.apk dist/moxia-1.4.apk
+
+# 2. 提交并推送
+git add -A && git commit -m "墨匣 1.4" && git push
+
+# 3. 打 tag 推上去 —— 注意 tag 必须以 apk- 开头
+git tag apk-moxia-1.4
+git push origin apk-moxia-1.4
+```
+
+推完约 20 秒，GitHub Actions 会自动：
+建 Release（标题 `moxia-1.4 (Android)`）→ 上传 APK → 把 `dist/` 里的包删掉并提交。
+
+约定：**tag `apk-<名字>` 对应 `dist/<名字>.apk`**。
+
+前提：仓库的 Actions 是开着的（Settings → Actions → General → Allow all actions）。

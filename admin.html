@@ -146,6 +146,20 @@
 
   <main>
     <div class="sec">
+      <div class="sec-h"><h2>浏览量</h2><span id="views-updated">—</span></div>
+      <div class="kpis" id="views-kpis">
+        <div class="kpi hi"><b>—</b><span>累计浏览</span></div>
+        <div class="kpi"><b>—</b><span>今日</span></div>
+      </div>
+      <div class="note" style="margin-top:12px">
+        这份数字由第三方计数器 <code>abacus.jasoncameron.dev</code> 记录，无需注册、不写 Cookie。
+        <b>它不是精确的独立访客数</b>：同一个人换浏览器、清缓存、用无痕都会再加一次；
+        同一标签页刷新不重复计。想要「独立访客 + 来源 + 实时在线」这种精确数据，
+        还是得接 GoatCounter（下面那节写了三步）。
+      </div>
+    </div>
+
+    <div class="sec">
       <div class="sec-h"><h2>下载总览</h2><span id="dl-updated">—</span></div>
       <div class="kpis" id="dl-kpis">
         <div class="kpi"><b>—</b><span>总下载次数</span></div>
@@ -406,7 +420,29 @@ async function loadRepo() {
   }
 }
 
-function loadAll() { loadDownloads(); loadRepo(); }
+const STATS_NS = 'lld09025';
+const COUNTER = 'https://abacus.jasoncameron.dev';
+
+async function loadViews() {
+  const kpis = document.getElementById('views-kpis');
+  const stamp = document.getElementById('views-updated');
+  const todayKey = 'views_' + new Date().toISOString().slice(0, 10);
+  try {
+    const [all, today] = await Promise.all([
+      fetch(`${COUNTER}/get/${STATS_NS}/views_total`).then(r => r.json()),
+      fetch(`${COUNTER}/get/${STATS_NS}/${todayKey}`).then(r => r.json()).catch(() => ({ value: 0 }))
+    ]);
+    kpis.innerHTML = `
+      <div class="kpi hi"><b>${all.value ?? 0}</b><span>累计浏览</span></div>
+      <div class="kpi"><b>${today.value ?? 0}</b><span>今日（${todayKey.slice(6)}）</span></div>`;
+    stamp.textContent = '刚刚刷新';
+  } catch (e) {
+    kpis.innerHTML = `<div class="err-box" style="grid-column:1/-1">计数器暂时拉不到：${e.message}</div>`;
+    stamp.textContent = '加载失败';
+  }
+}
+
+function loadAll() { loadViews(); loadDownloads(); loadRepo(); }
 </script>
 </body>
 </html>

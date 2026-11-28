@@ -1,0 +1,57 @@
+name: 更新下载统计
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"      # 每 6 小时跑一次
+  workflow_dispatch:            # 也可以手动点
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 拉取 Releases 数据并写入 data/stats.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh api "repos/${{ github.repository }}/releases" > /tmp/rels.json
+          python3 - <<'PY'
+          import json, datetime
+          rels = json.load(open('/tmp/rels.json'))
+          assets, total = [], 0
+          for r in rels:
+              for a in r["assets"]:
+                  assets.append({
+                      "name": a["name"],
+                      "tag": r["tag_name"],
+                      "size": a["size"],
+                      "count": a["download_count"],
+                  })
+                  total += a["download_count"]
+          assets.sort(key=lambda x: -x["count"])
+          data = {
+              "total": total,
+              "assets": assets,
+              "updated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+          }
+          with open("data/stats.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          print("total", total, "assets", len(assets))
+          PY
+
+      - name: 有变化才提交
+        run: |
+          git config user.name  "爱偷懒的端"
+          git config user.email "3900178448@qq.com"
+          if git diff --quiet data/stats.json; then
+            echo "没有变化"
+            exit 0
+          fi
+          git add data/stats.json
+          git commit -m "统计：自动更新下载次数"
+          git push

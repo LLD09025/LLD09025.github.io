@@ -1,0 +1,42 @@
+{
+  "total": 30,
+  "assets": [
+    {
+      "name": "xiaoyu-32.4-share.apk",
+      "tag": "xiaoyu-32.4-share",
+      "size": 448433264,
+      "count": 13
+    },
+    {
+      "name": "folia-0.7.29-backscreen3.apk",
+      "tag": "folia-backscreen-0.7.29",
+      "size": 17206295,
+      "count": 6
+    },
+    {
+      "name": "sherlock-1.1.apk",
+      "tag": "sherlock-1.1",
+      "size": 47102705,
+      "count": 5
+    },
+    {
+      "name": "moxia-1.1.apk",
+      "tag": "moxia-1.1",
+      "size": 115560,
+      "count": 3
+    },
+    {
+      "name": "sherlock-1.0.apk",
+      "tag": "sherlock-1.1",
+      "size": 70566,
+      "count": 2
+    },
+    {
+      "name": "folia-backscreen-source.zip",
+      "tag": "folia-backscreen-0.7.29",
+      "size": 43664,
+      "count": 1
+    }
+  ],
+  "updated": "2026-11-28T14:19:50+00:00"
+}

@@ -1470,44 +1470,19 @@ function putVal(id, n) {
   }
 })();
 
-/* ---- 下载量：所有 Release 附件求和，并回填到每张卡片 ---- */
+/* ---- 下载量：读仓库里预先算好的 data/stats.json（不会撞 GitHub 限流） ---- */
 (async () => {
-  const CK = 'duan_dl_cache_v1';
-  const TTL = 10 * 60 * 1000;
   try {
-    let rels = null;
-    try {
-      const c = JSON.parse(localStorage.getItem(CK) || 'null');
-      if (c && Date.now() - c.t < TTL) rels = c.rels;
-    } catch (e) {}
+    const res = await fetch('data/stats.json?t=' + Math.floor(Date.now() / 3600000), { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    const st = await res.json();
 
-    if (!rels) {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
-        headers: { 'Accept': 'application/vnd.github+json' }
-      });
-      if (!res.ok) throw new Error(res.status);
-      rels = await res.json();
-      try {
-        localStorage.setItem(CK, JSON.stringify({
-          t: Date.now(),
-          rels: rels.map(r => ({ assets: r.assets.map(a => ({
-            name: a.name, download_count: a.download_count
-          })) }))
-        }));
-      } catch (e) {}
-    }
+    putVal('stat-downloads', st.total);
 
-    const byName = new Map();          // 文件名 -> 下载次数
-    let total = 0;
-    for (const r of rels) {
-      for (const a of r.assets) {
-        byName.set(a.name, a.download_count || 0);
-        total += a.download_count || 0;
-      }
-    }
-    putVal('stat-downloads', total);
+    const byName = new Map();
+    for (const a of st.assets || []) byName.set(a.name, a.count);
 
-    // 回填卡片：file 里带 apk 名字的那条
+    // 回填卡片：从 file 里取文件名对上去
     let changed = false;
     APPS.forEach(app => {
       const m = /^https?:\/\//.test(app.file || '') ? (app.file.split('/').pop() || '') : '';
@@ -1515,7 +1490,6 @@ function putVal(id, n) {
     });
     if (changed) {
       grid.innerHTML = APPS.map(cardHTML).join('');
-      // 重新绑定入场动画（新节点没有 .in）
       grid.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
     }
   } catch (e) {

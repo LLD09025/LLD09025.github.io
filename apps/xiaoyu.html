@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>小鱼 · 桌面宠物 · 爱偷懒的端</title>
+<meta name="description" content="小鱼：一个住在安卓手机里的桌面宠物，一百多段动画、会闹脾气、能接自己的 AI 模型，全部本地运行，没有广告。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="小鱼 · 桌面宠物" />
+<meta property="og:description" content="住在手机桌面上的小家伙：一百多段动画、会记仇、能陪你写代码。" />
+<meta property="og:image" content="../assets/apps/xiaoyu-pet.png" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon" style="padding:0;overflow:hidden;background:none;border-color:rgba(255,255,255,.16)">
+      <img src="../assets/apps/xiaoyu.png" alt="" width="64" height="64" style="width:100%;height:100%;object-fit:cover;border-radius:17px" />
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · Android</span>
+      <h1>小鱼</h1>
+      <div class="meta">
+        <span>v32.4</span><span>Android 8.0+</span><span>428 MB</span><span>2026-11-28 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/xiaoyu-32.4-share/xiaoyu-32.4-share.apk" download rel="noopener">
+      下载安装包（428 MB）
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#how">
+      怎么装
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <div class="pet"><img src="../assets/apps/xiaoyu-pet.png" alt="小鱼的宠物形象" /></div>
+    <p class="hint" style="text-align:center">上面这只就是它，一百多段手绘动画里的一帧。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      手机上的宠物 App 大多是这样：开屏广告、看视频领口粮、七天签到、会员才能解锁表情。
+      我想要的是一个<strong>真的待在桌面上、安安静静陪着的小家伙</strong>——不用登录，不用连服务器，
+      也不会把你养宠物的数据卖给别人。
+    </p>
+    <p>
+      所以我自己写了它：纯 Java，没有原生库，没有广告 SDK，没有埋点上报。
+      它的动画、脾气和记忆，全部存在你的手机里。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i>129 段手绘动画：走路、犯困、被摸头、闹脾气，各有各的反应</li>
+      <li><i></i>悬浮在桌面和其他应用上层，不影响你正常操作</li>
+      <li><i></i>会记住你说过的话，隔几天还能翻出来提一句</li>
+      <li><i></i>内置天气，看它今天心情好不好就知道要不要带伞</li>
+      <li><i></i>可以填自己的 AI 模型接口，让它真的能跟你聊两句</li>
+      <li><i></i>没有广告 SDK、没有统计上报，断网也能跑</li>
+    </ul>
+  </section>
+
+  <section id="how">
+    <h2><span class="n">03</span>怎么装</h2>
+    <ol class="steps">
+      <li><b>1</b><span>点上面的下载按钮（428 MB，建议连 WiFi），下完在通知栏点开安装。</span></li>
+      <li><b>2</b><span>系统提示「未知来源」时，允许你的浏览器安装应用。</span></li>
+      <li><b>3</b><span>第一次打开会要两个权限：<strong>显示在其他应用上层</strong>（悬浮）和<strong>通知</strong>，都允许。</span></li>
+      <li><b>4</b><span>回到桌面就能看到它了。想换位置就长按拖动，想安静一会儿可以在设置里收起。</span></li>
+    </ol>
+    <div class="notice">
+      <b>关于体积：</b>428 MB 里超过 400 MB 都是一百多段动画素材（webp），代码本身很小。
+      如果你流量紧张，可以先别下，等我出一个压缩版。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>信息</h2>
+    <dl class="kv">
+      <dt>包名</dt><dd>com.dsh.pet</dd>
+      <dt>版本</dt><dd>32.4-share（versionCode 357）</dd>
+      <dt>系统</dt><dd>Android 8.0 及以上</dd>
+      <dt>权限</dt><dd>悬浮窗、通知；联网只用于你自己的 AI 接口和天气</dd>
+      <dt>更新</dt><dd>2026-11-28</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-28</time><span>32.4-share 公测版：动画补全到 129 段，加天气与 AI 接口配置</span></li>
+      <li><time>11-20</time><span>32.1 修掉悬浮窗在某些机型上被系统回收的问题</span></li>
+      <li><time>11-10</time><span>32.0 第一版，只有走路和睡觉两个动作</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

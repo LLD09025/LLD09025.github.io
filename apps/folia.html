@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Folia 背屏歌词版 · 爱偷懒的端</title>
+<meta name="description" content="给 Folia 加上小米背屏歌词：封面模糊底、逐行上浮、底部进度条。个人修改版，非官方，需要 Shizuku。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="Folia 背屏歌词版" />
+<meta property="og:description" content="给 Folia 加上小米背屏歌词的个人修改版。" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon amber" style="padding:0;overflow:hidden;background:none;border-color:rgba(255,255,255,.16)">
+      <img src="../assets/apps/folia.svg" alt="" width="64" height="64" style="width:100%;height:100%;object-fit:cover;border-radius:17px" />
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · Android · 个人修改版</span>
+      <h1>Folia 背屏歌词版</h1>
+      <div class="meta">
+        <span>v0.7.29</span><span>需要 Shizuku</span><span>17 MB</span><span>2026-11-28 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/folia-backscreen-0.7.29/folia-0.7.29-backscreen3.apk" download rel="noopener">
+      下载安装包（17 MB）
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#how">
+      怎么用
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <div class="notice">
+      <b>先说清楚：</b>这不是 Folia 官方版本，是我自己动手改的。
+      Folia 的作者是 <code>top.izuna.foliamajor</code> 的开发团队，版权归他们；
+      我只加了背屏歌词这一块，没有改它的音乐功能。
+      如果你喜欢，请去支持原作者；如果原作者不希望这样分发，跟我说一声，我立刻下架。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      我用的小米手机背面有块小屏，平时只能看看时间。放歌的时候我总想：
+      <strong>这块屏要是能显示歌词就好了</strong>——不用翻过手机，抬眼就在背面。
+    </p>
+    <p>
+      于是我拆开 Folia 的界面层，把播放状态和歌词同步到背屏上：
+      封面做模糊底、歌词一行一行往上浮、底部加一条进度。
+      晚上在宿舍床上听歌时，这块小屏终于有用了。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>加了什么</h2>
+    <ul class="feats">
+      <li><i></i>背屏歌词：当前行加粗高亮，逐行上浮，像卡拉 OK</li>
+      <li><i></i>封面模糊做底，颜色跟着专辑走，不刺眼</li>
+      <li><i></i>底部一条细进度条，一眼知道还剩多久</li>
+      <li><i></i>息屏、亮屏都保持，不会一闪一闪</li>
+      <li><i></i>原版音乐功能一点没动，只是多了一块显示</li>
+      <li><i></i>唱歌的应用还是 Folia，数据、账号都不碰</li>
+    </ul>
+  </section>
+
+  <section id="how">
+    <h2><span class="n">03</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>先装 <strong>Shizuku</strong>（应用商店或官网），在系统里给它授权——背屏绘制要靠它。</span></li>
+      <li><b>2</b><span>下载安装这个修改版。如果手机里已经有官方 Folia，先卸载再装，两个签名不一样。</span></li>
+      <li><b>3</b><span>打开 Shizuku，确认「已启动」，然后打开 Folia 放一首歌。</span></li>
+      <li><b>4</b><span>在 Folia 设置里打开背屏歌词，翻到背面就能看到了。</span></li>
+    </ol>
+    <div class="notice">
+      <b>适配范围：</b>目前只在小米 17 Pro / Pro Max 的背屏上测过，其他机型不保证能用。
+      装上发现没反应，多半是 Shizuku 掉了权限，重新授权一次再看。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>信息</h2>
+    <dl class="kv">
+      <dt>包名</dt><dd>top.izuna.foliamajor</dd>
+      <dt>版本</dt><dd>0.7.29-backscreen3</dd>
+      <dt>依赖</dt><dd>Shizuku（提供背屏绘制权限）</dd>
+      <dt>适配</dt><dd>小米 17 Pro / Pro Max 背屏</dd>
+      <dt>性质</dt><dd>第三方应用的个人修改版，非官方、未获授权分发</dd>
+      <dt>更新</dt><dd>2026-11-28</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-28</time><span>backscreen3 修掉亮屏瞬间歌词闪一下的问题</span></li>
+      <li><time>11-25</time><span>backscreen2 加封面模糊底与进度条</span></li>
+      <li><time>11-22</time><span>backscreen 第一版，能把歌词推上背屏了</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">联系下架</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

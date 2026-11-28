@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>夏洛克 · 用户名检索 · 爱偷懒的端</title>
+<meta name="description" content="夏洛克：填一个用户名，查它在 482 个网站上有没有注册过。基于开源项目 Sherlock，做成了手机能用的样子。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="夏洛克 · 用户名检索" />
+<meta property="og:description" content="填一个用户名，查它在 482 个网站上有没有注册过。" />
+<meta property="og:image" content="../assets/apps/sherlock.png" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon" style="padding:0;overflow:hidden;background:none;border-color:rgba(255,255,255,.16)">
+      <img src="../assets/apps/sherlock.png" alt="" width="64" height="64" style="width:100%;height:100%;object-fit:cover;border-radius:17px" />
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · Android</span>
+      <h1>夏洛克</h1>
+      <div class="meta">
+        <span>v1.0</span><span>Android</span><span>69 KB</span><span>2026-11-28 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="../downloads/sherlock-1.0.apk" download>
+      下载安装包（69 KB）
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#how">
+      怎么用
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      网上有个很有名的开源项目叫 <strong>Sherlock</strong>：输入一个用户名，它会在几百个网站上
+      帮你查这个用户名有没有被注册。但它只有命令行版，要装 Python、敲命令，手机用不了。
+    </p>
+    <p>
+      所以我给它套了一个手机界面：<strong>填名字、点一下、看结果</strong>。
+      站点库跟着安装包走，不依赖服务器，所以断网也能跑（前提是站点本身能连上）。
+    </p>
+    <p>
+      顺便说一句：这个项目的原作者是 <a href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener" style="border-bottom:1px solid rgba(255,255,255,.25)">sherlock-project</a>，
+      用的是 MIT 许可。我只是做了手机端的外壳，没有把功劳算在自己头上。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i>快速查：只跑 20 个常用站（GitHub、X、Instagram、Telegram 等），十秒出结果</li>
+      <li><i></i>全站查：跑完整站点库，四百多个站，三到五分钟</li>
+      <li><i></i>一边跑一边出结果，不用干等一个转圈圈</li>
+      <li><i></i>结果可以一键复制，或存成 CSV 文件</li>
+      <li><i></i>随时能停，不会卡住不动</li>
+      <li><i></i>安装包 69 KB，不占地方，也不需要注册</li>
+    </ul>
+  </section>
+
+  <section id="how">
+    <h2><span class="n">03</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>下载 APK 装上（69 KB，几乎秒装），允许未知来源安装。</span></li>
+      <li><b>2</b><span>打开后填一个用户名，比如某个网名或者英文 ID。</span></li>
+      <li><b>3</b><span>点「快速查」先试水，结果边跑边出；想查全就点「全站查」。</span></li>
+      <li><b>4</b><span>查完点「复制全部」或「存成 CSV」，把结果留下来。</span></li>
+    </ol>
+    <div class="notice">
+      <b>请别乱用：</b>它只能查到「这个用户名在哪些站点存在」这种公开信息，
+      不涉及密码、手机号、住址。请不要拿它去骚扰、人肉或威胁任何人——那是违法的事，
+      跟工具本身没关系。查到的是你自己，就当体检；查到别人，请先问问人家愿不愿意。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>信息</h2>
+    <dl class="kv">
+      <dt>包名</dt><dd>com.dsh.sherlock</dd>
+      <dt>版本</dt><dd>1.0</dd>
+      <dt>系统</dt><dd>Android 5.0 及以上</dd>
+      <dt>权限</dt><dd>只需要网络</dd>
+      <dt>上游</dt><dd>sherlock-project/sherlock（MIT 许可）</dd>
+      <dt>更新</dt><dd>2026-11-28</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-28</time><span>v1.0 第一版：快速查 / 全站查 / 复制 / CSV</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

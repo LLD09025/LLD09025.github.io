@@ -323,6 +323,8 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
 .icon.violet{color:#cfc7ff;background:linear-gradient(145deg,rgba(139,124,255,.5),rgba(139,124,255,.13))}
 .icon.cyan{color:#bdf3ee;background:linear-gradient(145deg,rgba(79,209,197,.45),rgba(79,209,197,.1))}
 .icon.amber{color:#ffe0c2;background:linear-gradient(145deg,rgba(255,181,107,.48),rgba(255,181,107,.11))}
+.icon.has-img{padding:0;overflow:hidden;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+.icon.has-img img{width:100%;height:100%;object-fit:cover;display:block}
 .icon.slate{color:#e2e2ea;background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.05))}
 .chips{display:flex;gap:5px;flex-wrap:wrap}
 .chip{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);
@@ -893,8 +895,10 @@ const APPS = [
     tone: 'cyan',
     size: '69 KB',
     date: '2026-11-28',
-    desc: '输一个用户名，一口气查它在 481 个网站有没有注册过。站点库随包内置，不上传任何数据。',
-    file: 'downloads/sherlock-1.0.apk'
+    desc: '输一个用户名，一口气查它在 482 个网站有没有注册过。站点库随包内置，不上传任何数据。',
+    file: 'downloads/sherlock-1.0.apk',
+    page: 'apps/sherlock.html',
+    img: 'assets/apps/sherlock.png'
   },
   {
     name: '小鱼',
@@ -905,7 +909,9 @@ const APPS = [
     size: '428 MB',
     date: '2026-11-28',
     desc: '桌面宠物：会记住你说过的话、会闹脾气，也能陪你写代码。自带 AI 模型配置，不收集数据。',
-    file: 'https://github.com/LLD09025/LLD09025.github.io/releases/download/xiaoyu-32.4-share/xiaoyu-32.4-share.apk'
+    file: 'https://github.com/LLD09025/LLD09025.github.io/releases/download/xiaoyu-32.4-share/xiaoyu-32.4-share.apk',
+    page: 'apps/xiaoyu.html',
+    img: 'assets/apps/xiaoyu.png'
   },
   {
     name: 'Folia 背屏版',
@@ -916,7 +922,9 @@ const APPS = [
     size: '17 MB',
     date: '2026-11-28',
     desc: '给 Folia 加上小米背屏歌词：封面模糊底、逐行上浮、底部进度条。需要 Shizuku，仅适配小米 17 Pro / Pro Max。',
-    file: 'https://github.com/LLD09025/LLD09025.github.io/releases/download/folia-backscreen-0.7.29/folia-0.7.29-backscreen3.apk'
+    file: 'https://github.com/LLD09025/LLD09025.github.io/releases/download/folia-backscreen-0.7.29/folia-0.7.29-backscreen3.apk',
+    page: 'apps/folia.html',
+    img: 'assets/apps/folia.svg'
   },
   {
     name: '摸鱼计时器',
@@ -975,9 +983,9 @@ function cardHTML(app, i) {
   return `
     <article class="card reveal" style="--i:${i % 3}" data-platforms="${app.platforms.join(' ')}">
       <div class="top">
-        <span class="icon ${app.tone}" aria-hidden="true">
-          <svg viewBox="0 0 24 24">${ICONS[app.icon] || ICONS.grid}</svg>
-        </span>
+        ${app.img
+          ? `<span class="icon has-img" aria-hidden="true"><img src="${app.img}" alt="" width="44" height="44" loading="lazy" /></span>`
+          : `<span class="icon ${app.tone}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[app.icon] || ICONS.grid}</svg></span>`}
         <span class="chips">${chips}</span>
       </div>
       <h3>${app.page ? `<a class="ttl" href="${app.page}">${app.name}</a>` : app.name} <em>${app.version}</em></h3>

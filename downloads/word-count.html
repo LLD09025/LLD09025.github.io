@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>码字统计</title>
+<style>
+  :root{--bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.55);--line:rgba(255,255,255,.1);--c:#4fd1c5}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:
+    radial-gradient(55% 45% at 80% 0%,rgba(79,209,197,.15),transparent 70%),var(--bg);
+    color:var(--ink);font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;
+    -webkit-font-smoothing:antialiased;padding:28px 18px 40px}
+  .wrap{width:min(100%,860px);margin:0 auto}
+  h1{font-size:15px;font-weight:600;letter-spacing:.02em;margin:0 0 4px}
+  .sub{font-size:12px;color:rgba(244,244,247,.35);margin:0 0 22px}
+  textarea{width:100%;min-height:38vh;resize:vertical;padding:18px;border-radius:16px;
+    border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);
+    font:15px/1.8 -apple-system,"PingFang SC",sans-serif;outline:none;transition:border-color .25s,background .25s}
+  textarea:focus{border-color:rgba(79,209,197,.5);background:rgba(255,255,255,.06)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:18px}
+  .s{padding:16px;border:1px solid var(--line);border-radius:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.014))}
+  .s b{display:block;font:600 24px/1.2 ui-monospace,Menlo,monospace;letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums}
+  .s span{font-size:11.5px;color:rgba(244,244,247,.4);letter-spacing:.03em}
+  .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:20px;display:flex}
+  .bar i{display:block;height:100%;transition:width .4s ease}
+  .bar i.cn{background:var(--c)}
+  .bar i.en{background:#8b7cff}
+  .bar i.num{background:#ffb56b}
+  .legend{display:flex;gap:16px;font-size:11.5px;color:rgba(244,244,247,.45);margin-top:10px;flex-wrap:wrap}
+  .legend em{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px}
+  .actions{margin-top:22px;display:flex;gap:8px;flex-wrap:wrap}
+  button{font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;transition:.25s}
+  button:hover{background:rgba(255,255,255,.11);transform:translateY(-1px)}
+  footer{margin-top:26px;font-size:11.5px;color:rgba(244,244,247,.28)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>码字统计</h1>
+  <p class="sub">文字只在你的浏览器里计算，不会上传到任何地方。</p>
+
+  <textarea id="in" placeholder="把文字粘进来……"></textarea>
+
+  <div class="stats">
+    <div class="s"><b id="total">0</b><span>总字符</span></div>
+    <div class="s"><b id="cjk">0</b><span>中文汉字</span></div>
+    <div class="s"><b id="words">0</b><span>英文词数</span></div>
+    <div class="s"><b id="lines">0</b><span>行数</span></div>
+    <div class="s"><b id="para">0</b><span>段落</span></div>
+    <div class="s"><b id="read">0 秒</b><span>朗读时长</span></div>
+  </div>
+
+  <div class="bar" aria-hidden="true"><i class="cn" id="b-cn"></i><i class="en" id="b-en"></i><i class="num" id="b-num"></i></div>
+  <div class="legend">
+    <span><em style="background:#4fd1c5"></em>中文</span>
+    <span><em style="background:#8b7cff"></em>英文/符号</span>
+    <span><em style="background:#ffb56b"></em>数字</span>
+  </div>
+
+  <div class="actions">
+    <button id="copy">复制原文</button>
+    <button id="clear">清空</button>
+  </div>
+
+  <footer>中文按 300 字/分钟估算朗读时长 · Made by 爱偷懒的端</footer>
+</div>
+<script>
+const ta = document.getElementById('in');
+const el = id => document.getElementById(id);
+
+function stats(t){
+  const cjk = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
+  const num = (t.match(/[0-9]/g) || []).length;
+  const words = (t.match(/[A-Za-z]+(?:['-][A-Za-z]+)*/g) || []).length;
+  const rest = t.length - cjk - num;
+  const lines = t ? t.split('\n').length : 0;
+  const para = t.trim() ? t.trim().split(/\n\s*\n/).filter(Boolean).length : 0;
+  const sec = Math.round(cjk / 300 * 60 + words / 200 * 60);
+  return { total: t.length, cjk, num, words, rest, lines, para, sec };
+}
+
+function readTime(sec){
+  if (sec < 60) return sec + ' 秒';
+  return Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒';
+}
+
+function update(){
+  const t = ta.value;
+  const s = stats(t);
+  el('total').textContent = s.total;
+  el('cjk').textContent = s.cjk;
+  el('words').textContent = s.words;
+  el('lines').textContent = s.lines;
+  el('para').textContent = s.para;
+  el('read').textContent = readTime(s.sec);
+
+  const pct = n => s.total ? (n / s.total * 100) + '%' : '0%';
+  el('b-cn').style.width = pct(s.cjk);
+  el('b-num').style.width = pct(s.num);
+  el('b-en').style.width = pct(Math.max(0, s.rest));
+}
+
+ta.addEventListener('input', update);
+el('clear').onclick = () => { ta.value = ''; update(); ta.focus(); };
+el('copy').onclick = async () => {
+  if (!ta.value) return;
+  try { await navigator.clipboard.writeText(ta.value); }
+  catch { ta.select(); document.execCommand('copy'); }
+  el('copy').textContent = '已复制';
+  setTimeout(() => el('copy').textContent = '复制原文', 1400);
+};
+update();
+</script>
+</body>
+</html>

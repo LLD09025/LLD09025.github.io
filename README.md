@@ -177,3 +177,36 @@ GitHub Pages 不提供访客数。想要「正在看网站的人」，用免费�
 
 之后 `lld-duan.goatcounter.com` 就是你的实时看板：实时访客、来源、热门页面、国家。
 它不写 Cookie、不收集个人信息，符合你站上「0 Cookie」的声明。
+
+---
+
+## 从别的环境发布（比如另一个 AI 对话）
+
+发布不需要 GitHub 密码，用一套「只对这个仓库有写权限」的部署密钥。
+
+**位置**：`/sdcard/Download/DSH-Go/publish-kit/`
+
+```
+publish-kit/
+├── lld_site_key     部署密钥（只有这个仓库的写权限，泄露也只影响这个仓库）
+├── publish.sh       一键发布脚本
+└── site/            网站文件，改这里
+```
+
+**用法**（任何能读 /sdcard 的 Linux 环境）：
+
+```bash
+# 1. 改文件
+vim /sdcard/Download/DSH-Go/publish-kit/site/index.html
+
+# 2. 发布
+bash /sdcard/Download/DSH-Go/publish-kit/publish.sh "这次改了什么"
+```
+
+脚本会：拉取线上最新 → 覆盖同步 → rebase 后再推 → 等 30 秒验证线上返回 200。
+**先拉后推**这一步很关键，两个环境同时改也不会互相覆盖。
+
+注意：部署密钥在 /sdcard 上权限是 0660，ssh 不认，所以脚本会先复制到
+`~/.lld-publish/` 并 chmod 600。这是正常的，不是多此一举。
+
+**撤销这个权限**：GitHub 仓库 → Settings → Deploy keys → 删掉 `phone-publisher-*`。

@@ -353,6 +353,49 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
 }
 
 /* ============================================================
+   9.7 收藏（链接花园）
+   ============================================================ */
+.garden{margin-top:34px;display:grid;gap:30px}
+.g-group{display:grid;gap:12px}
+.g-label{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--faint)}
+.g-label::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+.linkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:10px}
+.link{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid var(--line);
+  border-radius:14px;background:rgba(255,255,255,.028);position:relative;overflow:hidden;
+  transition:transform .3s var(--ease),border-color .3s,background .3s}
+.link:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.055)}
+.link::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .35s;
+  background:radial-gradient(200px circle at var(--mx,50%) var(--my,0%),rgba(139,124,255,.16),transparent 70%)}
+.link:hover::after{opacity:1}
+.tile{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;
+  font-size:13px;font-weight:600;color:#fff;letter-spacing:0;
+  background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.06));
+  border:1px solid rgba(255,255,255,.12)}
+.tile.v{background:linear-gradient(145deg,rgba(139,124,255,.75),rgba(139,124,255,.28))}
+.tile.c{background:linear-gradient(145deg,rgba(79,209,197,.7),rgba(79,209,197,.24))}
+.tile.a{background:linear-gradient(145deg,rgba(255,181,107,.72),rgba(255,181,107,.26))}
+.tile.s{background:linear-gradient(145deg,rgba(255,255,255,.3),rgba(255,255,255,.08))}
+.link .txt{min-width:0;flex:1}
+.link b{display:block;font-size:13.5px;font-weight:600;letter-spacing:.01em;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.link span{display:block;font-size:11.5px;color:var(--faint);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.link .go{width:14px;height:14px;flex:none;opacity:0;transform:translate(-3px,3px);
+  transition:opacity .3s,transform .3s;stroke:var(--ink);fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.link:hover .go{opacity:.9;transform:none}
+.chips-extra{display:flex;flex-wrap:wrap;gap:8px}
+.chips-extra a{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);
+  padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.025);
+  transition:.25s}
+.chips-extra a:hover{color:var(--ink);border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.06)}
+.chips-extra a i{width:5px;height:5px;border-radius:50%;background:var(--violet);flex:none}
+@media (max-width:640px){
+  .linkgrid{grid-template-columns:1fr}
+}
+
+/* ============================================================
    10. 联系
    ============================================================ */
 .contact{padding-bottom:clamp(56px,9vh,96px)}
@@ -419,6 +462,7 @@ footer .flinks a:hover{color:var(--ink)}
   <a class="link" href="#about">关于</a>
   <a class="link" href="#apps">软件</a>
   <a class="link" href="#opensource">开源</a>
+  <a class="link" href="#links">收藏</a>
   <a class="link" href="#contact">联系</a>
   <a class="cta" href="#apps">下载</a>
 </nav>
@@ -593,6 +637,141 @@ footer .flinks a:hover{color:var(--ink)}
         <span class="badge"><b>deploy</b><span>GitHub Pages</span></span>
         <span class="badge"><b>size</b><span>47 KB</span></span>
       </div>
+    </div>
+  </section>
+
+  <!-- ==================== 收藏 ==================== -->
+  <section id="links">
+    <div class="container">
+      <div class="sec-head">
+        <div class="reveal">
+          <span class="eyebrow">收藏 · 链接花园</span>
+          <h2>我收藏的有意思的网站</h2>
+        </div>
+        <button class="btn btn-ghost reveal" style="--i:1" id="random-link" type="button">
+          随便去一个
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M21 3l-7.5 7.5M8 21H3v-5M3 21l7.5-7.5M21 16v5h-5M14 14l7 7"/></svg>
+        </button>
+      </div>
+
+      <div class="garden">
+        <div class="g-group reveal">
+          <div class="g-label">怪趣 · 摸鱼专用</div>
+          <div class="linkgrid">
+            <a class="link" href="https://theuselessweb.com" target="_blank" rel="noopener">
+              <span class="tile v">U</span>
+              <span class="txt"><b>The Useless Web</b><span>点一下，随机送你到一个毫无用处的网站</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://zoomquilt.org" target="_blank" rel="noopener">
+              <span class="tile v">Z</span>
+              <span class="txt"><b>Zoomquilt</b><span>一幅可以一直往里缩、永远缩不到底的画</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://thisissand.com" target="_blank" rel="noopener">
+              <span class="tile c">S</span>
+              <span class="txt"><b>This Is Sand</b><span>往下倒彩色的沙子，堆成一张画</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://oimo.io" target="_blank" rel="noopener">
+              <span class="tile c">O</span>
+              <span class="txt"><b>Oimo</b><span>一个能玩半小时的物理沙盒，手机也能玩</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="g-group reveal">
+          <div class="g-label">声音 · 耳朵的旅行</div>
+          <div class="linkgrid">
+            <a class="link" href="https://radio.garden" target="_blank" rel="noopener">
+              <span class="tile a">R</span>
+              <span class="txt"><b>Radio Garden</b><span>转动地球，听世界任何一个角落的电台</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://radiooooo.com" target="_blank" rel="noopener">
+              <span class="tile a">R</span>
+              <span class="txt"><b>Radiooooo</b><span>选一个年代 + 一个国家，像坐时光机听歌</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://everynoise.com" target="_blank" rel="noopener">
+              <span class="tile a">E</span>
+              <span class="txt"><b>Every Noise</b><span>把一千多种音乐流派摊成一张地图</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://musicforprogramming.net" target="_blank" rel="noopener">
+              <span class="tile a">M</span>
+              <span class="txt"><b>Music for Programming</b><span>专门给写代码的人听的电台，一集一小时</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="g-group reveal">
+          <div class="g-label">长见识 · 看得进去的科普</div>
+          <div class="linkgrid">
+            <a class="link" href="https://ciechanow.ski" target="_blank" rel="noopener">
+              <span class="tile s">C</span>
+              <span class="txt"><b>Bartosz Ciechanowski</b><span>用能拖动的图讲清齿轮、发动机和 GPU</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://explorabl.es" target="_blank" rel="noopener">
+              <span class="tile s">E</span>
+              <span class="txt"><b>Explorable Explanations</b><span>可以动手玩的科普合集，点进去就出不来</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://pudding.cool" target="_blank" rel="noopener">
+              <span class="tile s">P</span>
+              <span class="txt"><b>The Pudding</b><span>用数据讲故事的视觉长文，每篇都像纪录片</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://archive.org" target="_blank" rel="noopener">
+              <span class="tile s">A</span>
+              <span class="txt"><b>Internet Archive</b><span>互联网档案馆，能看到二十年前的网页</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="g-group reveal">
+          <div class="g-label">老派网人 · 个人网站的活化石</div>
+          <div class="linkgrid">
+            <a class="link" href="https://www.cameronsworld.net" target="_blank" rel="noopener">
+              <span class="tile v">C</span>
+              <span class="txt"><b>Cameron's World</b><span>90 年代网页审美博物馆，越逛越上头</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://neocities.org" target="_blank" rel="noopener">
+              <span class="tile v">N</span>
+              <span class="txt"><b>Neocities</b><span>几万个奇奇怪怪的个人主页，免费托管</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://sadgrl.online" target="_blank" rel="noopener">
+              <span class="tile c">S</span>
+              <span class="txt"><b>Sadgrl</b><span>教你怎么从零做一个老派个人网站</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+            <a class="link" href="https://www.spacejam.com/1996/" target="_blank" rel="noopener">
+              <span class="tile c">S</span>
+              <span class="txt"><b>Space Jam 1996</b><span>1996 年的电影官网，一个字都没改过</span></span>
+              <svg class="go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="g-group reveal">
+          <div class="g-label">彩蛋 · 还有几个</div>
+          <div class="chips-extra">
+            <a href="https://hackertyper.net" target="_blank" rel="noopener"><i></i>乱敲键盘，像在写黑客代码</a>
+            <a href="https://pointerpointer.com" target="_blank" rel="noopener"><i></i>鼠标停在哪，它就指给你看</a>
+            <a href="https://weavesilk.com" target="_blank" rel="noopener"><i></i>对称光绘，随手一张壁纸</a>
+            <a href="https://www.window-swap.com" target="_blank" rel="noopener"><i></i>看此刻世界上某个人的窗外</a>
+            <a href="https://www.atlasobscura.com" target="_blank" rel="noopener"><i></i>世界各地的奇怪地点和奇闻</a>
+          </div>
+        </div>
+      </div>
+
+      <p class="note reveal">都是我自己收藏、真的会点开的网站。没有广告位，没有返佣链接，站长也不认识他们。</p>
     </div>
   </section>
 
@@ -926,6 +1105,22 @@ if (ava) {
     showToast(LINES[hits - 1]);
   });
 }
+
+/* ---------- 收藏区：随便去一个 + 光晕跟随 ---------- */
+const randomBtn = document.getElementById('random-link');
+if (randomBtn) {
+  randomBtn.addEventListener('click', () => {
+    const links = [...document.querySelectorAll('#links a[href^="http"]')];
+    if (links.length) window.open(links[Math.floor(Math.random() * links.length)].href, '_blank', 'noopener');
+  });
+}
+document.querySelectorAll('#links .link').forEach(a => {
+  a.addEventListener('pointermove', e => {
+    const r = a.getBoundingClientRect();
+    a.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    a.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+});
 
 /* ---------- bento 卡片光晕跟随 ---------- */
 document.querySelectorAll('.bento .b').forEach(card => {

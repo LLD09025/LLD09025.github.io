@@ -162,11 +162,13 @@ body.pointer .cur.hot{width:4px;height:4px}
   background:var(--ink);color:#0a0a0e;transition:transform .25s var(--ease),box-shadow .25s}
 .nav .cta:hover{transform:translateY(-1px);box-shadow:0 8px 22px -10px rgba(255,255,255,.5)}
 @media (max-width:640px){
-  .nav{top:10px;padding:6px 6px 6px 14px;gap:2px}
+  .nav{top:10px;padding:5px 5px 5px 6px;gap:2px;white-space:nowrap}
   .nav a.link{display:none}
-  .nav a.link.keep{display:inline-flex}
-  .nav .brand{font-size:13.5px}
-  .nav .cta{padding:7px 13px;font-size:13px}
+  .nav a.link.keep{display:inline-flex;padding:6px 11px;font-size:12.5px}
+  .nav .brand{gap:0;margin-right:2px}
+  .nav .brand-txt{display:none}       /* 手机上只留头像，省地方 */
+  .nav .brand-ava{width:28px;height:28px}
+  .nav .cta{padding:7px 12px;font-size:12.5px}
 }
 
 /* ============================================================
@@ -550,7 +552,7 @@ footer .flinks a:hover{color:var(--ink)}
 <div class="cur-ring" id="curRing" aria-hidden="true"></div>
 
 <nav class="nav" id="nav">
-  <a class="brand" href="#top"><img class="brand-ava" src="assets/avatar.jpg" alt="" width="26" height="26" />爱偷懒的端</a>
+  <a class="brand" href="#top"><img class="brand-ava" src="assets/avatar.jpg" alt="" width="26" height="26" /><span class="brand-txt">爱偷懒的端</span></a>
   <a class="link" href="#about">关于</a>
   <a class="link" href="#apps">软件</a>
   <a class="link" href="#opensource">开源</a>

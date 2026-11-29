@@ -120,7 +120,8 @@ body.pointer .cur.hot{width:4px;height:4px}
   transition:background .4s var(--ease),border-color .4s var(--ease)}
 .nav.scrolled{background:rgba(10,10,14,.86);border-color:rgba(255,255,255,.13);
   box-shadow:0 18px 50px -26px rgba(0,0,0,1)}
-.nav{transform:translateX(-50%) scale(1);transition:transform .5s var(--ease-out),background .4s,border-color .4s,box-shadow .4s}
+.nav{transform:translateX(-50%) scale(1);transition:transform .5s var(--ease-out),background .4s,border-color .4s,box-shadow .4s,opacity .35s}
+.nav.hidden{transform:translateX(-50%) translateY(-140%) scale(.96);opacity:0;pointer-events:none}
 .nav.scrolled{transform:translateX(-50%) scale(.975)}
 .nav .brand{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;letter-spacing:.01em;margin-right:6px}
 .nav .brand-ava{width:26px;height:26px;border-radius:50%;object-fit:cover;
@@ -1231,12 +1232,20 @@ const nav = document.getElementById('nav');
 const links = [...document.querySelectorAll('.nav a.link')];
 const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
 
+let lastY = 0;
 function onScroll() {
   const h = document.documentElement;
   const max = h.scrollHeight - h.clientHeight;
   const y = h.scrollTop || window.scrollY;
   progress.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
   nav.classList.toggle('scrolled', y > 24);
+
+  /* 往下滚超过 120px 就把导航收起来，往上滚立刻回来 */
+  const goingDown = y > lastY + 2;
+  const goingUp = y < lastY - 2;
+  if (goingDown && y > 120) nav.classList.add('hidden');
+  else if (goingUp || y < 80) nav.classList.remove('hidden');
+  lastY = y;
 
   let active = null;
   sections.forEach((s, i) => {

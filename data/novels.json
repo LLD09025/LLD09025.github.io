@@ -1,4 +1,41 @@
 {
-  "updated": "2026-11-29T02:17:06+00:00",
-  "works": []
+  "updated": "2026-11-29T02:57:01+00:00",
+  "works": [
+    {
+      "id": "1001-雨季的伞",
+      "title": "雨季的伞",
+      "author": "爱偷懒的端",
+      "kind": "短篇小说",
+      "summary": "腾冲的雨季，一间修伞铺，和一个把信留在抽屉里的奶奶。",
+      "file": "novels/1001-雨季的伞.txt",
+      "status": "published",
+      "date": "2026-11-29",
+      "words": 6335,
+      "chapters": 12
+    },
+    {
+      "id": "1002-火山口的信号",
+      "title": "火山口的信号",
+      "author": "爱偷懒的端",
+      "kind": "悬疑小说",
+      "summary": "凌晨两点十七分，一台七十年代的收音机，反复传来同一句话。",
+      "file": "novels/1002-火山口的信号.txt",
+      "status": "published",
+      "date": "2026-11-29",
+      "words": 5481,
+      "chapters": 16
+    },
+    {
+      "id": "1003-海边的第七封信",
+      "title": "海边的第七封信",
+      "author": "爱偷懒的端",
+      "kind": "青春小说",
+      "summary": "四年，七封信，一句话：你那儿，现在下雨吗？",
+      "file": "novels/1003-海边的第七封信.txt",
+      "status": "published",
+      "date": "2026-11-29",
+      "words": 4120,
+      "chapters": 16
+    }
+  ]
 }

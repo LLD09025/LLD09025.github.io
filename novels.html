@@ -131,7 +131,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
         <div class="cover ${tone}">${escapeHtml(w.title || '无题')}</div>
         <div>
           <h2>${escapeHtml(w.title || '无题')}<span>${escapeHtml(w.kind || '小说')}</span></h2>
-          <div class="meta">${escapeHtml(w.author || '佚名')} · ${w.words ? w.words.toLocaleString() + ' 字' : '—'} · ${escapeHtml(w.date || '')}</div>
+          <div class="meta">${escapeHtml(w.author || '佚名')} · ${w.words ? w.words.toLocaleString() + ' 字' : '—'}${w.chapters ? ' · ' + w.chapters + ' 章' : ''} · ${escapeHtml(w.date || '')}</div>
           <p>${escapeHtml(w.summary || '')}</p>
           <div class="acts">
             <a href="read.html?w=${encodeURIComponent(w.id || '')}">开始阅读</a>

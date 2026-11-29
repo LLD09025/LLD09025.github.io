@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>请我喝杯东西 · 爱偷懒的端</title>
+<meta name="description" content="如果这里的东西帮到了你，可以请我喝杯东西。所有赞助都记在这里，谢谢每一个愿意的人。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="爱偷懒的端" />
+<meta property="og:title" content="请我喝杯东西 · 爱偷懒的端" />
+<meta property="og:description" content="这里的东西全都免费。如果你愿意，可以请我喝杯东西——每一份都会记在这页上。" />
+<meta property="og:url" content="https://lld09025.github.io/support.html" />
+<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="canonical" href="https://lld09025.github.io/support.html" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="assets/favicon.png" />
+<style>
+  :root{
+    --bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.6);--faint:rgba(244,244,247,.34);
+    --line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.055);
+    --violet:#8b7cff;--cyan:#4fd1c5;--amber:#ffb56b;--red:#ff7b7b;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",ui-serif,Georgia,serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --ease-out:cubic-bezier(.22,1,.36,1);
+    --ease-soft:cubic-bezier(.16,.84,.28,1);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--sans);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden;
+    background-image:radial-gradient(72% 44% at 50% -8%,rgba(139,124,255,.17),transparent 72%)}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:rgba(139,124,255,.32);color:#fff}
+  img{max-width:100%;display:block}
+
+  /* ---- 背景极光 ---- */
+  .aurora{position:fixed;inset:-20% -10%;z-index:0;pointer-events:none;filter:blur(90px);opacity:.5}
+  .aurora i{position:absolute;display:block;border-radius:50%;mix-blend-mode:screen}
+  .aurora i:nth-child(1){width:52vw;height:52vw;left:-10vw;top:-8vh;background:rgba(139,124,255,.5);animation:float1 26s var(--ease-soft) infinite alternate}
+  .aurora i:nth-child(2){width:44vw;height:44vw;right:-8vw;top:18vh;background:rgba(79,209,197,.34);animation:float2 32s var(--ease-soft) infinite alternate}
+  .aurora i:nth-child(3){width:38vw;height:38vw;left:28vw;top:58vh;background:rgba(255,181,107,.18);animation:float3 38s var(--ease-soft) infinite alternate}
+  @keyframes float1{to{transform:translate3d(7vw,6vh,0) scale(1.12)}}
+  @keyframes float2{to{transform:translate3d(-6vw,9vh,0) scale(1.08)}}
+  @keyframes float3{to{transform:translate3d(5vw,-7vh,0) scale(1.15)}}
+
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;padding:13px clamp(16px,5vw,34px);border-bottom:1px solid var(--line-soft);
+    background:rgba(8,8,11,.7);backdrop-filter:blur(18px) saturate(150%)}
+  .back{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);
+    padding:8px 14px;border:1px solid var(--line);border-radius:999px;transition:.25s}
+  .back:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+  .to-home{font-size:13px;color:var(--muted);padding:8px 14px;border:1px solid var(--line);border-radius:999px}
+  .to-home:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+
+  main{position:relative;z-index:1;max-width:780px;margin:0 auto;
+    padding:clamp(34px,7vw,72px) clamp(16px,5vw,34px) 90px}
+
+  .eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--faint)}
+  .eyebrow::before{content:"";width:20px;height:1px;background:var(--line)}
+
+  h1{margin:14px 0 0;font-size:clamp(32px,7.6vw,52px);font-weight:600;
+    letter-spacing:-.035em;line-height:1.1}
+  h1 em{font-family:var(--serif);font-style:italic;font-weight:500;
+    background:linear-gradient(105deg,#d6d1ff 10%,var(--violet) 46%,var(--cyan) 92%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}
+  .lede{margin:18px 0 0;color:var(--muted);font-size:15.5px;line-height:1.85;max-width:46ch}
+  .lede b{color:var(--ink);font-weight:600}
+
+  h2{margin:54px 0 16px;font-size:20px;font-weight:600;letter-spacing:-.015em;
+    display:flex;align-items:center;gap:10px}
+  h2 .n{font-family:var(--mono);font-size:11.5px;color:var(--violet);letter-spacing:.06em;font-weight:400}
+
+  /* ---- 收款卡 ---- */
+  .pay-wrap{margin-top:34px;display:grid;grid-template-columns:1fr;gap:22px}
+  @media (min-width:720px){.pay-wrap{grid-template-columns:1.05fr .95fr;align-items:start}}
+
+  .pay-card{position:relative;padding:26px 24px 22px;border:1px solid var(--line);
+    border-radius:26px;text-align:center;overflow:hidden;
+    background:linear-gradient(168deg,rgba(255,255,255,.055),rgba(255,255,255,.012));
+    box-shadow:0 26px 70px -34px rgba(139,124,255,.5),inset 0 1px 0 rgba(255,255,255,.07);
+    transition:transform .6s var(--ease-out),box-shadow .6s var(--ease-out)}
+  .pay-card::before{content:"";position:absolute;inset:-1px;border-radius:27px;padding:1px;
+    background:linear-gradient(150deg,rgba(139,124,255,.55),transparent 42%,rgba(79,209,197,.3));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.75}
+  .pay-card:hover{transform:translateY(-4px);
+    box-shadow:0 34px 84px -32px rgba(139,124,255,.62),inset 0 1px 0 rgba(255,255,255,.09)}
+
+  .qr-shell{position:relative;width:min(268px,74vw);margin:0 auto;padding:15px;border-radius:20px;
+    background:#fff;box-shadow:0 16px 40px -18px rgba(0,0,0,.85)}
+  .qr-shell img{width:100%;height:auto;border-radius:8px}
+  .qr-shell::after{content:"";position:absolute;inset:-2px;border-radius:22px;pointer-events:none;
+    box-shadow:0 0 0 1px rgba(255,255,255,.14),0 0 44px 2px rgba(139,124,255,.34);
+    animation:breathe 3.6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.45}50%{opacity:1}}
+
+  .pay-tip{margin:16px 0 0;font-size:13px;color:var(--muted);line-height:1.7}
+  .pay-tip b{color:var(--ink)}
+  .pay-brand{margin-top:12px;display:inline-flex;align-items:center;gap:7px;
+    font-size:12px;color:var(--faint);font-family:var(--mono)}
+  .pay-brand i{width:5px;height:5px;border-radius:50%;background:var(--cyan);
+    box-shadow:0 0 10px var(--cyan);animation:pulse 2.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+
+  /* ---- 右栏说明 ---- */
+  .side{display:grid;gap:14px}
+  .note{padding:16px 18px;border:1px solid var(--line-soft);border-radius:16px;
+    background:rgba(255,255,255,.022);font-size:13.5px;color:var(--muted);line-height:1.8}
+  .note .t{color:var(--ink);font-weight:600;display:block;margin-bottom:5px;font-size:14px}
+  .note .hl{color:var(--ink);font-weight:600}
+  .note.hi{border-color:rgba(139,124,255,.3);background:rgba(139,124,255,.07)}
+  .note.hi b{color:#d6d1ff}
+
+  /* ---- 福利 ---- */
+  .perks{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .perk{position:relative;display:grid;grid-template-columns:auto 1fr;gap:14px;
+    padding:17px 18px;border:1px solid var(--line-soft);border-radius:16px;
+    background:rgba(255,255,255,.022);transition:.35s var(--ease-out)}
+  .perk:hover{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.16);transform:translateX(3px)}
+  .perk .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;
+    padding:4px 9px;border-radius:999px;height:fit-content;white-space:nowrap}
+  .perk.t1 .tag{color:var(--cyan);background:rgba(79,209,197,.12);border:1px solid rgba(79,209,197,.28)}
+  .perk.t2 .tag{color:var(--violet);background:rgba(139,124,255,.12);border:1px solid rgba(139,124,255,.3)}
+  .perk.t3 .tag{color:var(--amber);background:rgba(255,181,107,.12);border:1px solid rgba(255,181,107,.3)}
+  .perk h3{margin:0 0 3px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .perk p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.7}
+
+  /* ---- 感谢墙 ---- */
+  .wall{margin-top:6px;display:grid;gap:10px}
+  .wall-item{display:flex;align-items:center;gap:12px;padding:13px 16px;
+    border:1px solid var(--line-soft);border-radius:14px;background:rgba(255,255,255,.022);
+    animation:rise .7s var(--ease-out) both}
+  .wall-item .av{width:30px;height:30px;border-radius:50%;flex:none;
+    display:grid;place-items:center;font-size:13px;font-weight:600;color:#0a0a10;
+    background:linear-gradient(135deg,var(--violet),var(--cyan))}
+  .wall-item .nm{font-size:14px;font-weight:500}
+  .wall-item .ms{margin-left:auto;font-size:12.5px;color:var(--faint);text-align:right;max-width:56%}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+  .empty{padding:30px 22px;text-align:center;border:1px dashed rgba(255,255,255,.13);
+    border-radius:18px;color:var(--faint);font-size:13.5px;line-height:1.9}
+  .empty b{display:block;color:var(--muted);font-size:14px;margin-bottom:5px;font-weight:600}
+
+  /* ---- 底部说明 ---- */
+  .fine{margin-top:56px;padding-top:22px;border-top:1px solid var(--line-soft);
+    font-size:12.5px;color:var(--faint);line-height:1.9}
+  .fine b{color:var(--muted);font-weight:600}
+  .nav-links{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px;font-size:13px}
+  .nav-links a{padding:9px 15px;border:1px solid var(--line);border-radius:999px;color:var(--muted);transition:.25s}
+  .nav-links a:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+
+  /* ---- 入场动画 ---- */
+  .reveal{opacity:0;transform:translateY(22px);filter:blur(6px);
+    transition:opacity .9s var(--ease-out),transform .9s var(--ease-out),filter .9s var(--ease-out)}
+  .reveal.in{opacity:1;transform:none;filter:blur(0)}
+  @media (prefers-reduced-motion:reduce){
+    .reveal{opacity:1;transform:none;filter:none;transition:none}
+    .aurora,.qr-shell::after,.pay-brand i{animation:none}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<div class="top">
+  <a class="back" href="index.html">← 返回首页</a>
+  <a class="to-home" href="legal.html">条款</a>
+</div>
+
+<main>
+  <header class="reveal">
+    <span class="eyebrow">赞助支持</span>
+    <h1>请我喝杯<em>东西</em>。</h1>
+    <p class="lede">
+      这里所有的软件和小说，都<b class="t">免费、没有广告、没有会员</b>。
+      我做这些东西是因为自己喜欢，也不打算靠它赚钱。
+      但如果你觉得它们帮到了你，可以请我喝杯东西——<b class="t">完全随意，不给也完全没关系</b>。
+    </p>
+  </header>
+
+  <section class="pay-wrap reveal" aria-label="收款码">
+    <div class="pay-card">
+      <div class="qr-shell">
+        <img src="assets/sponsor/qr.png" alt="微信收款二维码" width="700" height="700" loading="lazy" />
+      </div>
+      <p class="pay-tip">用<b class="t">微信</b>扫一下，输入任意金额</p>
+      <span class="pay-brand"><i></i>微信支付 · 个人收款码</span>
+    </div>
+
+    <div class="side">
+      <div class="note hi">
+        <b class="t">赞助之前，请看这三句</b>
+        1. 不给完全没关系，所有东西本来就免费。<br />
+        2. 我不开收据、不开票，这属于个人赠与，不是购买服务。<br />
+        3. 付出去的钱不退。想清楚再给，别冲动。
+      </div>
+      <div class="note">
+        <b class="t">钱会花在哪</b>
+        域名、服务器、买书、还有熬夜时候的那杯饮料。
+        这东西不赚钱，但也不至于亏得太多。
+      </div>
+    </div>
+  </section>
+
+  <h2 class="reveal"><span class="n">01</span>赞助之后</h2>
+  <p class="reveal" style="margin:0 0 16px;color:var(--muted);font-size:14.5px;line-height:1.85">
+    说实话，我不太喜欢"赞助解锁功能"那一套。所以我把福利做成这样：<b style="color:var(--ink)">不给也什么都能用</b>，
+    但如果你愿意支持，下面这些是我想回报给你的东西。
+  </p>
+
+  <ul class="perks">
+    <li class="perk t1 reveal">
+      <span class="tag">任意金额</span>
+      <div>
+        <h3>名字上墙</h3>
+        <p>赞助后把这页拉到底，会有一面感谢墙。你的名字（或昵称、或匿名）会写上去。想匿名也可以，说一声就行。</p>
+      </div>
+    </li>
+    <li class="perk t2 reveal">
+      <span class="tag">≥ 30 元</span>
+      <div>
+        <h3>提前看新东西</h3>
+        <p>新软件、新小说，会先给你看未发布的版本。你也可以直接参与定方向——比如"下一个工具做什么"。</p>
+      </div>
+    </li>
+    <li class="perk t3 reveal">
+      <span class="tag">≥ 100 元</span>
+      <div>
+        <h3>让我做一件你的事</h3>
+        <p>告诉我一个你日常里烦人的小问题，我给你写个工具，做完送你，版权还是我的，但永久免费用。</p>
+      </div>
+    </li>
+  </ul>
+
+  <div class="note reveal" style="margin-top:16px">
+    <b class="t">怎么领</b>
+    付款后，发一封邮件到
+    <a href="mailto:3900178448@qq.com" style="color:var(--cyan)">3900178448@qq.com</a>，
+    写上三样东西：<b class="hl">付款的昵称</b>、<b class="hl">大概金额</b>、<b class="hl">你想让我怎么称呼你</b>（不愿上墙就写"匿名"）。
+    我核对完记录，会回信确认，然后把你记到上面。
+  </div>
+
+  <h2 class="reveal"><span class="n">02</span>谢谢你们</h2>
+  <p class="reveal" style="margin:0 0 16px;color:var(--muted);font-size:14.5px;line-height:1.85">
+    这个网站从第一行代码到现在，都是我一个人写的。
+    下面这些名字，是让"一个人"这件事没那么孤单的人。
+  </p>
+
+  <div class="wall" id="wall" aria-live="polite">
+    <div class="empty" id="wallEmpty">
+      <b class="t">还没有人</b>
+      第一个赞助的人，会出现在这里。也可以只是路过，都谢谢你。
+    </div>
+  </div>
+
+  <div class="fine reveal">
+    <p><b class="t">关于退款</b>：赞助属于自愿赠与，付款后不支持退款。如果是因为误操作，请在 24 小时内联系我，我会尽力协助。</p>
+    <p><b class="t">关于未成年人</b>：如果你也未满 18 岁，请先问过父母。用自己攒的零花钱，别偷拿家里的钱。</p>
+    <p><b class="t">关于这笔钱</b>：我不承诺任何形式的投资回报或商业合作。你给我的，我就当是一杯饮料。</p>
+  </div>
+
+  <nav class="nav-links">
+    <a href="index.html">回首页</a>
+    <a href="novels.html">阅读架</a>
+    <a href="submit.html">投稿</a>
+    <a href="legal.html#terms">使用条款</a>
+  </nav>
+</main>
+
+<script>
+/* 入场 */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  });
+}, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+
+document.querySelectorAll('.reveal').forEach((el, i) => {
+  el.style.transitionDelay = Math.min(i * 55, 420) + 'ms';
+  io.observe(el);
+});
+
+/* 感谢墙 */
+(async function () {
+  const wall = document.getElementById('wall');
+  const empty = document.getElementById('wallEmpty');
+  try {
+    const res = await fetch('data/sponsors.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-cache' });
+    if (!res.ok) throw new Error('no data');
+    const data = await res.json();
+    const list = Array.isArray(data.sponsors) ? data.sponsors.filter(s => s && (s.name || s.note)) : [];
+    if (!list.length) { empty.hidden = false; return; }
+
+    empty.hidden = true;
+    wall.innerHTML = list.map((s, i) => {
+      const name = String(s.name || '匿名');
+      const initial = name.trim().charAt(0) || '·';
+      const msg = String(s.note || s.message || '');
+      const amt = s.amount != null ? `¥${s.amount}` : '';
+      const meta = [amt, msg].filter(Boolean).join(' · ');
+      return `<div class="wall-item" style="animation-delay:${i * 70}ms">
+        <span class="av">${escapeHtml(initial)}</span>
+        <span class="nm">${escapeHtml(name)}</span>
+        ${meta ? `<span class="ms">${escapeHtml(meta)}</span>` : ''}
+      </div>`;
+    }).join('');
+  } catch (e) {
+    empty.hidden = false;
+  }
+})();
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* 注册 SW（沿用全站缓存） */
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>

@@ -29,6 +29,7 @@ WATCH = [
     "submit.html",
     "read.html",
     "legal.html",
+    "support.html",
     "404.html",
     "downloads/moyu-timer.html",
     "downloads/word-count.html",
@@ -39,6 +40,7 @@ WATCH = [
     "downloads/goutoujunshi.webmanifest",
     "data/novels.json",
     "data/stats.json",
+    "data/sponsors.json",
 ]
 
 

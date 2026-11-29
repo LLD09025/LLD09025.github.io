@@ -6,6 +6,7 @@
 <title>投稿你的小说 · 爱偷懒的端</title>
 <meta name="description" content="把你写的原创小说投给爱偷懒的端。人工审核，一周一次，通过了就放到阅读架上。" />
 <meta name="theme-color" content="#08080b" />
+<link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="assets/favicon.png" />
 <style>
   :root{
@@ -175,6 +176,14 @@ document.getElementById('copyMail').addEventListener('click', async () => {
     showToast('复制失败，请手动选中');
   }
 });
+</script>
+<script>
+/* ---------- 离线缓存（Service Worker） ---------- */
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>

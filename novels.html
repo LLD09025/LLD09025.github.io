@@ -6,6 +6,7 @@
 <title>阅读架 · 爱偷懒的端</title>
 <meta name="description" content="爱偷懒的端的小书架：读者投稿的原创小说，人工审核后放上来。" />
 <meta name="theme-color" content="#08080b" />
+<link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="assets/favicon.png" />
 <style>
   :root{
@@ -149,6 +150,14 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function escapeAttr(s) { return escapeHtml(s); }
+</script>
+<script>
+/* ---------- 离线缓存（Service Worker） ---------- */
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>

@@ -27,6 +27,11 @@
   .presets button{padding:7px 13px;font-size:12px;color:var(--muted)}
   .tip{margin-top:26px;font-size:11.5px;color:rgba(244,244,247,.32)}
 </style>
+<link rel="manifest" href="moyu-timer.webmanifest" />
+<link rel="apple-touch-icon" href="../assets/icons/moyu-timer-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
 </head>
 <body>
 <div class="card">
@@ -110,6 +115,15 @@ document.addEventListener('keydown', e => {
   if (e.key === 'r' || e.key === 'R'){ document.getElementById('reset').click(); }
 });
 render();
+</script>
+
+<script>
+/* 装到桌面后也能离线打开 */
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>

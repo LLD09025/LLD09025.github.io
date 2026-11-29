@@ -108,6 +108,11 @@
   .tag{display:inline-block;font-size:10.5px;color:var(--acc);background:var(--acc-soft);
     border-radius:999px;padding:2px 8px;margin-left:6px}
 </style>
+<link rel="manifest" href="goutoujunshi.webmanifest" />
+<link rel="apple-touch-icon" href="../assets/icons/goutoujunshi-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
 </head>
 <body>
 <div class="app">
@@ -626,6 +631,15 @@
     $('cfgMsg').textContent = '第一次用：填一个 API Key（DeepSeek 或 OpenRouter 都行），只存本机。';
   }, 400);
 })();
+</script>
+
+<script>
+/* 装到桌面后也能离线打开 */
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>

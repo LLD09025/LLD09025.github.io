@@ -1,0 +1,26 @@
+{
+  "name": "摸鱼计时器",
+  "short_name": "摸鱼",
+  "description": "极简倒计时，点开就走，关掉就结束。",
+  "start_url": "./moyu-timer.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08080b",
+  "theme_color": "#8b7cff",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "../assets/icons/moyu-timer-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "../assets/icons/moyu-timer-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

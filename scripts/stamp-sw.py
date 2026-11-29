@@ -37,11 +37,17 @@ WATCH = [
     "downloads/moyu-timer.webmanifest",
     "downloads/word-count.webmanifest",
     "downloads/goutoujunshi.webmanifest",
+    "data/novels.json",
+    "data/stats.json",
 ]
 
 
 def fingerprint() -> str:
     h = hashlib.sha256()
+    # 小说正文也参与：换书就要清缓存
+    for extra in sorted((ROOT / "novels").glob("*.txt")):
+        h.update(extra.name.encode())
+        h.update(extra.read_bytes())
     for rel in WATCH:
         p = ROOT / rel
         if not p.exists():

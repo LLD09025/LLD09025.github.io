@@ -80,3 +80,18 @@ git push origin apk-moxia-1.4
 约定：**tag `apk-<名字>` 对应 `dist/<名字>.apk`**。
 
 前提：仓库的 Actions 是开着的（Settings → Actions → General → Allow all actions）。
+
+---
+
+## 缓存版本（自动）
+
+`sw.js` 里的 `VERSION` 不用手改。发布脚本会在提交前自动跑
+`python3 scripts/stamp-sw.py`，把页面内容的短哈希写进版本号。
+内容一变，访客手机上的旧缓存就自动作废、换新的；内容没变则不动。
+
+想手动检查：
+
+```bash
+python3 scripts/stamp-sw.py --check   # 只报告需不需要更新
+python3 scripts/stamp-sw.py           # 直接更新
+```

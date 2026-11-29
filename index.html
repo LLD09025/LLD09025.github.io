@@ -237,6 +237,9 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
    6. Hero
    ============================================================ */
 .hero{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-top:clamp(96px,16vh,150px)}
+@media (max-width:640px){
+  .hero{justify-content:flex-start;min-height:auto;padding-top:82px;padding-bottom:56px}
+}
 .hero h1{margin:26px 0 0;max-width:16ch;text-wrap:balance}
 .hero .lede{margin-top:26px}
 .hero .actions{display:flex;gap:12px;margin-top:38px;flex-wrap:wrap}

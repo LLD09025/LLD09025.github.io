@@ -179,8 +179,8 @@ body.pointer .cur.hot{width:4px;height:4px}
 .wrap{position:relative;z-index:2}
 .container{width:100%;max-width:1120px;margin:0 auto;padding:0 var(--pad)}
 section{padding:clamp(80px,12.5vh,150px) 0;position:relative}
-/* 屏幕外的板块先不渲染，滚到附近才算，手机滚起来轻很多 */
-section:not(#top){content-visibility:auto;contain-intrinsic-size:auto 820px}
+/* 板块本身不延迟渲染（避免滚动条跳动），只让卡片内部做绘制隔离 */
+.card, .work, .link, .panel{contain:paint}
 section[id]{scroll-margin-top:96px}
 .hr{height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent);border:0;margin:0}
 

@@ -35,11 +35,12 @@
   .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
     padding:11px clamp(14px,4vw,30px);border-bottom:1px solid var(--line-soft);
     background:rgba(8,8,11,.85);backdrop-filter:blur(16px) saturate(150%)}
-  .bar a,.bar button,.bar span{font-size:13px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);
+  .bar a,.bar button{font-size:13px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);
     color:var(--muted);background:none;cursor:pointer;transition:.2s;white-space:nowrap}
   .bar a:hover,.bar button:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
   .bar .sp{flex:1}
-  .bar .name{font-size:13px;color:var(--faint);border:0;padding:0;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+  .bar .name{font-size:13px;color:var(--faint);max-width:34vw;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
   .pl{position:fixed;left:0;top:0;height:2px;width:0;z-index:30;
     background:linear-gradient(90deg,var(--violet),#4fd1c5);transition:width .12s linear}
   article{max-width:680px;margin:0 auto;padding:clamp(28px,6vw,56px) clamp(18px,5vw,32px) 90px}

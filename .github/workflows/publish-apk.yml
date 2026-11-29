@@ -57,7 +57,7 @@ jobs:
           SIZE=$(stat -c%s "${{ steps.find.outputs.file }}")
           python3 scripts/sync-release.py \
             --tag "${{ github.ref_name }}" \
-            --file "${{ steps.find.outputs.file }}" \
+            --file "$(basename "${{ steps.find.outputs.file }}")" \
             --size "$SIZE" || echo "同步脚本没有匹配到条目，跳过"
 
       - name: 清理 dist 并提交

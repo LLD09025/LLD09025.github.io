@@ -63,7 +63,7 @@ def main():
         print("tag 不是 apk- 开头，跳过")
         return 0
 
-    fname = args.file
+    fname = pathlib.PurePath(args.file).name   # 兼容误传 dist/xxx.apk
     stem = fname[:-4] if fname.lower().endswith(".apk") else fname
     dlkey = stem.split("-")[0].lower()
     rest = stem[len(dlkey):].lstrip("-")

@@ -354,6 +354,7 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
 .dl{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:9px 15px;
   border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);
   transition:background .3s,color .3s,border-color .3s,transform .3s var(--ease)}
+button.dl{font-family:inherit;cursor:pointer}
 .dl svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .dl:hover{background:var(--ink);color:#0a0a0e;border-color:var(--ink);transform:translateY(-1px)}
 .dl.done{background:rgba(79,209,197,.16);border-color:rgba(79,209,197,.4);color:#bdf3ee}
@@ -574,6 +575,24 @@ footer .flinks a:hover{color:var(--ink)}
     transition-duration:.001ms!important;scroll-behavior:auto!important}
   .reveal{opacity:1;transform:none}
 }
+
+/* 版本选择层 */
+.picker-mask{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.62);
+  display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;
+  transition:opacity .22s ease;}
+.picker-mask.on{opacity:1;pointer-events:auto;}
+.picker{width:100%;max-width:560px;background:#14161a;border-radius:22px 22px 0 0;
+  border:1px solid rgba(255,255,255,.09);padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+  transform:translateY(100%);transition:transform .28s cubic-bezier(.22,.61,.36,1);}
+.picker-mask.on .picker{transform:translateY(0);}
+.picker h4{margin:2px 0 14px;font-size:14px;color:#8b909c;font-weight:500;letter-spacing:.04em;}
+.picker a{display:block;text-decoration:none;padding:14px 16px;border-radius:14px;margin-bottom:10px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);}
+.picker a:active{background:rgba(201,164,105,.14);}
+.picker a b{display:block;font-size:15px;color:#ecebe6;margin-bottom:3px;}
+.picker a span{display:block;font-size:12px;color:#8b909c;line-height:1.6;}
+.picker .cancel{display:block;width:100%;margin-top:4px;padding:12px;border:0;border-radius:12px;
+  background:rgba(255,255,255,.06);color:#a8adb8;font-size:14px;font-family:inherit;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -1059,6 +1078,10 @@ const APPS = [
     date: '2026-11-29',
     desc: '本地阅读器，安装包不含任何书籍内容，只读你自己导入的文件。txt / epub 丢进去就是一本能读能听的书：自动分章、强调色与背景自定义、划词翻译、整章连播的逐句朗读、AI 写一本与续写。v1.5 新增加密传书（两台设备点对点直连，不经服务器）、移除二次确认、自定义封面、背景图原图与缩放。分通用版和小米版。',
     file: 'downloads/moxia-1.5-common.apk',
+    alt: [
+      { label: '通用版', file: 'downloads/moxia-1.5-common.apk', note: '任何手机 · 默认走在线语音，装上就能念' },
+      { label: '小米版', file: 'downloads/moxia-1.5-mi.apk', note: '小米手机 · 默认用自带语音引擎，可离线' }
+    ],
     page: 'apps/moxia.html',
     img: 'assets/apps/moxia.png'
   },
@@ -1178,8 +1201,14 @@ function cardHTML(app, i) {
   const dlCount = app.dl;   // 由 GitHub Releases 拉回后回填，undefined 时不显示
   const disabled = !app.file;
   const external = !disabled && /^https?:\/\//.test(app.file);
+  const hasAlt = !disabled && Array.isArray(app.alt) && app.alt.length > 1;
   const btn = disabled
     ? `<span class="dl" aria-disabled="true">即将上线</span>`
+    : hasAlt
+    ? `<button class="dl" type="button" data-pick="${app.dlKey}">
+         <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+         选择版本
+       </button>`
     : `<a class="dl" href="${app.file}"${external ? ' target="_blank" rel="noopener"' : ' download'}>
          <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
          下载
@@ -1206,8 +1235,32 @@ function cardHTML(app, i) {
 grid.innerHTML = APPS.map(cardHTML).join('');
 document.getElementById('stat-count').textContent = String(APPS.length).padStart(2, '0');
 
+/* 版本选择 */
+function openPicker(key) {
+  const app = APPS.find(a => a.dlKey === key);
+  if (!app || !app.alt) return;
+  let mask = document.querySelector('.picker-mask');
+  if (!mask) {
+    mask = document.createElement('div');
+    mask.className = 'picker-mask';
+    mask.innerHTML = '<div class="picker"><h4></h4><div class="picker-list"></div>'
+      + '<button class="cancel" type="button">取消</button></div>';
+    document.body.appendChild(mask);
+    mask.addEventListener('click', ev => {
+      if (ev.target === mask || ev.target.classList.contains('cancel')) mask.classList.remove('on');
+    });
+  }
+  mask.querySelector('h4').textContent = app.name + ' · 选一个版本';
+  mask.querySelector('.picker-list').innerHTML = app.alt.map(v =>
+    '<a href="' + v.file + '" download><b>' + v.label + '</b><span>' + (v.note || '') + '</span></a>'
+  ).join('');
+  requestAnimationFrame(() => mask.classList.add('on'));
+}
+
 /* 下载按钮点击反馈 */
 grid.addEventListener('click', e => {
+  const pick = e.target.closest('button[data-pick]');
+  if (pick) { e.preventDefault(); openPicker(pick.getAttribute('data-pick')); return; }
   const a = e.target.closest('a.dl');
   if (!a || !a.hasAttribute('download')) return;
   const original = a.innerHTML;

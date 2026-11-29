@@ -6,7 +6,7 @@
  *   - 图片 / 字体 / txt 走「先缓存、后台更新」，最快
  *   - 每次改版把 VERSION 改一下就自动清旧缓存
  */
-const VERSION = 'lld-996f2994';
+const VERSION = 'lld-f7907746';
 const STATIC_CACHE = VERSION + '-static';
 const PAGE_CACHE = VERSION + '-pages';
 
@@ -15,6 +15,8 @@ const PRECACHE = [
   'index.html',
   'novels.html',
   'submit.html',
+  'support.html',
+  'legal.html',
   'read.html',
   '404.html',
   'assets/apps/xiaoyu.png',
@@ -35,7 +37,9 @@ const PRECACHE = [
   'assets/icons/goutoujunshi-192.png',
   'manifest.webmanifest',
   'data/novels.json',
-  'data/stats.json'
+  'data/stats.json',
+  'data/sponsors.json',
+  'assets/sponsor/qr.png'
 ];
 
 self.addEventListener('install', (e) => {

@@ -1,5 +1,5 @@
 {
-  "total": 53,
+  "total": 60,
   "assets": [
     {
       "name": "xiaoyu-32.4-share.apk",
@@ -38,6 +38,24 @@
       "count": 4
     },
     {
+      "name": "foliaLite-0.7.29-backscreen3.apk",
+      "tag": "apk-foliaLite-0.7.29-backscreen3",
+      "size": 17459780,
+      "count": 3
+    },
+    {
+      "name": "backsmith-2.0.1.apk",
+      "tag": "apk-backsmith-2.0.1",
+      "size": 15598743,
+      "count": 2
+    },
+    {
+      "name": "backsmith-2.0.0.apk",
+      "tag": "apk-backsmith-2.0.0",
+      "size": 17143350,
+      "count": 2
+    },
+    {
       "name": "sherlock-1.0.apk",
       "tag": "sherlock-1.1",
       "size": 70566,
@@ -56,5 +74,5 @@
       "count": 1
     }
   ],
-  "updated": "2026-11-29T07:38:03+00:00"
+  "updated": "2026-11-29T13:26:05+00:00"
 }

@@ -41,6 +41,7 @@
   .bar .sp{flex:1}
   .bar .name{font-size:13px;color:var(--faint);max-width:34vw;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+  @media (max-width:520px){.bar .name{display:none}}   /* 手机太窄，书名藏起来，正文里已有大标题 */
   .pl{position:fixed;left:0;top:0;height:2px;width:0;z-index:30;
     background:linear-gradient(90deg,var(--violet),#4fd1c5);transition:width .12s linear}
   article{max-width:680px;margin:0 auto;padding:clamp(28px,6vw,56px) clamp(18px,5vw,32px) 90px}

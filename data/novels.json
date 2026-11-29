@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T03:19:14+00:00",
+  "updated": "2026-11-29T03:24:54+00:00",
   "works": [
     {
       "id": "1001-雨季的伞",
@@ -11,7 +11,9 @@
       "words": 7236,
       "chapters": 12,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1002-火山口的信号",
@@ -23,7 +25,9 @@
       "words": 6447,
       "chapters": 16,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1003-海边的第七封信",
@@ -35,7 +39,9 @@
       "words": 5733,
       "chapters": 16,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1004-倒数第一的秘密",
@@ -47,7 +53,9 @@
       "words": 4684,
       "chapters": 16,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1005-县城修手机的人",
@@ -59,7 +67,9 @@
       "words": 3589,
       "chapters": 12,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1006-大明第一账房",
@@ -71,7 +81,9 @@
       "words": 3549,
       "chapters": 14,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1007-她死在十七岁",
@@ -83,7 +95,9 @@
       "words": 3400,
       "chapters": 15,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1008-本楼住户须知",
@@ -95,7 +109,9 @@
       "words": 2792,
       "chapters": 14,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     },
     {
       "id": "1009-全世界变成了游戏",
@@ -107,7 +123,9 @@
       "words": 2855,
       "chapters": 15,
       "date": "2026-11-29",
-      "status": "published"
+      "status": "published",
+      "reads": 0,
+      "downloads": 0
     }
   ]
 }

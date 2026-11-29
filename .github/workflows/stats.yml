@@ -44,14 +44,42 @@ jobs:
           print("total", total, "assets", len(assets))
           PY
 
+      - name: 拉取小说阅读/下载数，写回 novels.json
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, urllib.request, datetime, re
+          NS = "lld09025"
+          base = f"https://abacus.jasoncameron.dev/get/{NS}/"
+          data = json.load(open("data/novels.json", encoding="utf-8"))
+          def get(key):
+              try:
+                  with urllib.request.urlopen(base + key, timeout=8) as r:
+                      j = json.loads(r.read().decode())
+                  v = j.get("value")
+                  return v if isinstance(v, int) else 0
+              except Exception:
+                  return 0
+          for w in data.get("works", []):
+              m = re.match(r"(\d+)", str(w.get("id", "")))
+              if not m:
+                  continue
+              n = m.group(1)
+              w["reads"] = get("r" + n)
+              w["downloads"] = get("d" + n)
+          data["updated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+          json.dump(data, open("data/novels.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          print("novels updated")
+          PY
+
       - name: 有变化才提交
         run: |
           git config user.name  "爱偷懒的端"
           git config user.email "3900178448@qq.com"
-          if git diff --quiet data/stats.json; then
+          if git diff --quiet data/stats.json data/novels.json; then
             echo "没有变化"
             exit 0
           fi
-          git add data/stats.json
+          git add data/stats.json data/novels.json
           git commit -m "统计：自动更新下载次数"
           git push

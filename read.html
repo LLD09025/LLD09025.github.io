@@ -80,6 +80,7 @@
   <div id="body"><div class="loading">正在打开这本书…</div></div>
   <div class="foot">
     <span id="footInfo">© 作者保留所有权利</span>
+    <span id="workCounts" style="color:var(--faint)"></span>
     <span><a href="novels.html">回阅读架</a> · <a href="submit.html">我也要投稿</a></span>
   </div>
 </article>
@@ -115,6 +116,31 @@ function esc(s) {
       [work.author, work.kind, work.words ? work.words.toLocaleString() + ' 字' : '', work.date]
         .filter(Boolean).join(' · ');
     document.getElementById('footInfo').textContent = `© ${work.author || '作者'} · 保留所有权利`;
+
+    /* 显示这本的累计阅读/下载数 */
+    try {
+      const nn = String(work.id || '').match(/^\d+/);
+      if (nn) {
+        const NS = 'lld09025';
+        const get = (k) => fetch(`https://abacus.jasoncameron.dev/get/${NS}/${k}`)
+          .then(r => r.json()).then(j => (typeof j.value === 'number' ? j.value : 0)).catch(() => 0);
+        Promise.all([get('r' + nn[0]), get('d' + nn[0])]).then(([rd, dl]) => {
+          document.getElementById('workCounts').textContent = `阅读 ${rd} · 下载 ${dl}`;
+        });
+      }
+    } catch (e) {}
+
+    /* 记一次阅读（同一会话同一本只计一次） */
+    try {
+      const num = String(work.id || '').match(/^\d+/);
+      if (num) {
+        const ck = 'read_counted_' + num[0];
+        if (!sessionStorage.getItem(ck)) {
+          sessionStorage.setItem(ck, '1');
+          fetch(`https://abacus.jasoncameron.dev/hit/lld09025/r${num[0]}`).catch(() => {});
+        }
+      }
+    } catch (e) {}
 
     const txt = await fetch(work.file, { cache: 'no-cache' }).then(r => r.text());
     const lines = txt.replace(/\r\n/g, '\n').split('\n').map(x => x.trim()).filter(Boolean);

@@ -67,6 +67,8 @@
   .work .acts a{font-size:12.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);
     color:var(--muted);transition:.25s}
   .work .acts a:hover{color:var(--ink);border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.05)}
+  .work .counts{margin-top:8px;display:flex;gap:14px;font-size:11.5px;color:var(--faint)}
+  .work .counts b{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
   .empty{margin-top:34px;padding:44px 20px;text-align:center;border:1px dashed var(--line);
     border-radius:16px;color:var(--faint);font-size:14px}
   .empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
@@ -132,19 +134,61 @@ document.getElementById('year').textContent = new Date().getFullYear();
         <div>
           <h2>${escapeHtml(w.title || '无题')}<span>${escapeHtml(w.kind || '小说')}</span></h2>
           <div class="meta">${escapeHtml(w.author || '佚名')} · ${w.words ? w.words.toLocaleString() + ' 字' : '—'}${w.chapters ? ' · ' + w.chapters + ' 章' : ''} · ${escapeHtml(w.date || '')}</div>
+          <div class="counts">
+            <span title="累计阅读次数">阅读 <b data-read="${numOf(w.id)}">${w.reads || 0}</b></span>
+            <span title="累计下载次数">下载 <b data-dl="${numOf(w.id)}">${w.downloads || 0}</b></span>
+          </div>
           <p>${escapeHtml(w.summary || '')}</p>
           <div class="acts">
             <a href="read.html?w=${encodeURIComponent(w.id || '')}">开始阅读</a>
-            ${w.file ? `<a href="${escapeAttr(w.file)}" download>下载 txt</a>` : ''}
+            ${w.file ? `<a href="${escapeAttr(w.file)}" download data-num="${numOf(w.id)}" class="dl-btn">下载 txt</a>` : ''}
           </div>
         </div>
       </article>`;
     }).join('');
+    refreshCounts(works);
   } catch (e) {
     empty.hidden = false;
     empty.innerHTML = '<b>书架暂时打不开</b>稍后再来看看';
   }
 })();
+
+/* 实时刷新阅读/下载数（失败就保留 data/novels.json 里烘好的数字） */
+async function refreshCounts(works) {
+  const NS = 'lld09025';
+  const jobs = [];
+  for (const w of works) {
+    const n = numOf(w.id);
+    if (!n) continue;
+    for (const [kind, key] of [['read', 'r' + n], ['dl', 'd' + n]]) {
+      jobs.push(
+        fetch(`https://abacus.jasoncameron.dev/get/${NS}/${key}`)
+          .then(r => r.json())
+          .then(j => {
+            if (typeof j.value !== 'number') return;
+            const el = document.querySelector(`[data-${kind}="${n}"]`);
+            if (el) el.textContent = j.value;
+          })
+          .catch(() => {})
+      );
+    }
+  }
+  await Promise.allSettled(jobs);
+}
+
+/* 从 id 取数字部分，作为计数器键 */
+function numOf(id) {
+  const m = String(id || '').match(/^\d+/);
+  return m ? m[0] : '';
+}
+
+/* 点下载时记一次 */
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a.dl-btn');
+  if (!a) return;
+  const n = a.dataset.num;
+  if (n) fetch(`https://abacus.jasoncameron.dev/hit/lld09025/d${n}`).catch(() => {});
+}, true);
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

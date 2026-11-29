@@ -1452,31 +1452,48 @@ function putVal(id, n) {
   if (el) el.textContent = fmtNum(n);
 }
 
-/* ---- 浏览量：每次打开都算一次（20 秒内的刷新去重） ---- */
+/* ---- 浏览量：主用不蒜子（国内可直达），abacus 作兜底 ---- */
+/* 不蒜子返回 site_pv(全站浏览) / site_uv(全站访客)，按 referer 归档，
+   浏览器端 JSONP 调用，不写 Cookie。中国境内可正常访问。 */
 (async () => {
-  const TOTAL_KEY = 'views_total';
-  const PING_KEY  = 'duan_last_ping';
-  const localDay = () => {
-    // 用本地日期，不用 UTC（否则北京时间早上 8 点才“换天”）
-    const d = new Date();
-    const off = d.getTimezoneOffset() * 60000;
-    return new Date(d - off).toISOString().slice(0, 10);
+  const setViews = (pv, uv) => {
+    const el = document.getElementById('stat-views');
+    if (!el) return;
+    el.textContent = pv;
+    el.title = `累计浏览 ${pv} 次 · 独立访客 ${uv} 人`;
+    el.dataset.uv = uv;
   };
-  const todayKey = 'views_' + localDay();
 
+  // 1) 不蒜子
   try {
-    const last = Number(sessionStorage.getItem(PING_KEY) || 0);
-    const fresh = Date.now() - last > 20000;   // 20 秒内重复刷新不重复计
+    const r = await new Promise((resolve, reject) => {
+      const cb = 'bsz_cb_' + Date.now();
+      const sc = document.createElement('script');
+      const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 5000);
+      function cleanup() { clearTimeout(timer); delete window[cb]; sc.remove(); }
+      window[cb] = (data) => { cleanup(); resolve(data); };
+      sc.src = 'https://busuanzi.ibruce.info/busuanzi?jsonpCallback=' + cb;
+      sc.onerror = () => { cleanup(); reject(new Error('script error')); };
+      document.head.appendChild(sc);
+    });
+    if (r && typeof r.site_pv === 'number') {
+      setViews(r.site_pv, r.site_uv ?? 0);
+      return;
+    }
+  } catch (e) { /* 落到兜底 */ }
 
+  // 2) 兜底：abacus
+  try {
+    const last = Number(sessionStorage.getItem('duan_last_ping') || 0);
+    const fresh = Date.now() - last > 20000;
     let total;
     if (fresh) {
-      const r = await fetch(`${COUNTER}/hit/${STATS_NS}/${TOTAL_KEY}`).then(r => r.json());
-      sessionStorage.setItem(PING_KEY, String(Date.now()));
-      total = r.value;
-      fetch(`${COUNTER}/hit/${STATS_NS}/${todayKey}`).catch(() => {});
+      const j = await fetch(`${COUNTER}/hit/${STATS_NS}/views_total`).then(r => r.json());
+      sessionStorage.setItem('duan_last_ping', String(Date.now()));
+      total = j.value;
     } else {
-      const r = await fetch(`${COUNTER}/get/${STATS_NS}/${TOTAL_KEY}`).then(r => r.json());
-      total = r.value;
+      const j = await fetch(`${COUNTER}/get/${STATS_NS}/views_total`).then(r => r.json());
+      total = j.value;
     }
     putVal('stat-views', total);
   } catch (e) {

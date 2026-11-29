@@ -164,6 +164,7 @@ body.pointer .cur.hot{width:4px;height:4px}
 @media (max-width:640px){
   .nav{top:10px;padding:6px 6px 6px 14px;gap:2px}
   .nav a.link{display:none}
+  .nav a.link.keep{display:inline-flex}
   .nav .brand{font-size:13.5px}
   .nav .cta{padding:7px 13px;font-size:13px}
 }
@@ -554,7 +555,7 @@ footer .flinks a:hover{color:var(--ink)}
   <a class="link" href="#apps">软件</a>
   <a class="link" href="#opensource">开源</a>
   <a class="link" href="#links">收藏</a>
-  <a class="link" href="novels.html">阅读</a>
+  <a class="link keep" href="novels.html">阅读</a>
   <a class="link" href="#contact">联系</a>
   <a class="cta" href="#apps">下载</a>
 </nav>
@@ -869,11 +870,75 @@ footer .flinks a:hover{color:var(--ink)}
     </div>
   </section>
 
+  <!-- ==================== 阅读架 ==================== -->
+  <section id="reading">
+    <div class="container">
+      <div class="sec-head">
+        <div class="reveal">
+          <span class="eyebrow"><i class="idx">05</i>阅读架 · 读者投稿</span>
+          <h2>别人写的故事，放在这里</h2>
+        </div>
+        <a class="btn btn-ghost reveal" style="--i:1" href="novels.html">
+          去阅读架
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+
+      <div class="bento" style="margin-top:34px">
+        <a class="b repo reveal" href="novels.html" style="text-decoration:none">
+          <div class="repo-head">
+            <svg class="gh-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H19"/>
+            </svg>
+            <div>
+              <b>阅读架</b>
+              <span>读者投稿的原创小说，我读完觉得值得的才放上来</span>
+            </div>
+            <span class="chip">一周审一次</span>
+          </div>
+          <div class="repo-stats">
+            <span><i></i><b id="shelf-count">0</b> 本在架</span>
+            <span>全部免费阅读</span>
+            <span>作者保留著作权</span>
+          </div>
+          <div class="repo-actions">
+            <span class="btn btn-primary sm">开始看书</span>
+            <span class="btn btn-ghost sm">看看有哪些</span>
+          </div>
+        </a>
+
+        <article class="b facts reveal" style="--i:1">
+          <h4>想投稿？</h4>
+          <ul>
+            <li><b>原创</b>只收你自己写的</li>
+            <li><b>人工</b>我本人一篇篇读</li>
+            <li><b>署名</b>真名笔名都行</li>
+            <li><b>可撤</b>随时下架，不用理由</li>
+          </ul>
+        </article>
+
+        <article class="b log reveal" style="--i:2">
+          <h4>怎么投</h4>
+          <ol>
+            <li><time>01</time><span>点「投稿」填表单，或者发邮件</span></li>
+            <li><time>02</time><span>我周末统一看一遍</span></li>
+            <li><time>03</time><span>通过了就出现在阅读架上</span></li>
+          </ol>
+          <div style="margin-top:16px">
+            <a class="btn btn-primary sm" href="submit.html">写点东西投过来</a>
+          </div>
+        </article>
+      </div>
+
+      <p class="note reveal">没有稿费，也不收你钱。纯粹是觉得好故事该有个地方待着。</p>
+    </div>
+  </section>
+
   <!-- ==================== 联系 ==================== -->
   <section id="contact" class="contact">
     <div class="container">
       <div class="box reveal">
-        <span class="eyebrow" style="justify-content:center"><i class="idx">05</i>联系</span>
+        <span class="eyebrow" style="justify-content:center"><i class="idx">06</i>联系</span>
         <h2>有想法，或者想要一个这样的工具？</h2>
         <p class="lede">反馈、bug、想加的功能，都欢迎直接写信。<br />我 16 岁，但回信很认真，通常当天就回。</p>
         <div class="mail">
@@ -1362,6 +1427,17 @@ if (FINE_PTR && !NO_MOTION) {
     requestAnimationFrame(follow);
   })();
 }
+
+/* ---------- 阅读架在架书目数 ---------- */
+(async () => {
+  const el = document.getElementById('shelf-count');
+  if (!el) return;
+  try {
+    const r = await fetch('data/novels.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
+    const d = await r.json();
+    el.textContent = (d.works || []).filter(w => w.status !== 'draft').length;
+  } catch (e) { el.textContent = '0'; }
+})();
 
 /* ---------- 整站体积：自己量自己 ---------- */
 fetch(location.href, { cache: 'no-store' })

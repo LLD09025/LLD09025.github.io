@@ -51,16 +51,26 @@ jobs:
             --notes "自动发布：来自 tag \`${{ github.ref_name }}\`" \
             --repo "${{ github.repository }}"
 
-      - name: 清掉 dist 里的安装包（避免仓库变胖）
+      - name: 把新版本同步回网站（首页卡片 + 介绍页链接）
+        run: |
+          set -e
+          SIZE=$(stat -c%s "${{ steps.find.outputs.file }}")
+          python3 scripts/sync-release.py \
+            --tag "${{ github.ref_name }}" \
+            --file "${{ steps.find.outputs.file }}" \
+            --size "$SIZE" || echo "同步脚本没有匹配到条目，跳过"
+
+      - name: 清理 dist 并提交
         run: |
           set -e
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rm -q "${{ steps.find.outputs.file }}" || true
-          if git diff --cached --quiet; then
-            echo "没有需要清理的"
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "没有需要提交的改动"
             exit 0
           fi
-          git commit -q -m "发布 ${{ steps.find.outputs.name }} 后清理 dist"
+          git add -A
+          git commit -q -m "发布 ${{ steps.find.outputs.name }}：同步站点链接并清理 dist"
           git pull -q --rebase origin main || true
           git push origin HEAD:main

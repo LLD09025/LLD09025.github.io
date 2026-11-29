@@ -162,6 +162,61 @@
       另外，如果两个人都在用手机流量，直连大概率打不通（运营商 NAT 限制），
       最快的办法仍是让一方开热点、另一方连上去。
     </div>
+
+    <h3 style="margin-top:26px">加密传书（不要求同时在线）</h3>
+    <p>同样是书架右上角那个<b>锁</b>，切到「加密包」。加密后是一个 <b>.bin 文件</b>，走微信、QQ、邮件、网盘都行，
+    平台看到的只是一团随机字节，解不开也扫不出内容。</p>
+
+    <div class="grid2">
+      <div class="box">
+        <b>导出（我发书）</b>
+        <ol>
+          <li>锁 → 「加密包」→ 选一本书</li>
+          <li>输一个 8 位以上口令，<b>告诉对方</b></li>
+          <li>点「导出加密包」，<b>不用选位置</b>，自动存到「下载/墨匣」</li>
+          <li>去微信把那个 <code>kxxxx.bin</code> 发出去</li>
+        </ol>
+      </div>
+      <div class="box">
+        <b>导入（我收书）</b>
+        <ol>
+          <li>先把对方发的 .bin 下载到手机</li>
+          <li>锁 → 「加密包」→ 输<b>同一个</b>口令</li>
+          <li>第一次点「选择下载文件夹」，选最外层的「下载」</li>
+          <li>列表里点那个文件，自动解密进书架</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="notice" style="margin-top:16px">
+      <b>关于那个「选择文件夹」：</b>系统规定，读别人下载的文件必须由你亲手授权一次。
+      选完之后这个授权是<b>永久</b>的，以后打开加密包页会自动扫描，只要点文件名就行。
+      微信有时把文件存在「tencent」目录里，扫不到就改选「内部存储」根目录。
+    </div>
+
+    <h3 style="margin-top:26px">三种传法怎么选</h3>
+    <div class="grid2">
+      <div class="box">
+        <b>同一个 WiFi / 热点</b>
+        <p style="font-size:13px;color:#b6bac4;line-height:1.9">
+        用「局域网传书」，4 位数字，两步。最快最稳，不联网、不加密也能用。</p>
+      </div>
+      <div class="box">
+        <b>异地 + 两边都在线</b>
+        <p style="font-size:13px;color:#b6bac4;line-height:1.9">
+        用「直连」。点发起前会先自动测 5 个服务器（约 3 秒），只用能通的。两边都用手机流量时大概率不通。</p>
+      </div>
+      <div class="box">
+        <b>异地 + 不同时在线</b>
+        <p style="font-size:13px;color:#b6bac4;line-height:1.9">
+        用「加密包」，导出 .bin 发出去，对方什么时候下载都行。整本书、长篇小说推荐这个。</p>
+      </div>
+      <div class="box">
+        <b>只有几句话</b>
+        <p style="font-size:13px;color:#b6bac4;line-height:1.9">
+        用「加密包 → 生成文本段」，复制那串密文发微信，对方粘进 App 就能解。</p>
+      </div>
+    </div>
   </section>
 
   <section id="legal">

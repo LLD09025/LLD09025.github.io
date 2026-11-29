@@ -1452,26 +1452,35 @@ function putVal(id, n) {
   if (el) el.textContent = fmtNum(n);
 }
 
-/* ---- 浏览量 ---- */
+/* ---- 浏览量：每次打开都算一次（20 秒内的刷新去重） ---- */
 (async () => {
-  const KEY = 'views_total';
-  const todayKey = 'views_' + new Date().toISOString().slice(0, 10);
-  const seen = 'duan_view_counted';
+  const TOTAL_KEY = 'views_total';
+  const PING_KEY  = 'duan_last_ping';
+  const localDay = () => {
+    // 用本地日期，不用 UTC（否则北京时间早上 8 点才“换天”）
+    const d = new Date();
+    const off = d.getTimezoneOffset() * 60000;
+    return new Date(d - off).toISOString().slice(0, 10);
+  };
+  const todayKey = 'views_' + localDay();
+
   try {
+    const last = Number(sessionStorage.getItem(PING_KEY) || 0);
+    const fresh = Date.now() - last > 20000;   // 20 秒内重复刷新不重复计
+
     let total;
-    if (!sessionStorage.getItem(seen)) {
-      // 第一次进本站：累计 +1，并给今天 +1
-      const r1 = await fetch(`${COUNTER}/hit/${STATS_NS}/${KEY}`).then(r => r.json());
-      sessionStorage.setItem(seen, '1');
-      total = r1.value;
+    if (fresh) {
+      const r = await fetch(`${COUNTER}/hit/${STATS_NS}/${TOTAL_KEY}`).then(r => r.json());
+      sessionStorage.setItem(PING_KEY, String(Date.now()));
+      total = r.value;
       fetch(`${COUNTER}/hit/${STATS_NS}/${todayKey}`).catch(() => {});
     } else {
-      const r = await fetch(`${COUNTER}/get/${STATS_NS}/${KEY}`).then(r => r.json());
+      const r = await fetch(`${COUNTER}/get/${STATS_NS}/${TOTAL_KEY}`).then(r => r.json());
       total = r.value;
     }
     putVal('stat-views', total);
   } catch (e) {
-    putVal('stat-views', null);   // 拉不到就保持 —
+    putVal('stat-views', null);
   }
 })();
 

@@ -1122,6 +1122,19 @@ footer .flinks a:hover{color:var(--ink)}
    ============================================================ */
 const APPS = [
   {
+    name: '图匣',
+    version: 'v0.1',
+    platforms: ['web'],
+    icon: 'grid',
+    tone: 'cyan',
+    size: '40 MB',
+    date: '2026-11-29',
+    desc: '手机上的本地图片工具箱：证件照自动抠图换底色、按规格裁切、6 寸相纸拼版直接打印；iPhone 的 HEIC 转 JPG、批量压体积；一键调色不堆滤镜，参数按画面数据推算。全程在浏览器里算，照片一张都不上传。',
+    file: 'picbox/',
+    page: 'apps/picbox.html',
+    open: true
+  },
+  {
     name: '墨匣',
     dlKey: 'moxia',
     version: 'v4.2',
@@ -1256,8 +1269,14 @@ function cardHTML(app, i) {
   const disabled = !app.file;
   const external = !disabled && /^https?:\/\//.test(app.file);
   const hasAlt = !disabled && Array.isArray(app.alt) && app.alt.length > 1;
+  const openApp = !disabled && app.open;   // 网页应用：直接打开，不走下载
   const btn = disabled
     ? `<span class="dl" aria-disabled="true">即将上线</span>`
+    : openApp
+    ? `<a class="dl" href="${app.file}">
+         <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+         打开
+       </a>`
     : hasAlt
     ? `<button class="dl" type="button" data-pick="${app.dlKey}">
          <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>

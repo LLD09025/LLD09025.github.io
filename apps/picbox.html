@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>图匣 · 爱偷懒的端</title>
+<meta name="description" content="手机上的本地图片工具箱：证件照抠图换底色、6 寸相纸拼版打印、HEIC 转 JPG、压缩、按画面数据推算的一键调色。全部在浏览器里算，照片不上传。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="图匣 · 爱偷懒的端" />
+<meta property="og:description" content="证件照、压缩、HEIC 转换、一键调色，全在浏览器里算，照片不上传。" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="爱偷懒的端" />
+<meta property="og:url" content="https://lld09025.github.io/apps/picbox.html" />
+<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="canonical" href="https://lld09025.github.io/apps/picbox.html" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon cyan" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · 网页工具</span>
+      <h1>图匣</h1>
+      <div class="meta">
+        <span>v0.1</span><span>Web / PWA</span><span>40 MB</span><span>2026-11-29 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="../picbox/" target="_blank" rel="noopener">
+      打开图匣
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#what">
+      看它能做什么
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      报名照片要白底、二寸；简历要一寸；发微信别人打不开 iPhone 拍的 HEIC；
+      搜「在线抠图」「图片压缩」，十个里有八个要先上传、再等排队、最后给你一张打满水印的预览图。
+    </p>
+    <p>
+      这些活儿本身不需要服务器。<strong>抠图、换底、压缩、调色，这台手机的浏览器就干得动。</strong>
+      所以图匣把模型和 wasm 一起发到网页里，打开就离线跑——照片从选中到导出，一个字节都没离开设备。
+    </p>
+  </section>
+
+  <section id="what">
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i><strong>证件照</strong>：自动抠图、换底色（白 / 蓝 / 红 / 灰 / 自定义 / 渐变）、按一寸到护照等 10 种规格裁切，头顶留白和头部比例按标准来</li>
+      <li><i></i><strong>6 寸相纸拼版</strong>：一寸排 10 张、小一寸排 12 张，带裁切线，导 JPG 或直接生成 152×102mm 的打印 PDF</li>
+      <li><i></i><strong>压缩 / 格式转换</strong>：HEIC 转 JPG，批量压体积、改尺寸，压缩率变大时也会如实告诉你</li>
+      <li><i></i><strong>一键调色</strong>：不套滤镜，先算直方图，再推算白平衡增益、曝光 gamma、1%–99% 对比区间和饱和度系数，还能拿另一张照片当色彩参考</li>
+      <li><i></i>构图微调滑杆：人像大小、左右上下、亮度对比度，实时预览</li>
+      <li><i></i>装到桌面像 App 一样全屏用，第二次打开走缓存，断网也能开</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>点上面的「打开图匣」，用手机浏览器打开。</span></li>
+      <li><b>2</b><span>做证件照：选一张正面照 → 等它抠完（首次要下载约 11 MB 模型）→ 挑规格和底色 → 下载，或者下相纸 PDF 去打印店。</span></li>
+      <li><b>3</b><span>转格式 / 压缩：一次选多张，设好格式和质量，点「全部处理」再批量下载。</span></li>
+      <li><b>4</b><span>调色：选图 → 自动推算 → 四个滑杆微调 → 导出。</span></li>
+    </ol>
+    <p class="hint">打印相纸时记得选「实际大小 / 100%」，别勾「适应页面」，否则尺寸会跑。</p>
+  </section>
+
+  <section id="install">
+    <h2><span class="n">04</span>放到手机桌面上</h2>
+    <p>
+      图匣是个 PWA，可以像 App 一样装到桌面：全屏运行、没有地址栏，第二次打开走本地缓存。
+    </p>
+    <ol class="steps">
+      <li><b>1</b><span>用手机浏览器打开 <a href="../picbox/">图匣</a>，等首屏加载完。</span></li>
+      <li><b>2</b><span>点浏览器菜单（右上角三个点），找「<strong>添加到主屏幕</strong>」或「安装应用」。</span></li>
+      <li><b>3</b><span>iPhone 用 Safari 的分享按钮 →「添加到主屏幕」，效果一样。</span></li>
+    </ol>
+    <div class="notice" style="border-left-color:var(--cyan);background:rgba(79,209,197,.06)">
+      <b>关于隐私：</b>照片不上传、不落地、不收集；刷新或关掉页面，处理过的图就没了。
+      只有抠图模型和 wasm 会从本站下载一次，之后由浏览器缓存接管。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-29</time><span>v0.1 第一版：证件照（抠图 / 换底 / 10 种规格 / 6 寸相纸 PDF）+ 压缩与 HEIC 转换 + 数据推算调色</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

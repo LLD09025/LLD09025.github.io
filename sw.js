@@ -6,7 +6,7 @@
  *   - 图片 / 字体 / txt 走「先缓存、后台更新」，最快
  *   - 每次改版把 VERSION 改一下就自动清旧缓存
  */
-const VERSION = 'lld-a628d242';
+const VERSION = 'lld-996f2994';
 const STATIC_CACHE = VERSION + '-static';
 const PAGE_CACHE = VERSION + '-pages';
 
@@ -49,7 +49,10 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => !k.startsWith(VERSION)).map(k => caches.delete(k)));
+    // picbox-* 是 /picbox/ 那个应用自己的缓存（里面有 11MB 的抠图 wasm），不能顺手清掉
+    await Promise.all(
+      keys.filter(k => !k.startsWith(VERSION) && !k.startsWith('picbox-')).map(k => caches.delete(k))
+    );
     await self.clients.claim();
   })());
 });
@@ -60,6 +63,9 @@ self.addEventListener('fetch', (e) => {
 
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;   // 外链、GitHub API 一律不碰
+
+  // /picbox/ 是独立 PWA，有自己的 service worker 管缓存，这里整段让路
+  if (url.pathname === '/picbox' || url.pathname.startsWith('/picbox/')) return;
 
   // 数据文件（下载数、书架）也要最新，跟页面一个策略
   const isData = /\/data\/[^/]+\.json$/.test(url.pathname);

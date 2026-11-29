@@ -2,6 +2,10 @@
   "name": "图匣 · 本地图片工具箱",
   "short_name": "图匣",
   "description": "手机上的本地图片工具箱：证件照、压缩 / HEIC 转换、一键调色，全部在浏览器里处理，图片不上传。",
+  "author": {
+    "name": "爱偷懒的端",
+    "url": "https://lld09025.github.io/"
+  },
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -11,7 +15,11 @@
   "theme_color": "#0f7b6c",
   "lang": "zh-CN",
   "dir": "ltr",
-  "categories": ["photo", "utilities", "productivity"],
+  "categories": [
+    "photo",
+    "utilities",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "./icon-192.png",

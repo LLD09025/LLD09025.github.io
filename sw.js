@@ -6,7 +6,7 @@
  *   - 图片 / 字体 / txt 走「先缓存、后台更新」，最快
  *   - 每次改版把 VERSION 改一下就自动清旧缓存
  */
-const VERSION = 'lld-416a606a';
+const VERSION = 'lld-e68b63c2';
 const STATIC_CACHE = VERSION + '-static';
 const PAGE_CACHE = VERSION + '-pages';
 
@@ -23,6 +23,7 @@ const PRECACHE = [
   'assets/apps/sherlock.png',
   'assets/apps/moxia.png',
   'assets/apps/folia.svg',
+  'assets/apps/backsmith.png',
   'assets/apps/xiaoyu-pet.png',
   'assets/avatar.jpg',
   'assets/favicon.png',

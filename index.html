@@ -179,6 +179,7 @@ body.pointer .cur.hot{width:4px;height:4px}
 .wrap{position:relative;z-index:2}
 .container{width:100%;max-width:1120px;margin:0 auto;padding:0 var(--pad)}
 section{padding:clamp(80px,12.5vh,150px) 0;position:relative}
+@media (max-width:640px){section{padding:56px 0}}
 /* 板块本身不延迟渲染（避免滚动条跳动），只让卡片内部做绘制隔离 */
 .card, .work, .link, .panel{contain:paint}
 section[id]{scroll-margin-top:96px}

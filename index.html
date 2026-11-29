@@ -656,6 +656,19 @@ footer .flinks a:hover{color:var(--ink)}
   .grain{opacity:.16!important}
 }
 
+
+/* ---- 联系区：周末才回信的状态条 ---- */
+.reply-status{display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:center;
+  margin:26px auto 0;padding:9px 18px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(255,255,255,.035);font-size:12.5px;color:var(--muted);
+  transition:border-color .5s var(--ease),background .5s var(--ease)}
+.reply-status .rs-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--faint);
+  box-shadow:0 0 0 3px rgba(255,255,255,.05);transition:background .5s,box-shadow .5s}
+.reply-status.on .rs-dot{background:var(--cyan);box-shadow:0 0 0 3px rgba(79,209,197,.16),0 0 14px rgba(79,209,197,.5)}
+.reply-status.on{border-color:rgba(79,209,197,.28);background:rgba(79,209,197,.06);color:#bdf3ee}
+.reply-status .rs-sub{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.02em}
+@media (max-width:640px){.reply-status{font-size:12px;padding:8px 14px;gap:7px}}
+
 </style>
 
 <!-- 分享卡片 -->
@@ -1223,11 +1236,16 @@ footer .flinks a:hover{color:var(--ink)}
 
         <details class="reveal">
           <summary><span class="q-i">06</span>能不能也帮我做一个这样的东西？<span class="plus"></span></summary>
-          <div class="a">可以聊。<b>平时上学，只能用零碎时间</b>，所以大工程接不了，小工具可以试试。发邮件说清楚你想要什么、给谁用，我看看有没有空。如果你愿意<a href="support.html" style="color:var(--cyan);border-bottom:1px solid rgba(79,209,197,.35)">请我喝杯东西</a>，我会优先安排。</div>
+          <div class="a">可以聊。<b>我还是学生，周一到周五在上课，只有周末能干活和回信</b>，所以大工程接不了，小工具可以试试。发邮件说清楚你想要什么、给谁用，<b>周末我会统一看一遍</b>。如果你愿意<a href="support.html" style="color:var(--cyan);border-bottom:1px solid rgba(79,209,197,.35)">请我喝杯东西</a>，我会优先安排。</div>
         </details>
 
         <details class="reveal">
-          <summary><span class="q-i">07</span>网站为什么有时候打不开？<span class="plus"></span></summary>
+          <summary><span class="q-i">07</span>写信多久能收到回复？<span class="plus"></span></summary>
+          <div class="a"><b>我只有周末看信箱。</b>平时周一到周五在上课，晚上要写作业，基本不碰邮箱。所以周一发的信，最快也要等到周六才回——不是我高冷，是真的没时间。<br /><br />紧急的事就别等了，去 GitHub 提 issue 反而可能被别的开发者看到。</div>
+        </details>
+
+        <details class="reveal">
+          <summary><span class="q-i">08</span>网站为什么有时候打不开？<span class="plus"></span></summary>
           <div class="a">因为它是托管在 GitHub Pages 上的免费站，<b>国内访问有时候会慢或者断一下</b>。刷新几次通常就好。它不是挂了，是路太长。</div>
         </details>
       </div>
@@ -1240,7 +1258,13 @@ footer .flinks a:hover{color:var(--ink)}
       <div class="box reveal">
         <span class="eyebrow" style="justify-content:center"><i class="idx">08</i>联系</span>
         <h2>有想法，或者想要一个这样的工具？</h2>
-        <p class="lede">反馈、bug、想加的功能，都欢迎直接写信。<br />我 16 岁，但回信很认真，通常当天就回。</p>
+        <p class="lede">反馈、bug、想加的功能，都欢迎直接写信。<br />我还是学生，平时上课，<strong style="color:var(--ink);font-weight:600">只在周末看信箱、统一回复</strong>。</p>
+        <div class="reply-status reveal" id="replyStatus">
+          <span class="rs-dot"></span>
+          <span id="rsText">今天可能回不了信</span>
+          <span class="rs-sub" id="rsSub"></span>
+        </div>
+
         <div class="mail">
           <button class="copy" id="copy-mail" type="button">
             <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
@@ -1711,7 +1735,7 @@ document.getElementById('copy-mail').addEventListener('click', async () => {
 });
 
 /* ---------- 作者状态：每几秒换一句（幽默但在分寸内） ---------- */
-const STATUS_WORDS = ['正在偷懒', '假装在写代码', '给自己找 bug', '泡茶中', '在删代码', '读 README 求安慰'];
+const STATUS_WORDS = ['正在偷懒', '假装在写代码', '给自己找 bug', '泡茶中', '在删代码', '读 README 求安慰', '上课中，周末才回信'];
 const statusEl = document.getElementById('status');
 if (statusEl) {
   let si = 0;
@@ -2322,6 +2346,36 @@ try {
       all.forEach(o => { if (o !== d && o.open) o.open = false; });
     });
   });
+})();
+
+
+/* ============================================================
+   周末才回信：根据访问者本地时间判断
+   ============================================================ */
+(function replyStatus() {
+  const host = document.getElementById('replyStatus');
+  const txt = document.getElementById('rsText');
+  const sub = document.getElementById('rsSub');
+  if (!host || !txt) return;
+
+  const now = new Date();
+  const day = now.getDay();              // 0 周日 1 周一 ... 6 周六
+  const isWeekend = day === 0 || day === 6;
+  const hour = now.getHours();
+
+  if (isWeekend && hour >= 8 && hour < 23) {
+    host.classList.add('on');
+    txt.textContent = '今天周末，我在看信箱';
+    sub.textContent = '回信会快一些';
+  } else if (isWeekend) {
+    host.classList.add('on');
+    txt.textContent = '周末了，但我在睡觉';
+    sub.textContent = '白天一定回';
+  } else {
+    const daysToSat = (6 - day + 7) % 7 || 7;
+    txt.textContent = '今天在上课，周末统一回信';
+    sub.textContent = daysToSat === 1 ? '还有 1 天到周末' : `还有 ${daysToSat} 天到周末`;
+  }
 })();
 
 document.getElementById('year').textContent = new Date().getFullYear();

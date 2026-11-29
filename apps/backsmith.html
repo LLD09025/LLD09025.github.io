@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>背面工坊 Backsmith · 爱偷懒的端</title>
+<meta name="description" content="背面工坊：给小米 17 Pro Max 背屏换壁纸和时钟、显示通知、播放充电动画，一键把正在用的应用投到背屏，划一下就开相机。需要 Shizuku，MIT 开源。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="背面工坊 Backsmith" />
+<meta property="og:description" content="小米 17 Pro Max 背屏：壁纸与时钟、通知、充电动画、一键投屏、相机。" />
+<meta property="og:image" content="../assets/apps/backsmith.png" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="爱偷懒的端" />
+<meta property="og:title" content="背面工坊 Backsmith · 爱偷懒的端" />
+<meta property="og:description" content="背面工坊：给小米 17 Pro Max 背屏换壁纸和时钟、显示通知、播放充电动画，一键把正在用的应用投到背屏，划一下就开相机。需要 Shizuku，MIT 开源。" />
+<meta property="og:url" content="https://lld09025.github.io/apps/backsmith.html" />
+<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="canonical" href="https://lld09025.github.io/apps/backsmith.html" />
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon violet" style="padding:0;overflow:hidden;border-color:rgba(139,124,255,.32)">
+      <img src="../assets/apps/backsmith.png" alt="" width="64" height="64" style="width:100%;height:100%;object-fit:cover;border-radius:17px" />
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · Android · 背屏</span>
+      <h1>背面工坊 Backsmith</h1>
+      <div class="meta">
+        <span>v2.0.0</span><span>需要 Shizuku</span><span>17 MB</span><span>MIT 开源</span><span>2026-11-29 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-backsmith-2.0.0/backsmith-2.0.0.apk" download>
+      下载安装包（17 MB）
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#how">
+      怎么用
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#thanks">
+      原作者
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+  </div>
+
+  <div class="notice" style="border-left-color:var(--violet);background:rgba(139,124,255,.07)">
+    <b>先说清楚三件事：</b>只适配<strong>小米 17 Pro Max</strong> 的背屏；
+    装完必须先装 <strong>Shizuku</strong> 并授权，否则背屏什么都不显示；
+    这是 MIT 开源项目 <code>mi-back-screen</code> 的中文二次开发版，原作者是 Andrew Worgan（GitHub：<a href="https://github.com/totallynotkasai/mi-back-screen" target="_blank" rel="noopener" style="border-bottom:1px solid rgba(255,255,255,.25)">totallynotkasai</a>），我负责中文化与后续维护。
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      小米 17 Pro Max 背面那块屏，出厂只让你在几套官方样式里挑：时钟、萌宠、几张信息卡。
+      用一周就腻了——<strong>它明明是一块屏，却只能显示小米想让它显示的东西</strong>。
+    </p>
+    <p>
+      我一直想把它当成一块真正的副屏用：放自己拍的图、把正在看的东西甩到背面、插上电的时候有点动静。
+      翻 GitHub 时找到了 <code>mi-back-screen</code>——思路和我想要的一模一样，只是全英文、说明也散。
+      于是我把它接过来做成中文界面，顺手补了国内机型上容易踩的坑，继续开源维护下去。
+    </p>
+    <p>
+      <strong>不联网、不要账号、没有广告</strong>：应用本身没有申请网络权限，壁纸和设置都存在手机本地，
+      照片一张都不会离开你的相册。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i><span><strong>壁纸</strong>：从相册挑一张图或一段 GIF，也可以指向一个相册文件夹，按顺序或随机，每几分钟到一天换一张</span></li>
+      <li><i></i><span><strong>时钟</strong>：自己排时间、日期和电量，字号、位置、透明度都能调，跟壁纸叠成一张画面</span></li>
+      <li><i></i>通知：锁屏上能看到的，背屏也能看到；可以按应用挑，工作类通知自动隐藏正文</li>
+      <li><i></i>充电动画：插上线背屏就开始动，电量、进度一眼看到，不用翻手机</li>
+      <li><i></i>一键投屏：正在用的应用点一下就到背屏上，手机扣在桌上也能继续看</li>
+      <li><i></i>相机：背屏上划一下就开小米相机，用后置镜头自拍时背面当取景器</li>
+      <li><i></i>五个功能各有独立开关，只开你要的那几个，不用的绝不占资源</li>
+      <li><i></i>图片可以缓慢平移，构图不合屏型也不变形、不硬裁</li>
+      <li><i></i>锁屏时背屏上投放的应用会自动回到主屏，不会在黑着的背屏上干耗电</li>
+      <li><i></i>设置项全部中文，Shizuku 没装好会直接告诉你缺哪一步，不是静默失败</li>
+    </ul>
+  </section>
+
+  <!-- 截图位：等 Lead 给图后取消注释，图片放 assets/apps/backsmith-1.png …
+  <section>
+    <h2><span class="n">03</span>长什么样</h2>
+    <div class="shots">
+      <figure>
+        <img src="../assets/apps/backsmith-1.png" alt="壁纸与时钟" />
+        <figcaption>壁纸 + 自定义时钟</figcaption>
+      </figure>
+      <figure>
+        <img src="../assets/apps/backsmith-2.png" alt="背屏通知" />
+        <figcaption>背屏通知</figcaption>
+      </figure>
+      <figure>
+        <img src="../assets/apps/backsmith-3.png" alt="充电动画" />
+        <figcaption>充电动画</figcaption>
+      </figure>
+      <figure>
+        <img src="../assets/apps/backsmith-4.png" alt="一键投屏" />
+        <figcaption>一键投屏</figcaption>
+      </figure>
+    </div>
+  </section>
+  -->
+
+  <section id="how">
+    <h2><span class="n">03</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>先装 <strong>Shizuku</strong>（官网或应用商店），在开发者选项里打开「无线调试」，按它的引导配对、启动——背屏绘制全靠它。</span></li>
+      <li><b>2</b><span>装背面工坊，打开后应用会检查 Shizuku 是否在跑；不在跑会直接提示你去启动，不会假装成功。</span></li>
+      <li><b>3</b><span>在 Shizuku 的「已授权应用」里勾上背面工坊，回到应用里把要的功能开关打开。</span></li>
+      <li><b>4</b><span>把手机扣过来：双击背屏点亮，壁纸和时钟就在那儿了；插上线看充电动画；通知来了也会自己出现。</span></li>
+      <li><b>5</b><span>想投屏就用应用里的「投到背屏」，或者按应用内说明从通知栏快捷触发；从背屏边缘划一下可以开相机。</span></li>
+    </ol>
+    <div class="notice">
+      <b>适配与排查：</b>目前只适配小米 17 Pro Max 的背屏，其它机型（包括 17 Pro）不保证能用。
+      装上没反应，九成是 Shizuku 掉了：重启手机后 Shizuku 需要重新启动一次，再打开背面工坊即可，
+      不用重装，设置都还在。
+    </div>
+  </section>
+
+  <section id="thanks">
+    <h2><span class="n">04</span>开源与致谢</h2>
+    <p>
+      这个应用的底子是 <strong>Andrew Worgan</strong> 写的
+      <a href="https://github.com/totallynotkasai/mi-back-screen" target="_blank" rel="noopener" style="border-bottom:1px solid rgba(255,255,255,.25)">mi-back-screen</a>，
+      采用 <strong>MIT 许可证</strong>——允许修改、允许再分发，只要求保留版权声明和许可声明。
+      我在这个基础上做了中文化、整理设置项、补上国内环境下的引导，并继续按 MIT 协议开源。
+    </p>
+    <div class="notice">
+      <b>署名与许可：</b>原始版权归 Andrew Worgan（totallynotkasai）所有；
+      本中文修改版同样以 MIT 许可发布，保留原版权声明。若原作者对本版本的呈现方式有异议，说一声我立刻调整或下架。
+    </div>
+    <p style="font-size:13px;color:var(--faint)">
+      MIT 的意思很直白：你可以拿去自己改、自己发，但软件按「现状」提供，作者不为你改完之后的任何后果负责。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>信息</h2>
+    <dl class="kv">
+      <dt>名称</dt><dd>背面工坊 Backsmith</dd>
+      <dt>版本</dt><dd>2.0.0</dd>
+      <dt>依赖</dt><dd>Shizuku（提供背屏绘制与系统级权限）</dd>
+      <dt>适配</dt><dd>小米 17 Pro Max 背屏</dd>
+      <dt>系统</dt><dd>需 HyperOS 背屏机型（Android 13 及以上）</dd>
+      <dt>体积</dt><dd>17 MB</dd>
+      <dt>联网</dt><dd>不联网：应用未申请网络权限，壁纸、设置全部存在本地</dd>
+      <dt>许可证</dt><dd>MIT（原始项目 mi-back-screen，作者 Andrew Worgan）</dd>
+      <dt>性质</dt><dd>开源项目的中文二次开发与维护：爱偷懒的端</dd>
+      <dt>更新</dt><dd>2026-11-29</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>更新记录</h2>
+    <ul class="log">
+      <li><time>11-29</time><span>v2.0.0 中文版：界面与设置项全部中文化，新装时先检查 Shizuku 状态并给出提示；五个功能各自独立开关</span></li>
+      <li><time>11-29</time><span>v2.0.0 整理原作者更新：通知跟随锁屏显示策略（免打扰、工作类通知正文）、图库随机不重复、坏图自动跳过、锁屏后背屏投放的应用自动回主屏</span></li>
+      <li><time>11-29</time><span>v2.0.0 补齐引导：Shizuku 未安装 / 拒绝授权 / 启动失败，三种情况给不同提示，不再一律静默</span></li>
+      <li><time>11-20</time><span>跟进上游 v2.0 系列，同步壁纸平移、文件夹轮播、充电动画</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">联系下架</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

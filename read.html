@@ -58,6 +58,17 @@
     display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--faint)}
   .foot a:hover{color:var(--ink)}
 </style>
+
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="爱偷懒的端" />
+<meta property="og:title" content="阅读 · 爱偷懒的端" />
+<meta property="og:description" content="在爱偷懒的端的阅读架上读书。" />
+<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="canonical" href="https://lld09025.github.io/novels.html" />
 </head>
 <body>
 
@@ -110,6 +121,15 @@ function esc(s) {
     if (!work) { body.innerHTML = '<div class="loading">这本书不见了，可能被作者撤下了。</div>'; return; }
 
     document.title = work.title + ' · 爱偷懒的端';
+    /* 分享卡片跟着换 */
+    try {
+      const setMeta = (sel, val) => { const el = document.querySelector(sel); if (el) el.setAttribute('content', val); };
+      setMeta('meta[property="og:title"]', work.title + ' · ' + (work.author || '爱偷懒的端'));
+      setMeta('meta[property="og:description"]', (work.summary || '') + `（${work.words || 0} 字 · ${work.chapters || 0} 章）`);
+      setMeta('meta[name="twitter:title"]', work.title);
+      setMeta('meta[name="twitter:description"]', work.summary || '');
+      setMeta('meta[property="og:url"]', location.href);
+    } catch (e) {}
     document.getElementById('title').textContent = work.title;
     document.getElementById('barName').textContent = work.title;
     document.getElementById('byline').textContent =

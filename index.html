@@ -6,11 +6,6 @@
 <title>爱偷懒的端 · 16 岁的高中生，爱写小软件</title>
 <meta name="description" content="16 岁，云南腾冲的高一学生。写一些小而好用的软件，全部免费下载。" />
 <meta name="theme-color" content="#08080b" />
-<meta property="og:title" content="爱偷懒的端 · 16 岁的高中生，爱写小软件" />
-<meta property="og:description" content="16 岁，云南腾冲的高一学生。把复杂留给自己，把简单留给你。" />
-<meta property="og:description" content="我做小而美的软件。所有工具免费下载。" />
-<meta property="og:type" content="website" />
-<meta property="og:image" content="assets/og.jpg" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="assets/favicon.png" />
 <link rel="apple-touch-icon" href="assets/avatar.jpg" />
@@ -595,6 +590,58 @@ footer .flinks a:hover{color:var(--ink)}
 .picker .cancel{display:block;width:100%;margin-top:4px;padding:12px;border:0;border-radius:12px;
   background:rgba(255,255,255,.06);color:#a8adb8;font-size:14px;font-family:inherit;cursor:pointer;}
 </style>
+
+<!-- 分享卡片 -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="爱偷懒的端" />
+<meta property="og:title" content="爱偷懒的端 · 16 岁的高中生，爱写小软件" />
+<meta property="og:description" content="16 岁，云南腾冲的高一学生。把复杂留给自己，把简单留给你。免费小软件、原创小说，全部开源。" />
+<meta property="og:url" content="https://lld09025.github.io/" />
+<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="爱偷懒的端 · 16 岁的高中生，爱写小软件" />
+<meta name="twitter:description" content="免费小软件、原创小说，全部开源。" />
+<meta name="twitter:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<link rel="canonical" href="https://lld09025.github.io/" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://lld09025.github.io/#website",
+      "url": "https://lld09025.github.io/",
+      "name": "爱偷懒的端",
+      "description": "16 岁高中生的个人网站：免费小软件、原创小说。",
+      "inLanguage": "zh-CN",
+      "publisher": {
+        "@id": "https://lld09025.github.io/#person"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://lld09025.github.io/#person",
+      "name": "爱偷懒的端",
+      "url": "https://lld09025.github.io/",
+      "image": "https://lld09025.github.io/assets/avatar.jpg",
+      "jobTitle": "高中生 / 独立开发者",
+      "description": "16 岁，云南腾冲第一中学高一学生，自学编程，写小软件。",
+      "address": {
+        "@type": "PostalAddress",
+        "addressRegion": "云南省",
+        "addressLocality": "腾冲市",
+        "addressCountry": "CN"
+      },
+      "sameAs": [
+        "https://github.com/LLD09025"
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body>
 
@@ -1010,6 +1057,12 @@ footer .flinks a:hover{color:var(--ink)}
           </button>
           <a href="mailto:3900178448@qq.com">3900178448@qq.com</a>
         </div>
+        <div style="margin-top:22px">
+          <button class="copy" id="shareSite" type="button" style="display:inline-flex;align-items:center;gap:7px">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M12 3v13M8 7l4-4 4 4"/></svg>
+            把这个网站分享出去
+          </button>
+        </div>
         <p class="note" style="margin-top:26px">
           下载或使用本站软件前，建议先看一眼
           <a href="legal.html#disclaimer" style="color:var(--muted);border-bottom:1px solid rgba(255,255,255,.2)">免责声明</a>
@@ -1386,6 +1439,17 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
 }
+
+document.getElementById('shareSite')?.addEventListener('click', async () => {
+  const data = { title: '爱偷懒的端 · 16 岁的高中生，爱写小软件', url: location.origin + '/' , text: '一个 16 岁高中生自己做的网站，免费小软件和原创小说。' };
+  try {
+    if (navigator.share) { await navigator.share(data); return; }
+    await navigator.clipboard.writeText(data.url);
+    showToast('链接已复制，去发给他们吧');
+  } catch (e) {
+    showToast('复制失败，手动复制地址栏吧');
+  }
+});
 
 document.getElementById('copy-mail').addEventListener('click', async () => {
   const mail = '3900178448@qq.com';

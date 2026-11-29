@@ -13,7 +13,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 2,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1001.html"
     },
     {
       "id": "1002-火山口的信号",
@@ -27,7 +28,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1002.html"
     },
     {
       "id": "1003-海边的第七封信",
@@ -41,7 +43,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1003.html"
     },
     {
       "id": "1004-倒数第一的秘密",
@@ -55,7 +58,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1004.html"
     },
     {
       "id": "1005-县城修手机的人",
@@ -69,7 +73,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1005.html"
     },
     {
       "id": "1006-大明第一账房",
@@ -83,7 +88,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1006.html"
     },
     {
       "id": "1007-她死在十七岁",
@@ -97,7 +103,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1007.html"
     },
     {
       "id": "1008-本楼住户须知",
@@ -111,7 +118,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1008.html"
     },
     {
       "id": "1009-全世界变成了游戏",
@@ -125,7 +133,8 @@
       "date": "2026-11-29",
       "status": "published",
       "reads": 0,
-      "downloads": 0
+      "downloads": 0,
+      "page": "novels/1009.html"
     }
   ]
 }

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /data/
+Disallow: /.git/
+
+# 站内页面的最后更新时间以 sitemap 为准
+Sitemap: https://lld09025.github.io/sitemap.xml

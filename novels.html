@@ -80,6 +80,33 @@
     .cover{font-size:13px}
   }
 </style>
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="爱偷懒的端" />
+<meta property="og:title" content="阅读架 · 别人写的故事" />
+<meta property="og:description" content="读者投稿的原创小说，人工审核后放上来。免费阅读，作者保留全部著作权。" />
+<meta property="og:url" content="https://lld09025.github.io/novels.html" />
+<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="canonical" href="https://lld09025.github.io/novels.html" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "阅读架",
+  "url": "https://lld09025.github.io/novels.html",
+  "description": "读者投稿的原创小说，人工审核后上架。",
+  "inLanguage": "zh-CN",
+  "isPartOf": {
+    "@type": "WebSite",
+    "url": "https://lld09025.github.io/",
+    "name": "爱偷懒的端"
+  }
+}
+</script>
 </head>
 <body>
 
@@ -140,7 +167,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
           </div>
           <p>${escapeHtml(w.summary || '')}</p>
           <div class="acts">
-            <a href="read.html?w=${encodeURIComponent(w.id || '')}">开始阅读</a>
+            <a href="${escapeAttr(w.page || ('read.html?w=' + encodeURIComponent(w.id || '')))}">开始阅读</a>
             ${w.file ? `<a href="${escapeAttr(w.file)}" download data-num="${numOf(w.id)}" class="dl-btn">下载 txt</a>` : ''}
           </div>
         </div>

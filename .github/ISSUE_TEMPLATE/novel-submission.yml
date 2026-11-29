@@ -1,0 +1,92 @@
+name: 小说投稿
+description: 把你写的小说投给「爱偷懒的端」，通过审核后会放到网站的阅读架上
+title: "[投稿] 小说标题"
+labels: ["投稿"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 投稿须知
+
+        - 只收**你自己写的**原创小说（或者你有明确授权转发/翻译的作品）。
+        - 过审后会公开在你的名下展示，署名按你填的来；想用笔名就用笔名。
+        - 请别投：抄袭/洗稿、AI 直接生成冒充原创、涉黄涉暴涉政、侵犯他人版权的同人。
+        - 审核是**人工、一周一次**，通常是周末。没通过不一定回信，别重复投。
+        - 随时可以要求下架，说一声就行。
+
+  - type: input
+    id: title
+    attributes:
+      label: 作品名
+      placeholder: 例如：腾冲的雨季
+    validations:
+      required: true
+
+  - type: input
+    id: author
+    attributes:
+      label: 署名
+      description: 用真名、笔名、网名都行，会显示在网站上
+      placeholder: 例如：一个路过的人
+    validations:
+      required: true
+
+  - type: input
+    id: contact
+    attributes:
+      label: 联系方式
+      description: 邮箱或 QQ，只用来通知你过没过审，不会公开
+      placeholder: 例如：you@example.com
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 类型
+      options:
+        - 短篇小说（单章完结）
+        - 长篇小说（连载）
+        - 散文 / 随笔
+        - 诗歌
+        - 其他
+    validations:
+      required: true
+
+  - type: input
+    id: words
+    attributes:
+      label: 大概字数
+      placeholder: 例如：8200
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 一句话简介
+      description: 30 字以内，会显示在封面上
+      placeholder: 一个关于……的故事
+    validations:
+      required: true
+
+  - type: textarea
+    id: content
+    attributes:
+      label: 正文
+      description: 直接粘进来。如果太长（超过十万字），可以先放前几章，或者把文件传到网盘把链接贴这里
+      render: text
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 这是我自己写的（或我有权发布），没有抄袭、没有洗稿
+          required: true
+        - label: 不含违法、涉黄、涉暴、侵权内容
+          required: true
+        - label: 我同意通过审核后在本站署名公开
+          required: true

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>阅读 · 爱偷懒的端</title>
+<meta name="theme-color" content="#08080b" />
+<link rel="icon" href="assets/favicon.png" />
+<style>
+  :root{
+    --bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.62);--faint:rgba(244,244,247,.34);
+    --line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.055);
+    --violet:#8b7cff;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",ui-serif,Georgia,serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--sans);
+    -webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
+    padding:11px clamp(14px,4vw,30px);border-bottom:1px solid var(--line-soft);
+    background:rgba(8,8,11,.85);backdrop-filter:blur(16px) saturate(150%)}
+  .bar a, .bar button{font-size:13px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);
+    color:var(--muted);background:none;cursor:pointer;transition:.2s;white-space:nowrap}
+  .bar a:hover, .bar button:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+  .bar .sp{flex:1}
+  .bar .name{font-size:13px;color:var(--faint);max-width:38vw;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  article{max-width:680px;margin:0 auto;padding:clamp(28px,6vw,56px) clamp(18px,5vw,32px) 90px}
+  h1{margin:0 0 6px;font-size:clamp(24px,5.4vw,34px);font-weight:600;letter-spacing:-.02em;
+    font-family:var(--serif);line-height:1.25}
+  .byline{margin:0 0 26px;padding-bottom:22px;border-bottom:1px solid var(--line-soft);
+    font-size:12.5px;color:var(--faint);font-family:var(--mono)}
+  #body{font-family:var(--serif);font-size:var(--fs,19px);line-height:var(--lh,1.95);
+    letter-spacing:.01em;color:#e9e9f0}
+  #body p{margin:0 0 1.15em;text-indent:2em;text-align:justify}
+  #body p.plain{text-indent:0}
+  .loading{padding:60px 0;text-align:center;color:var(--faint);font-size:14px}
+  .foot{margin-top:40px;padding-top:20px;border-top:1px solid var(--line-soft);
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--faint)}
+  .foot a:hover{color:var(--ink)}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <a href="novels.html">← 阅读架</a>
+  <span class="name" id="barName"></span>
+  <span class="sp"></span>
+  <button id="fontDown" type="button" aria-label="字号变小">A−</button>
+  <button id="fontUp" type="button" aria-label="字号变大">A+</button>
+</div>
+
+<article>
+  <h1 id="title">读取中…</h1>
+  <p class="byline" id="byline"></p>
+  <div id="body"><div class="loading">正在打开这本书…</div></div>
+  <div class="foot">
+    <span id="footInfo">© 作者保留所有权利</span>
+    <span><a href="novels.html">回阅读架</a> · <a href="submit.html">我也要投稿</a></span>
+  </div>
+</article>
+
+<script>
+const params = new URLSearchParams(location.search);
+const id = params.get('w');
+const body = document.getElementById('body');
+
+/* 字号调节，记在本地 */
+let fs = Number(localStorage.getItem('reader_fs') || 19);
+const applyFs = () => document.documentElement.style.setProperty('--fs', fs + 'px');
+applyFs();
+document.getElementById('fontUp').onclick = () => { fs = Math.min(28, fs + 1); applyFs(); localStorage.setItem('reader_fs', fs); };
+document.getElementById('fontDown').onclick = () => { fs = Math.max(15, fs - 1); applyFs(); localStorage.setItem('reader_fs', fs); };
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+(async () => {
+  if (!id) { body.innerHTML = '<div class="loading">没有指定作品。</div>'; return; }
+  try {
+    const res = await fetch('data/novels.json?t=' + Date.now(), { cache: 'no-cache' });
+    const data = await res.json();
+    const work = (data.works || []).find(w => w.id === id);
+    if (!work) { body.innerHTML = '<div class="loading">这本书不见了，可能被作者撤下了。</div>'; return; }
+
+    document.title = work.title + ' · 爱偷懒的端';
+    document.getElementById('title').textContent = work.title;
+    document.getElementById('barName').textContent = work.title;
+    document.getElementById('byline').textContent =
+      [work.author, work.kind, work.words ? work.words.toLocaleString() + ' 字' : '', work.date]
+        .filter(Boolean).join(' · ');
+    document.getElementById('footInfo').textContent = `© ${work.author || '作者'} · 保留所有权利`;
+
+    const txt = await fetch(work.file, { cache: 'no-cache' }).then(r => r.text());
+    const paras = txt.replace(/\r\n/g, '\n').split(/\n+/).map(s => s.trim()).filter(Boolean);
+    body.innerHTML = paras.map(p => `<p>${esc(p)}</p>`).join('');
+  } catch (e) {
+    body.innerHTML = '<div class="loading">加载失败：' + esc(e.message) + '</div>';
+  }
+})();
+</script>
+</body>
+</html>

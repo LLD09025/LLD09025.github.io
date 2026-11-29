@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>阅读架 · 爱偷懒的端</title>
+<meta name="description" content="爱偷懒的端的小书架：读者投稿的原创小说，人工审核后放上来。" />
+<meta name="theme-color" content="#08080b" />
+<link rel="icon" href="assets/favicon.png" />
+<style>
+  :root{
+    --bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.6);--faint:rgba(244,244,247,.34);
+    --line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.055);
+    --violet:#8b7cff;--cyan:#4fd1c5;--amber:#ffb56b;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",ui-serif,Georgia,serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --ease-out:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--sans);
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(70% 42% at 50% -10%,rgba(139,124,255,.16),transparent 70%)}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:rgba(139,124,255,.32);color:#fff}
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;padding:13px clamp(16px,5vw,34px);border-bottom:1px solid var(--line-soft);
+    background:rgba(8,8,11,.78);backdrop-filter:blur(18px) saturate(150%)}
+  .back{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);
+    padding:8px 14px;border:1px solid var(--line);border-radius:999px;transition:.25s}
+  .back:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+  .send{font-size:13px;font-weight:600;padding:9px 16px;border-radius:999px;background:var(--ink);
+    color:#0a0a0e;transition:transform .25s var(--ease-out)}
+  .send:hover{transform:translateY(-1px)}
+  main{max-width:860px;margin:0 auto;padding:clamp(30px,6vw,58px) clamp(16px,5vw,34px) 80px}
+  .eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--faint)}
+  .eyebrow::before{content:"";width:20px;height:1px;background:var(--line)}
+  h1{margin:12px 0 0;font-size:clamp(28px,6vw,42px);font-weight:600;letter-spacing:-.03em;line-height:1.14}
+  h1 em{font-family:var(--serif);font-style:italic;font-weight:500;color:#d6d1ff}
+  .lede{margin:16px 0 0;color:var(--muted);font-size:15.5px;line-height:1.8;max-width:52ch}
+  .note{margin-top:22px;padding:14px 16px;border:1px solid var(--line);border-left:2px solid var(--cyan);
+    border-radius:10px;background:rgba(79,209,197,.06);font-size:13.5px;color:var(--muted)}
+  .note b{color:var(--ink)}
+
+  .shelf{margin-top:34px;display:grid;gap:14px}
+  .work{display:grid;grid-template-columns:96px 1fr;gap:16px;padding:16px;border:1px solid var(--line);
+    border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+    transition:transform .35s var(--ease-out),border-color .35s,background .35s}
+  .work:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.06)}
+  .cover{aspect-ratio:3/4;border-radius:10px;display:grid;place-items:center;text-align:center;
+    padding:10px;font-family:var(--serif);font-size:15px;line-height:1.4;color:#fff;
+    background:linear-gradient(150deg,rgba(139,124,255,.55),rgba(139,124,255,.15));
+    border:1px solid rgba(255,255,255,.12);overflow:hidden}
+  .cover.c2{background:linear-gradient(150deg,rgba(79,209,197,.5),rgba(79,209,197,.13))}
+  .cover.c3{background:linear-gradient(150deg,rgba(255,181,107,.5),rgba(255,181,107,.13))}
+  .cover.c4{background:linear-gradient(150deg,rgba(255,255,255,.25),rgba(255,255,255,.06))}
+  .work h2{margin:2px 0 0;font-size:17px;font-weight:600;letter-spacing:-.01em;display:flex;
+    align-items:baseline;gap:8px;flex-wrap:wrap}
+  .work h2 span{font-size:11px;font-weight:500;color:var(--faint);border:1px solid var(--line-soft);
+    border-radius:5px;padding:1px 6px}
+  .work .meta{margin-top:3px;font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+  .work p{margin:8px 0 0;font-size:13.5px;color:var(--muted);line-height:1.7}
+  .work .acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+  .work .acts a{font-size:12.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);
+    color:var(--muted);transition:.25s}
+  .work .acts a:hover{color:var(--ink);border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.05)}
+  .empty{margin-top:34px;padding:44px 20px;text-align:center;border:1px dashed var(--line);
+    border-radius:16px;color:var(--faint);font-size:14px}
+  .empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
+  footer{margin-top:50px;padding-top:22px;border-top:1px solid var(--line-soft);display:flex;
+    justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--faint)}
+  footer a:hover{color:var(--ink)}
+  @media (max-width:600px){
+    .work{grid-template-columns:70px 1fr;gap:13px}
+    .cover{font-size:13px}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="index.html">← 返回首页</a>
+  <a class="send" href="submit.html">投稿自己的小说</a>
+</div>
+
+<main>
+  <span class="eyebrow">阅读架 · 读者投稿</span>
+  <h1>这里放别人写的<em>故事</em>。</h1>
+  <p class="lede">
+    我自己不写小说，但每个月会收到一些。挑我读完觉得值得的放上来，
+    署名归作者，我不收中介费，也不改一个字。
+  </p>
+  <div class="note">
+    <b>怎么上架：</b>作者投稿 → 我一周看一次（通常周末）→ 通过了就出现在下面。
+    全是人工读，所以慢；但也因为是人读的，写得用心的东西一定会被看见。
+  </div>
+
+  <div class="shelf" id="shelf"></div>
+  <div class="empty" id="empty" hidden>
+    <b>书架还空着</b>
+    第一篇故事正等着被投进来 —— <a href="submit.html" style="color:var(--ink);border-bottom:1px solid rgba(255,255,255,.3)">写点什么吧</a>
+  </div>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="submit.html">投稿</a> · <a href="index.html">首页</a> · <a href="legal.html#terms">投稿条款</a></span>
+  </footer>
+</main>
+
+<script>
+document.getElementById('year').textContent = new Date().getFullYear();
+
+(async () => {
+  const shelf = document.getElementById('shelf');
+  const empty = document.getElementById('empty');
+  try {
+    const res = await fetch('data/novels.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    const works = (data.works || []).filter(w => w && w.status !== 'draft');
+
+    if (!works.length) { empty.hidden = false; return; }
+
+    shelf.innerHTML = works.map((w, i) => {
+      const tone = ['', 'c2', 'c3', 'c4'][i % 4];
+      return `
+      <article class="work">
+        <div class="cover ${tone}">${escapeHtml(w.title || '无题')}</div>
+        <div>
+          <h2>${escapeHtml(w.title || '无题')}<span>${escapeHtml(w.kind || '小说')}</span></h2>
+          <div class="meta">${escapeHtml(w.author || '佚名')} · ${w.words ? w.words.toLocaleString() + ' 字' : '—'} · ${escapeHtml(w.date || '')}</div>
+          <p>${escapeHtml(w.summary || '')}</p>
+          <div class="acts">
+            <a href="read.html?w=${encodeURIComponent(w.id || '')}">开始阅读</a>
+            ${w.file ? `<a href="${escapeAttr(w.file)}" download>下载 txt</a>` : ''}
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+  } catch (e) {
+    empty.hidden = false;
+    empty.innerHTML = '<b>书架暂时打不开</b>稍后再来看看';
+  }
+})();
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+</script>
+</body>
+</html>

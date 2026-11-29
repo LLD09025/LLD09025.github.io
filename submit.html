@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>投稿你的小说 · 爱偷懒的端</title>
+<meta name="description" content="把你写的原创小说投给爱偷懒的端。人工审核，一周一次，通过了就放到阅读架上。" />
+<meta name="theme-color" content="#08080b" />
+<link rel="icon" href="assets/favicon.png" />
+<style>
+  :root{
+    --bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.6);--faint:rgba(244,244,247,.34);
+    --line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.055);
+    --violet:#8b7cff;--cyan:#4fd1c5;--amber:#ffb56b;--red:#ff7b7b;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",ui-serif,Georgia,serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --ease-out:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--sans);
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(70% 42% at 50% -10%,rgba(139,124,255,.16),transparent 70%)}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:rgba(139,124,255,.32);color:#fff}
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;padding:13px clamp(16px,5vw,34px);border-bottom:1px solid var(--line-soft);
+    background:rgba(8,8,11,.78);backdrop-filter:blur(18px) saturate(150%)}
+  .back{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);
+    padding:8px 14px;border:1px solid var(--line);border-radius:999px;transition:.25s}
+  .back:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+  .to-shelf{font-size:13px;color:var(--muted);padding:8px 14px;border:1px solid var(--line);border-radius:999px}
+  .to-shelf:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+  main{max-width:760px;margin:0 auto;padding:clamp(30px,6vw,58px) clamp(16px,5vw,34px) 80px}
+  .eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--faint)}
+  .eyebrow::before{content:"";width:20px;height:1px;background:var(--line)}
+  h1{margin:12px 0 0;font-size:clamp(28px,6vw,42px);font-weight:600;letter-spacing:-.03em;line-height:1.14}
+  h1 em{font-family:var(--serif);font-style:italic;font-weight:500;color:#d6d1ff}
+  .lede{margin:16px 0 0;color:var(--muted);font-size:15.5px;line-height:1.8}
+  h2{margin:38px 0 12px;font-size:19px;font-weight:600;letter-spacing:-.01em;
+    display:flex;align-items:center;gap:9px}
+  h2 .n{font-family:var(--mono);font-size:11.5px;color:var(--violet);letter-spacing:.06em;font-weight:400}
+  ul.rule{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  ul.rule li{display:flex;gap:10px;font-size:14px;color:var(--muted);line-height:1.7}
+  ul.rule li i{width:5px;height:5px;border-radius:50%;background:var(--cyan);flex:none;margin-top:9px}
+  ul.rule li b{color:var(--ink);font-weight:600}
+  .warn li i{background:var(--red)}
+  .steps{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .steps li{display:flex;gap:12px;font-size:14px;color:var(--muted)}
+  .steps b{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+    font-family:var(--mono);font-size:11.5px;color:var(--ink);border:1px solid var(--line);
+    background:rgba(255,255,255,.05)}
+  .card{padding:20px;border:1px solid var(--line);border-radius:16px;margin-top:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012))}
+  .card h3{margin:0 0 6px;font-size:15.5px;font-weight:600}
+  .card p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.7}
+  .card .go{display:inline-flex;align-items:center;gap:8px;margin-top:14px;height:42px;padding:0 18px;
+    border-radius:999px;font-size:13.5px;font-weight:600;background:var(--ink);color:#0a0a0e;
+    transition:transform .25s var(--ease-out)}
+  .card .go:hover{transform:translateY(-2px)}
+  .card .go svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .card.gh{border-left:2px solid var(--violet)}
+  .card.mail{border-left:2px solid var(--amber)}
+  .mail-line{margin-top:12px;font-family:var(--mono);font-size:13px;color:var(--ink);
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .copy{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+    color:var(--muted);background:none;cursor:pointer;transition:.25s}
+  .copy:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+  .tip{margin-top:26px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;
+    border-left:2px solid var(--cyan);background:rgba(79,209,197,.06);font-size:13.5px;color:var(--muted)}
+  .tip b{color:var(--ink)}
+  footer{margin-top:50px;padding-top:22px;border-top:1px solid var(--line-soft);display:flex;
+    justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--faint)}
+  footer a:hover{color:var(--ink)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:70;
+    padding:11px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(20,20,26,.94);backdrop-filter:blur(14px);font-size:13px;
+    opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="index.html">← 返回首页</a>
+  <a class="to-shelf" href="novels.html">去阅读架看看</a>
+</div>
+
+<main>
+  <span class="eyebrow">投稿 · 一周审一次</span>
+  <h1>你写的，<em>放这里</em>。</h1>
+  <p class="lede">
+    这是个 16 岁高中生的个人网站，不是文学平台，没有稿费，也没有编辑。
+    但如果你写了一个故事想让人看见，我读完觉得值得，就会放到<a href="novels.html" style="color:var(--ink);border-bottom:1px solid rgba(255,255,255,.3)">阅读架</a>上。
+  </p>
+
+  <h2><span class="n">01</span>先说规则</h2>
+  <ul class="rule">
+    <li><i></i><span><b>只收你原创的。</b>自己写的、或者你有明确授权转发/翻译的作品。署名按你填的来，笔名网名都行。</span></li>
+    <li><i></i><span><b>人工读，一周一次。</b>通常周末统一看，所以投完可能要等几天。等不了就别投，我不接急单。</span></li>
+    <li><i></i><span><b>过审就公开，随时可撤。</b>发表后署名归你，著作权也在你；想下架说一声，我立刻删。</span></li>
+    <li><i></i><span><b>不收一分钱，也不给一分钱。</b>纯粹是想让好故事有个地方待着。</span></li>
+  </ul>
+
+  <h2><span class="n">02</span>这几种别投</h2>
+  <ul class="rule warn">
+    <li><i></i><span>抄的、洗稿的、拿别人作品改个名字的</span></li>
+    <li><i></i><span>AI 直接生成就冒充原创的（用 AI 辅助写可以，但得说明）</span></li>
+    <li><i></i><span>涉黄、涉暴、涉政、以及侵犯他人版权的同人</span></li>
+    <li><i></i><span>没写完又没说明的（连载可以投，但请标清楚，别投个开头就没影了）</span></li>
+  </ul>
+
+  <h2><span class="n">03</span>怎么投</h2>
+
+  <div class="card gh">
+    <h3>方式一：用 GitHub 提交（推荐，最规范）</h3>
+    <p>点下面的按钮会打开一个填好的表单。需要你有 GitHub 账号（没有就注册一个，两分钟）。好处是文字不会丢，我也能在后台直接看到。</p>
+    <a class="go" href="https://github.com/LLD09025/LLD09025.github.io/issues/new?template=novel-submission.yml" target="_blank" rel="noopener">
+      打开投稿表单
+      <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+    </a>
+  </div>
+
+  <div class="card mail">
+    <h3>方式二：发邮件（不想注册账号就走这条）</h3>
+    <p>把作品名、署名、大概字数、一句话简介、正文，直接写成邮件发过来。正文太长就存成 txt 附件。</p>
+    <div class="mail-line">
+      <span id="mail">3900178448@qq.com</span>
+      <button class="copy" id="copyMail" type="button">复制邮箱</button>
+    </div>
+  </div>
+
+  <h2><span class="n">04</span>投之前建议这么准备</h2>
+  <ol class="steps">
+    <li><b>1</b><span>正文存成 <b>UTF-8 编码的 .txt</b>，或者直接在表单里粘贴。别用 Word 格式，排版会乱。</span></li>
+    <li><b>2</b><span>开头写一句简介（30 字以内），我想放在封面上。</span></li>
+    <li><b>3</b><span>连载的标一下「连载中」和已有字数，别让我以为是完结的。</span></li>
+    <li><b>4</b><span>想用笔名就写笔名，不想公开真名别写。</span></li>
+  </ol>
+
+  <div class="tip">
+    <b>一个诚实的提醒：</b>这个站没有后端、没有数据库，所有投稿都进 GitHub 的 Issue 里，
+    公开可见（包括你填的联系方式那栏以外的内容）。
+    如果你不想让自己的文字公开在 GitHub 上，就别用方式一，走邮件。
+  </div>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="novels.html">阅读架</a> · <a href="index.html">首页</a> · <a href="legal.html#terms">投稿条款</a></span>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+document.getElementById('year').textContent = new Date().getFullYear();
+
+const toast = document.getElementById('toast');
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+document.getElementById('copyMail').addEventListener('click', async () => {
+  const mail = '3900178448@qq.com';
+  try {
+    await navigator.clipboard.writeText(mail);
+    showToast('邮箱已复制');
+  } catch (e) {
+    showToast('复制失败，请手动选中');
+  }
+});
+</script>
+</body>
+</html>

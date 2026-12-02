@@ -1,5 +1,5 @@
 {
-  "total": 72,
+  "total": 74,
   "assets": [
     {
       "name": "xiaoyu-32.4-share.apk",
@@ -14,16 +14,16 @@
       "count": 12
     },
     {
+      "name": "goutoujunshi-1.0.apk",
+      "tag": "goutoujunshi-1.0",
+      "size": 82792,
+      "count": 9
+    },
+    {
       "name": "folia-0.7.29-backscreen3.apk",
       "tag": "folia-backscreen-0.7.29",
       "size": 17206295,
       "count": 9
-    },
-    {
-      "name": "goutoujunshi-1.0.apk",
-      "tag": "goutoujunshi-1.0",
-      "size": 82792,
-      "count": 7
     },
     {
       "name": "foliaLite-0.7.29-backscreen3.apk",
@@ -74,5 +74,5 @@
       "count": 1
     }
   ],
-  "updated": "2026-12-01T20:27:13+00:00"
+  "updated": "2026-12-02T02:40:56+00:00"
 }

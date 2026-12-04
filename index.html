@@ -6,16 +6,23 @@
 document.documentElement.className = 'js';
 (function () {
   function rescue() {
-    document.documentElement.className = 'nojs';
+    var el = document.documentElement;
+    if (el.classList.contains('nojs')) return;
+    el.classList.remove('js');
+    el.classList.add('nojs');
   }
-  /* 主脚本解析失败不会触发 window.onerror，所以只能靠超时兜底 */
+  /* 只认「脚本执行出错」，图片 404 之类不算 */
+  window.addEventListener('error', function (e) {
+    if (e && e.target && e.target !== window && e.target.tagName) return;  // 资源加载失败，忽略
+    rescue();
+  }, true);
+  /* 主脚本若整段解析失败，不会触发上面的 error，只能靠超时兜底 */
   setTimeout(function () {
     try {
-      if (document.querySelectorAll('.reveal').length &&
-          document.querySelectorAll('.reveal.in').length === 0) rescue();
-    } catch (e) { rescue(); }
-  }, 2200);
-  window.addEventListener('error', rescue, true);
+      var all = document.querySelectorAll('.reveal');
+      if (all.length && document.querySelectorAll('.reveal.in').length === 0) rescue();
+    } catch (err) { rescue(); }
+  }, 2600);
 })();
 </script>
 <meta charset="UTF-8" />
@@ -592,7 +599,9 @@ footer .flinks a:hover{color:var(--ink)}
   .ava{animation:none}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;
     transition-duration:.001ms!important;scroll-behavior:auto!important}
-  .reveal{opacity:1;transform:none}
+  /* 优先级要压过 .js .reveal，否则减弱动效时内容会被永久隐藏 */
+  html .reveal,html .js .reveal{opacity:1!important;transform:none!important}
+  html .hr,html .js .hr,html .reveal-line{transform:none!important;opacity:1!important}
 }
 
 /* 版本选择层 */
@@ -703,18 +712,15 @@ footer .flinks a:hover{color:var(--ink)}
   .container{max-width:1240px}
   section{padding:clamp(96px,13vh,168px) 0}
 
-  /* ---- 首屏改成左右双栏：左边文字，右边一块"信息面板" ---- */
-  .hero .container{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
-    gap:clamp(40px,5vw,72px);align-items:center}
-  .hero .me{grid-column:1}
-  .hero h1{grid-column:1;max-width:14ch}
-  .hero .lede{grid-column:1;max-width:44ch}
-  .hero .actions{grid-column:1}
-  .hero .stats{grid-column:1;margin-top:clamp(36px,6vh,56px)}
-  .hero .mood{grid-column:1}
-
-  /* 右栏：悬浮信息卡，做成"侧边仪表盘"的感觉 */
-  .hero-side{display:block;grid-column:2;grid-row:1 / span 6;align-self:center}
+  /* ---- 首屏左右双栏：左 hero-main（文字全部），右 hero-side（概况面板） ---- */
+  .hero .container{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);
+    gap:clamp(40px,4.5vw,72px);align-items:center}
+  .hero-main{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+  /* 桌面端收一点字号：9 个字要能在一行里放下 */
+  .hero h1{font-size:clamp(48px,5.2vw,68px);max-width:none}
+  .hero .lede{max-width:44ch}
+  .hero .stats{margin-top:clamp(36px,6vh,56px)}
+  .hero-side{display:block;align-self:center}
 }
 
 /* 右栏面板（默认隐藏，桌面端才显示） */
@@ -861,6 +867,15 @@ footer .flinks a:hover{color:var(--ink)}
   .contact h2{font-size:clamp(32px,3.4vw,46px)}
 }
 
+
+@media (min-width:1024px){
+  /* 链接卡片：桌面端描述允许两行，不截断 */
+  .link span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;line-height:1.5}
+  .link b{white-space:normal;overflow:visible;text-overflow:clip}
+  .linkgrid{align-items:start}
+}
+
 </style>
 
 <!-- 分享卡片 -->
@@ -953,35 +968,39 @@ footer .flinks a:hover{color:var(--ink)}
   <!-- ==================== Hero ==================== -->
   <section class="hero" id="top">
     <div class="container">
-      <div class="me reveal" style="--i:0">
-        <span class="ava"><img src="assets/avatar.jpg" alt="爱偷懒的端的头像" width="52" height="52" /></span>
-        <span class="me-txt">
-          <b>爱偷懒的端 <span class="tag">腾冲一中</span></b>
-          <span class="me-sub"><i class="live"></i><span id="status">正在偷懒</span></span>
-        </span>
+
+      <div class="hero-main">
+        <div class="me reveal" style="--i:0">
+          <span class="ava"><img src="assets/avatar.jpg" alt="爱偷懒的端的头像" width="52" height="52" /></span>
+          <span class="me-txt">
+            <b>爱偷懒的端 <span class="tag">腾冲一中</span></b>
+            <span class="me-sub"><i class="live"></i><span id="status">正在偷懒</span></span>
+          </span>
+        </div>
+        <h1 class="reveal" style="--i:1">把复杂留给自己，<br />把<span class="serif grad">简单</span>留给你。</h1>
+        <p class="lede reveal" style="--i:2">
+          16 岁，云南腾冲的高一学生。课间和晚自习之后折腾点小东西——软件、硬件都碰一点，
+          做出来先自己用，好用了就放到这里。全部免费，没有广告。
+        </p>
+        <div class="actions reveal" style="--i:3">
+          <a class="btn btn-primary" href="#apps">
+            看看我的软件
+            <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#contact">
+            聊一聊
+            <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+        <div class="stats reveal" style="--i:4">
+          <div class="stat"><b>16</b><span>岁 · 高一在读</span></div>
+          <div class="stat"><b id="stat-count">—</b><span>个小工具</span></div>
+          <div class="stat" title="全站被打开的次数（同一次访问里的跳转只算一次）"><b id="stat-views">—</b><span>次浏览</span></div>
+          <div class="stat" title="所有安装包被下载的总次数，来自 GitHub 的真实记录"><b id="stat-downloads">—</b><span>次下载</span></div>
+        </div>
+        <p class="mood reveal" style="--i:5">今天的心情：<span id="mood">摸鱼 60% · 写代码 30% · 发呆 10%</span></p>
       </div>
-      <h1 class="reveal" style="--i:1">把复杂留给自己，<br />把<span class="serif grad">简单</span>留给你。</h1>
-      <p class="lede reveal" style="--i:2">
-        16 岁，云南腾冲的高一学生。课间和晚自习之后折腾点小东西——软件、硬件都碰一点，
-        做出来先自己用，好用了就放到这里。全部免费，没有广告。
-      </p>
-      <div class="actions reveal" style="--i:3">
-        <a class="btn btn-primary" href="#apps">
-          看看我的软件
-          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-        </a>
-        <a class="btn btn-ghost" href="#contact">
-          聊一聊
-          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </a>
-      </div>
-      <div class="stats reveal" style="--i:4">
-        <div class="stat"><b>16</b><span>岁 · 高一在读</span></div>
-        <div class="stat"><b id="stat-count">—</b><span>个小工具</span></div>
-        <div class="stat" title="全站被打开的次数（同一次访问里的跳转只算一次）"><b id="stat-views">—</b><span>次浏览</span></div>
-        <div class="stat" title="所有安装包被下载的总次数，来自 GitHub 的真实记录"><b id="stat-downloads">—</b><span>次下载</span></div>
-      </div>
-      <p class="mood reveal" style="--i:5">今天的心情：<span id="mood">摸鱼 60% · 写代码 30% · 发呆 10%</span></p>
+
       <aside class="hero-side reveal" style="--i:6" aria-label="站点概况">
         <div class="hs-card">
           <div class="hs-head">
@@ -996,8 +1015,8 @@ footer .flinks a:hover{color:var(--ink)}
           <div class="hs-row"><span class="k">后端</span><span class="v">0<em>个</em></span></div>
           <div class="hs-row"><span class="k">依赖</span><span class="v">0<em>个</em></span></div>
 
+          <div class="hs-bars-cap" style="margin-top:20px"><span>各软件下载量</span><span>实时</span></div>
           <div class="hs-bars" id="hsBars" aria-hidden="true"></div>
-          <div class="hs-bars-cap"><span>11/28</span><span>今天</span></div>
         </div>
       </aside>
 
@@ -2199,52 +2218,27 @@ function putVal(id, n) {
 }
 
 /* ---- 浏览量：主用不蒜子（国内可直达），abacus 作兜底 ---- */
-/* 不蒜子返回 site_pv(全站浏览) / site_uv(全站访客)，按 referer 归档，
-   浏览器端 JSONP 调用，不写 Cookie。中国境内可正常访问。 */
+/* 浏览数：用我们自己的计数器（abacus）。
+   不蒜子对 *.github.io 是按整个 github.io 统计的，数字不是本站的，所以不用它。
+   同一会话内只 +1，刷新不重复计；失败就显示占位符，绝不挡住页面。 */
 (async () => {
-  const setViews = (pv, uv) => {
-    const el = document.getElementById('stat-views');
-    if (!el) return;
-    if (typeof animateNumber === 'function' && pv > 0) animateNumber(el, pv, 1000);
-    else el.textContent = pv;
-    el.title = `累计浏览 ${pv} 次 · 独立访客 ${uv} 人`;
-    el.dataset.uv = uv;
-  };
-
-  // 1) 不蒜子
-  try {
-    const r = await new Promise((resolve, reject) => {
-      const cb = 'bsz_cb_' + Date.now();
-      const sc = document.createElement('script');
-      const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 5000);
-      function cleanup() { clearTimeout(timer); delete window[cb]; sc.remove(); }
-      window[cb] = (data) => { cleanup(); resolve(data); };
-      sc.src = 'https://busuanzi.ibruce.info/busuanzi?jsonpCallback=' + cb;
-      sc.onerror = () => { cleanup(); reject(new Error('script error')); };
-      document.head.appendChild(sc);
-    });
-    if (r && typeof r.site_pv === 'number') {
-      setViews(r.site_pv, r.site_uv == null ? 0 : r.site_uv);
-      return;
-    }
-  } catch (e) { /* 落到兜底 */ }
-
-  // 2) 兜底：abacus
+  const el = document.getElementById('stat-views');
+  if (!el) return;
   try {
     const last = Number(sessionStorage.getItem('duan_last_ping') || 0);
     const fresh = Date.now() - last > 20000;
-    let total;
-    if (fresh) {
-      const j = await fetch(`${COUNTER}/hit/${STATS_NS}/views_total`).then(r => r.json());
-      sessionStorage.setItem('duan_last_ping', String(Date.now()));
-      total = j.value;
-    } else {
-      const j = await fetch(`${COUNTER}/get/${STATS_NS}/views_total`).then(r => r.json());
-      total = j.value;
-    }
-    putVal('stat-views', total);
+    const url = fresh
+      ? `${COUNTER}/hit/${STATS_NS}/views_total`
+      : `${COUNTER}/get/${STATS_NS}/views_total`;
+    const j = await fetch(url).then(r => r.json());
+    const total = typeof j.value === 'number' ? j.value : null;
+    if (fresh) sessionStorage.setItem('duan_last_ping', String(Date.now()));
+    if (total == null) { el.textContent = '—'; return; }
+    if (typeof animateNumber === 'function') animateNumber(el, total, 1000);
+    else el.textContent = total;
+    el.title = `累计浏览 ${total} 次（同一会话只计一次）`;
   } catch (e) {
-    putVal('stat-views', null);
+    el.textContent = '—';
   }
 })();
 
@@ -2526,13 +2520,20 @@ document.querySelectorAll('img:not([loading])').forEach(img => {
   };
   tick(); setInterval(tick, 1000);
 
-  /* 柱状图：最近 12 天的提交节奏（真实数据，写死在下面） */
-  const DATA = [52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80];
-  const max = Math.max.apply(null, DATA) || 1;
-  bars.innerHTML = DATA.map(function (v, i) {
-    const h = Math.max(6, Math.round(v / max * 100));
-    return '<i style="height:' + h + '%;animation-delay:' + (i * 55) + 'ms"></i>';
-  }).join('');
+  /* 柱状图：各软件的真实下载量（读 data/stats.json） */
+  fetch('data/stats.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-cache' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var assets = (d.assets || []).slice().sort(function (a, b) { return b.count - a.count; }).slice(0, 8);
+      if (!assets.length) { bars.style.display = 'none'; return; }
+      var max = Math.max.apply(null, assets.map(function (a) { return a.count; })) || 1;
+      bars.innerHTML = assets.map(function (a, i) {
+        var h = Math.max(8, Math.round(a.count / max * 100));
+        return '<i style="height:' + h + '%;animation-delay:' + (i * 60) + 'ms" title="' +
+               a.name + '：' + a.count + ' 次"></i>';
+      }).join('');
+    })
+    .catch(function () { bars.style.display = 'none'; });
 
   /* 小说本数：读真实数据 */
   fetch('data/novels.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-cache' })

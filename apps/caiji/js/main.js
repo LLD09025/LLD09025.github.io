@@ -19,17 +19,21 @@ const SERVER = (() => {
   const s = fromUrl || localStorage.getItem('cc_server') || location.origin;
   return String(s).replace(/\/+$/, '');
 })();
+const ON_SITE = /lld09025\.github\.io$/.test(location.hostname) || QP.get('back') === '1';
+const SITE_HOME = QP.get('home') || 'https://lld09025.github.io/';
 // 公网静态站（GitHub Pages 之类）没有游戏服务器：允许单人练习，联机要另填地址
 const PUBLIC_SITE = (QP.get('server') || localStorage.getItem('cc_server'))
   ? false
   : /\.github\.io$/.test(location.hostname);
+
+const myId = () => (S.local ? S.localId : S.id);
 
 const S = {
   id: null, name: '', char: null, room: null, mode: 'fight',
   ws: null, snap: null, prevSnap: null, inGame: false, renderer: null,
   screen: 'home', photo: null, cardSel: null,
   build: {
-    name: '', element: 'fire', chaos: 65,
+    name: '', element: 'fire', chaos: 35,
     stats: Object.fromEntries(STATS.map(s => [s.id, 5])),
     skills: [],
   },
@@ -96,8 +100,9 @@ function renderHome() {
   const m = $('#home-mode');
   m.innerHTML = '';
   const modes = [
-    { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 闪避 · 对拼' },
-    { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-team', tags: '抢人头 · 先到 8 分' },
+    { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 重击 · 技能' },
+    { id: 'moba', name: '推塔', sub: '团战推塔', icon: 'i-team', tags: '兵线 · 防御塔 · 基地' },
+    { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-bolt', tags: '抢人头 · 先到 8 分' },
     { id: 'card', name: '牌决', sub: '1v1 卡牌', icon: 'i-card', tags: '攻 · 闪 · 桃 + 技能卡' },
   ];
   for (const md of modes) {
@@ -258,6 +263,130 @@ function saveChar() {
   showScreen(S.room ? 'lobby' : 'home');
 }
 
+// ---------------- 手动修图 ----------------
+const RT = { work: null, data: null, orig: null, scale: 1, ox: 0, oy: 0, mode: 'erase', size: 28, drawing: false, undo: [] };
+
+function openRetouch() {
+  if (!S.photo?.src) return toast('先传一张照片');
+  const src = S.photo.src;
+  const work = document.createElement('canvas');
+  work.width = src.width; work.height = src.height;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  wctx.drawImage(src, 0, 0);
+  RT.work = work;
+  RT.ctx = wctx;
+  RT.data = wctx.getImageData(0, 0, work.width, work.height);
+  RT.orig = new Uint8ClampedArray(RT.data.data);
+  RT.undo = [];
+  $('#retouch').classList.add('on');
+  resizeRetouch();
+  drawRetouch();
+}
+
+function resizeRetouch() {
+  if (!RT.work) return;
+  const stage = $('.rt-stage');
+  const r = stage.getBoundingClientRect();
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const c = $('#rt-canvas');
+  c.width = Math.max(1, Math.round(r.width * dpr));
+  c.height = Math.max(1, Math.round(r.height * dpr));
+  const s = Math.min(c.width / RT.work.width, c.height / RT.work.height);
+  RT.scale = s;
+  RT.ox = (c.width - RT.work.width * s) / 2;
+  RT.oy = (c.height - RT.work.height * s) / 2;
+  drawRetouch();
+}
+
+function drawRetouch() {
+  const c = $('#rt-canvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  RT.ctx.putImageData(RT.data, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(RT.work, RT.ox, RT.oy, RT.work.width * RT.scale, RT.work.height * RT.scale);
+}
+
+function stampAt(clientX, clientY) {
+  const c = $('#rt-canvas');
+  const rect = c.getBoundingClientRect();
+  const cx = (clientX - rect.left) * (c.width / rect.width);
+  const cy = (clientY - rect.top) * (c.height / rect.height);
+  const ix = (cx - RT.ox) / RT.scale;
+  const iy = (cy - RT.oy) / RT.scale;
+  const rad = RT.size / 2;
+  const w = RT.work.width, h = RT.work.height;
+  const d = RT.data.data;
+  const o = RT.orig;
+  for (let y = Math.max(0, Math.floor(iy - rad)); y < Math.min(h, iy + rad); y++) {
+    for (let x = Math.max(0, Math.floor(ix - rad)); x < Math.min(w, ix + rad); x++) {
+      if ((x - ix) ** 2 + (y - iy) ** 2 > rad * rad) continue;
+      const i = (y * w + x) * 4;
+      if (RT.mode === 'erase') d[i + 3] = 0;
+      else { d[i] = o[i]; d[i + 1] = o[i + 1]; d[i + 2] = o[i + 2]; d[i + 3] = 255; }
+    }
+  }
+  drawRetouch();
+}
+
+function closeRetouch(apply) {
+  if (apply && RT.work) {
+    const out = document.createElement('canvas');
+    out.width = RT.work.width; out.height = RT.work.height;
+    const octx = out.getContext('2d');
+    RT.ctx.putImageData(RT.data, 0, 0);
+    octx.drawImage(RT.ctx.canvas, 0, 0);
+    S.photo.src = out;
+    S.photo.cutout = true;
+    const sp = makeSprites(out, S.build.chaos / 100);
+    S.photo.sprite = sp.sprite;
+    S.photo.avatar = sp.avatar;
+  }
+  $('#retouch').classList.remove('on');
+  renderCreator();
+}
+
+function bindRetouch() {
+  const c = $('#rt-canvas');
+  const down = e => {
+    if (!RT.work) return;
+    RT.drawing = true;
+    RT.undo.push(new Uint8ClampedArray(RT.data.data));
+    if (RT.undo.length > 8) RT.undo.shift();
+    stampAt(e.clientX, e.clientY);
+    e.preventDefault();
+  };
+  const move = e => {
+    if (!RT.drawing) return;
+    const t = e.touches ? e.touches[0] : e;
+    stampAt(t.clientX, t.clientY);
+    e.preventDefault();
+  };
+  const up = () => { RT.drawing = false; };
+  c.addEventListener('touchstart', down, { passive: false });
+  c.addEventListener('touchmove', move, { passive: false });
+  c.addEventListener('touchend', up);
+  c.addEventListener('mousedown', down);
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', up);
+
+  $$('.rt-mode').forEach(b => b.onclick = () => {
+    RT.mode = b.dataset.mode;
+    $$('.rt-mode').forEach(x => x.classList.toggle('sel', x === b));
+  });
+  $('#rt-size').oninput = e => { RT.size = Number(e.target.value); };
+  $('#rt-undo').onclick = () => {
+    const prev = RT.undo.pop();
+    if (!prev) return toast('没有可撤销的');
+    RT.data.data.set(prev);
+    drawRetouch();
+  };
+  $('#rt-done').onclick = () => closeRetouch(true);
+  $('#rt-cancel').onclick = () => closeRetouch(false);
+  $('#btn-retouch').onclick = openRetouch;
+  addEventListener('resize', () => { if ($('#retouch').classList.contains('on')) resizeRetouch(); });
+}
+
 // ---------------- 房间 ----------------
 function renderLobby() {
   showScreen('lobby');
@@ -329,6 +458,13 @@ function recommendBuild() {
 }
 
 // ---------------- 单人练习 ----------------
+const DIFF = {
+  easy: { react: 0.55, atkChance: 0.5, skillChance: 0.3, atkMul: 0.8, hpMul: 0.85 },
+  normal: { react: 0.3, atkChance: 0.8, skillChance: 0.55, atkMul: 1, hpMul: 1 },
+  hard: { react: 0.16, atkChance: 0.96, skillChance: 0.8, atkMul: 1.12, hpMul: 1.1 },
+};
+function diffCfg() { return DIFF[S.diff] || DIFF.normal; }
+
 function randomAiChar() {
   const el = ['fire', 'water', 'wind', 'thunder', 'earth', 'light', 'dark'][Math.floor(Math.random() * 7)];
   const names = ['菜鸡阿强', '铁头娃', '隔壁老王', '二狗子', '抽象大师', '练习生'];
@@ -340,11 +476,16 @@ function randomAiChar() {
     if (sk.element === el || Math.random() < 0.35) skills.push(sk.id);
   }
   while (skills.length < 4) skills.push(SKILLS[skills.length].id);
-  return compileCharacter({ id: 'ai', name: names[Math.floor(Math.random() * names.length)],
+  const cfg = diffCfg();
+  const ch = compileCharacter({ id: 'ai', name: names[Math.floor(Math.random() * names.length)],
     element: el, chaos: 40 + Math.random() * 55, stats, skills });
+  ch.atk *= cfg.atkMul;
+  ch.maxHp = Math.round(ch.maxHp * cfg.hpMul);
+  return ch;
 }
 
 function startSolo(mode) {
+  if (mode === 'card') return startSoloCard();
   const mine = S.char || compileCharacter({
     id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
     chaos: S.build.chaos, stats: S.build.stats, skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
@@ -363,27 +504,93 @@ function startSolo(mode) {
   ] });
 }
 
+let aiNext = 0;
+function startSoloCard() {
+  const mine = S.char || compileCharacter({
+    id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
+    chaos: S.build.chaos, stats: S.build.stats,
+    skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
+    sprite: S.photo?.sprite, avatar: S.photo?.avatar,
+  });
+  const ai = randomAiChar();
+  S.local = createMatch({ mode: 'card', seed: Date.now(),
+    players: [{ id: 'me', name: mine.name, char: mine }, { id: 'ai', name: ai.name, char: ai }] });
+  S.localId = 'me';
+  S.cardAcc = 0;
+  startGame({ mode: 'card', local: true, roster: [
+    { id: 'me', name: mine.name, char: { avatar: mine.avatar } },
+    { id: 'ai', name: ai.name, char: { avatar: ai.avatar } },
+  ] });
+}
+
+let aiCardAt = 0;
+function aiCardAct() {
+  const sim = S.local;
+  if (!sim || sim.t < aiCardAt) return;
+  const ai = sim.players.find(p => p.id === 'ai');
+  if (!ai) return;
+  if (sim.phase === 'react' && sim.pending?.target === 'ai') {
+    const dodge = ai.hand.findIndex(c => c.kind === 'dodge');
+    simSetInput(sim, 'ai', dodge >= 0 ? { type: 'play', idx: dodge } : { type: 'end' });
+    aiCardAt = sim.t + 0.6;
+    return;
+  }
+  if (sim.phase === 'play' && sim.players[sim.turn]?.id === 'ai') {
+    const playable = ai.hand.map((c, i) => ({ c, i })).filter(x => x.c.cost <= ai.energy);
+    playable.sort((a, b) => (b.c.dmg || 0) - (a.c.dmg || 0) || (b.c.heal || 0) - (a.c.heal || 0));
+    if (playable.length && Math.random() < 0.88) simSetInput(sim, 'ai', { type: 'play', idx: playable[0].i });
+    else simSetInput(sim, 'ai', { type: 'end' });
+    aiCardAt = sim.t + 0.7;
+  }
+}
+
+function stepCardLocal(dt) {
+  S.cardAcc = (S.cardAcc || 0) + dt;
+  if (S.cardAcc < 0.3) return;
+  S.cardAcc = 0;
+  aiCardAct();
+  simTick(S.local);
+  const snap = simSnapshot(S.local, 'me');
+  S.snapLocal = snap;
+  if (snap.phase === 'over') {
+    S.localDone = true;
+    showResult({ winner: snap.winner === 'me' ? 'me' : (snap.winner ? 'ai' : null) });
+    return;
+  }
+  renderCard(snap);
+}
+
 function aiAct() {
   const sim = S.local;
   const ai = sim.players.find(p => p.id === 'ai');
   const me = sim.players.find(p => p.id === 'me');
   if (!ai || !me || ai.dead) return;
+  const cfg = diffCfg();
+  const now = sim.t;
+  if (now < aiNext) {
+    simSetInput(sim, 'ai', { mx: 0, my: 0, atk: 0, heavy: 0, skills: [] });
+    return;
+  }
   const d = Math.hypot(me.x - ai.x, me.y - ai.y);
   const skills = [];
   const actives = ai.char.skills.filter(s => s.type !== 'passive');
   for (let i = 0; i < actives.length; i++) {
     const sk = actives[i];
     if ((ai.cds[sk.id] || 0) > 0 || ai.energy < sk.energy) continue;
-    const range = sk.range || (sk.kind === 'dash' ? 260 : 200);
-    if (d < range + 60 && Math.random() < 0.5) { skills.push(i); break; }
+    const range = sk.range || (sk.kind === 'dash' ? 280 : 220);
+    if (d < range + 40) { skills.push(i); break; }
   }
+  const wantSkill = Math.random() < cfg.skillChance;
+  const wantAtk = d < 125 && Math.random() < cfg.atkChance;
   simSetInput(sim, 'ai', {
-    mx: d > 130 ? Math.sign(me.x - ai.x) : 0,
-    my: d > 70 ? Math.sign(me.y - ai.y) : 0,
-    atk: d < 120 ? 1 : 0,
-    dash: d > 340 && Math.random() < 0.03 ? 1 : 0,
-    skills,
+    mx: d > 120 ? Math.sign(me.x - ai.x) : 0,
+    my: d > 80 ? Math.sign(me.y - ai.y) : 0,
+    atk: wantAtk ? 1 : 0,
+    heavy: d < 130 && Math.random() < 0.08 ? 1 : 0,
+    dash: d > 340 && Math.random() < 0.02 ? 1 : 0,
+    skills: wantSkill ? skills : [],
   });
+  aiNext = now + cfg.react * (0.6 + Math.random() * 0.8);
 }
 
 function stepLocal(dt) {
@@ -426,6 +633,12 @@ function startGame(m) {
     S.renderer = null;
     $('#cv').style.display = 'none';
     $('#card-ui').innerHTML = '';
+    S.cardSig = null;
+    if (m.local) setTimeout(() => {
+      const snap = simSnapshot(S.local, 'me');
+      S.snapLocal = snap;
+      renderCard(snap);
+    }, 50);
   }
   if (m.mode !== 'card') $('#cv').style.display = '';
   toast(m.mode === 'card' ? '你的回合开始' : '战斗开始！');
@@ -436,7 +649,8 @@ function loop(ts) {
   const dt = Math.min(0.05, (ts - (S.lastTs || ts)) / 1000);
   S.lastTs = ts;
   if (S.local && !S.localDone) {
-    stepLocal(dt);
+    if (S.local.mode === 'card') stepCardLocal(dt);
+    else stepLocal(dt);
     if (S.renderer && S.snapLocal) S.renderer.render(S.snapLocal, S.localId, dt);
   } else if (S.renderer && S.snap?.world) {
     S.renderer.render(S.snap, S.id, dt);
@@ -485,9 +699,16 @@ function updateHud(snap) {
     b.classList.toggle('cooling', cd > 0 || me.energy < sk.energy);
   });
   const score = snap.score || [0, 0];
-  $('#hud-score').textContent = snap.mode === 'arena'
-    ? `${score[0]} : ${score[1]}`
-    : (me.kills ? `击杀 ${me.kills}` : '');
+  if (snap.mode === 'moba') {
+    const myTeam = me.team;
+    const foeTowers = (snap.structures || []).filter(x => x.kind === 'tower' && x.team !== myTeam && !x.dead).length;
+    const foeCore = (snap.structures || []).find(x => x.kind === 'core' && x.team !== myTeam);
+    $('#hud-score').textContent = foeTowers ? `敌塔 ${foeTowers}` : `拆基地！${Math.round(foeCore?.hp || 0)}`;
+  } else {
+    $('#hud-score').textContent = snap.mode === 'arena'
+      ? `${score[0]} : ${score[1]}`
+      : (me.kills ? `击杀 ${me.kills}` : '');
+  }
   const tl = snap.timeLimit ? Math.max(0, snap.timeLimit - snap.t) : 0;
   $('#hud-timer').textContent = snap.timeLimit ? `${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}` : '';
   if (me.dead && snap.mode === 'arena') {
@@ -498,6 +719,11 @@ function updateHud(snap) {
 
 // 音效 / 震动反馈
 function playEvents(snap) {
+  for (const ev of snap.events || []) {
+    if (ev.type === 'swing') sfx.swing(ev.heavy, ev.step);
+    if (ev.type === 'whiff') sfx.whiff();
+    if (ev.type === 'death') sfx.death();
+  }
   const myId = S.local ? S.localId : S.id;
   for (const ev of snap.events || []) {
     const mine = ev.target === myId || ev.owner === myId;
@@ -529,8 +755,9 @@ function startInputLoop() {
     if (S.keys.w || S.keys.arrowup) my -= 1;
     if (S.keys.s || S.keys.arrowdown) my += 1;
     const atk = S.keys.j || S.keys[' '] ? 1 : 0;
+    const heavy = S.keys.l || S.keys.u ? 1 : 0;
     const dash = S.keys.k || S.keys.shift ? 1 : 0;
-    const input = { mx, my, atk, dash, skills: S.pendingSkills };
+    const input = { mx, my, atk, heavy, dash, skills: S.pendingSkills };
     if (S.local) simSetInput(S.local, S.localId, input);
     else send({ t: 'input', input });
     S.pendingSkills = [];
@@ -583,6 +810,10 @@ function bindTouch() {
   const dash = $('#btn-dash');
   dash.addEventListener('touchstart', e => { e.preventDefault(); S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
   dash.addEventListener('click', () => { S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
+  const heavyBtn = $('#btn-heavy');
+  const tapKey = (key) => { S.keys[key] = true; setTimeout(() => { S.keys[key] = false; }, 90); };
+  heavyBtn.addEventListener('touchstart', e => { e.preventDefault(); tapKey('l'); });
+  heavyBtn.addEventListener('click', () => tapKey('l'));
 }
 
 // ---------------- 卡牌界面 ----------------
@@ -590,16 +821,17 @@ function renderCard(snap) {
   const sig = JSON.stringify([
     snap.phase, snap.turn, snap.pending?.cardName || '', snap.pending?.target || '',
     snap.players.map(p => [Math.round(p.hp), p.handCount, p.deckCount, p.shield, p.energy]),
-    snap.players.find(p => p.id === S.id)?.hand?.map(c => c.uid).join(','),
+    snap.players.find(p => p.id === myId())?.hand?.map(c => c.uid).join(','),
     (snap.events || []).filter(e => e.type === 'log').length,
   ]);
   if (sig === S.cardSig) return;
   S.cardSig = sig;
-  const me = snap.players.find(p => p.id === S.id);
-  const foe = snap.players.find(p => p.id !== S.id);
+  const meId = myId();
+  const me = snap.players.find(p => p.id === meId);
+  const foe = snap.players.find(p => p.id !== meId);
   if (!me || !foe) return;
-  const myTurn = snap.players[snap.turn]?.id === S.id && snap.phase === 'play';
-  const reacting = snap.phase === 'react' && snap.pending?.target === S.id;
+  const myTurn = snap.players[snap.turn]?.id === meId && snap.phase === 'play';
+  const reacting = snap.phase === 'react' && snap.pending?.target === meId;
 
   const hpBar = (p, cls) => `
     <div class="cp ${cls}">
@@ -633,13 +865,17 @@ function renderCard(snap) {
       ${hpBar(me, 'me')}
     </div>`;
 
+  const cardInput = (input) => {
+    if (S.local) simSetInput(S.local, S.localId, input);
+    else send({ t: 'input', input });
+  };
   $$('.card', $('#card-ui')).forEach(b => {
-    b.onclick = () => { if (!b.classList.contains('dis')) send({ t: 'input', input: { type: 'play', idx: Number(b.dataset.i) } }); };
+    b.onclick = () => { if (!b.classList.contains('dis')) cardInput({ type: 'play', idx: Number(b.dataset.i) }); };
   });
   const end = $('#card-end');
-  if (end) end.onclick = () => send({ t: 'input', input: { type: 'end' } });
+  if (end) end.onclick = () => cardInput({ type: 'end' });
   const pass = $('#card-pass');
-  if (pass) pass.onclick = () => send({ t: 'input', input: { type: 'end' } });
+  if (pass) pass.onclick = () => cardInput({ type: 'end' });
 }
 
 function showResult(m) {
@@ -713,7 +949,15 @@ function bind() {
     if (PUBLIC_SITE) return toast('公网版没有服务器：点「服务器 改」填房主地址，或用 APK 连局域网');
     send({ t: 'create', mode: S.mode, options: {} });
   };
-  $('#btn-solo').onclick = () => startSolo(S.mode === 'card' ? 'fight' : S.mode);
+  $('#btn-solo').onclick = () => startSolo(S.mode);
+  $('#diff').addEventListener('click', e => {
+    const b = e.target.closest('button[data-d]');
+    if (!b) return;
+    S.diff = b.dataset.d;
+    localStorage.setItem('cc_diff', S.diff);
+    $$('#diff button').forEach(x => x.classList.toggle('sel', x === b));
+    toast('难度：' + ({ easy: '简单', normal: '普通', hard: '困难' })[S.diff]);
+  });
   $('#btn-join').onclick = () => {
     const code = ($('#join-code').value || '').trim().toUpperCase();
     if (code.length < 4) return toast('输入 4 位房间号');
@@ -736,6 +980,7 @@ function bind() {
     toast('已复制房间号');
   };
   bindTouch();
+  bindRetouch();
   addEventListener('resize', () => S.renderer?.resize());
 }
 
@@ -753,8 +998,10 @@ function autoChar() {
 // ---------------- 启动 ----------------
 function boot() {
   S.name = localStorage.getItem('cc_name') || '';
+  S.diff = localStorage.getItem('cc_diff') || 'normal';
   $('#nick').value = S.name;
   $('#nick').oninput = e => { S.name = e.target.value; localStorage.setItem('cc_name', S.name); };
+  $$('#diff button').forEach(b => b.classList.toggle('sel', b.dataset.d === S.diff));
   const saved = localStorage.getItem('cc_char');
   if (saved) {
     try {
@@ -766,6 +1013,11 @@ function boot() {
   }
   bind();
   $('#srv-host').textContent = SERVER;
+  if (ON_SITE) {
+    const back = $('#back-home');
+    back.classList.add('on');
+    back.href = SITE_HOME;
+  }
   $('#btn-srv').onclick = () => {
     const v = prompt('服务器地址（例如 http://192.168.1.5:8080）', SERVER);
     if (!v) return;

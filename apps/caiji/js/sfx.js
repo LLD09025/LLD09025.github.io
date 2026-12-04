@@ -73,4 +73,9 @@ export const sfx = {
     [392, 330, 262].forEach((f, i) => tone({ freq: f, type: 'sine', dur: 0.24, gain: 0.09, delay: i * 0.12 }));
   },
   card() { tone({ freq: 760, to: 900, type: 'triangle', dur: 0.06, gain: 0.05 }); },
+  swing(heavy, step = 0) {
+    noise({ dur: heavy ? 0.16 : 0.08, gain: heavy ? 0.16 : 0.09, lp: heavy ? 900 : 2200 });
+    tone({ freq: heavy ? 160 : 420 + step * 90, to: heavy ? 60 : 180, type: 'sawtooth', dur: heavy ? 0.14 : 0.06, gain: heavy ? 0.1 : 0.05 });
+  },
+  whiff() { noise({ dur: 0.07, gain: 0.05, lp: 1200 }); },
 };

@@ -80,7 +80,7 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
 .sec{flex:none;font-size:11px;color:var(--dim2);margin:0 0 10px 2px;font-weight:600;letter-spacing:2.2px}
 
 /* 模式卡 */
-.modes{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.modes{flex:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
 .mode-card{position:relative;background:linear-gradient(180deg,rgba(22,30,46,.9),rgba(10,15,24,.9));
   border:1px solid var(--line);border-radius:16px;padding:16px 10px 13px;color:var(--txt);
   display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;overflow:hidden;
@@ -286,6 +286,10 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
 .rbtn:active{transform:scale(.93)}
 .rbtn.atk{width:80px;height:80px;background:radial-gradient(circle at 38% 32%,#ff9b6b,#d8322a 75%);
   box-shadow:0 10px 26px -10px #ff5a3aaa,inset 0 1px 0 #ffffff55}
+.rcol{display:flex;flex-direction:column;align-items:center;gap:9px}
+.rbtn.heavy{width:56px;height:56px;font-size:15px;
+  background:radial-gradient(circle at 38% 32%,#ffd88a,#c98a1f 78%);
+  color:#3a2500;box-shadow:0 8px 22px -12px #ffc860aa,inset 0 1px 0 #ffffff66}
 .rbtn.dash{width:60px;height:60px;font-size:15px;
   background:radial-gradient(circle at 38% 32%,#8ab4ff,#2543b8 75%);
   box-shadow:0 10px 24px -12px #4a7bffaa,inset 0 1px 0 #ffffff44}
@@ -396,3 +400,43 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
   padding:11px 14px;border-radius:13px;font-size:11.5px;color:var(--mint);
   background:rgba(77,255,195,.08);border:1px solid rgba(77,255,195,.28);text-decoration:none}
 .apk-link.on{display:flex}
+
+.back-home{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 10px);right:14px;
+  display:none;align-items:center;gap:3px;font-size:11px;color:var(--dim);text-decoration:none;
+  background:rgba(8,13,22,.72);border:1px solid var(--line);border-radius:999px;
+  padding:6px 11px 6px 7px;backdrop-filter:blur(8px)}
+.back-home.on{display:inline-flex}
+.back-home .ic{width:12px;height:12px}
+.screen.game .back-home{display:none}
+
+.rt-row{margin-top:8px}
+.rt-open{width:100%;padding:9px;color:var(--warn);border-color:rgba(255,200,96,.3);
+  background:rgba(255,200,96,.08)}
+.retouch{position:fixed;inset:0;z-index:60;display:none;background:rgba(3,6,12,.94);
+  padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+.retouch.on{display:flex;align-items:center;justify-content:center}
+.rt-panel{width:100%;max-width:560px;display:flex;flex-direction:column;gap:10px}
+.rt-head{display:flex;flex-direction:column;gap:3px;color:var(--dim)}
+.rt-head b{font-size:14px;color:var(--txt)}
+.rt-head span{font-size:10.5px}
+.rt-stage{position:relative;flex:1;min-height:260px;border-radius:16px;overflow:hidden;
+  background:repeating-conic-gradient(#1a2233 0% 25%,#121a28 0% 50%) 50%/22px 22px;
+  border:1px solid var(--line);touch-action:none}
+#rt-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.rt-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rt-tools .btn{flex:1;padding:11px}
+.rt-mode{background:rgba(8,13,22,.9);border:1px solid var(--line);color:var(--dim);
+  border-radius:11px;padding:10px 14px;font-size:12px;font-weight:700}
+.rt-mode.sel{color:#04231a;background:var(--mint);border-color:var(--mint)}
+.rt-size{flex:1;display:flex;align-items:center;gap:6px;font-size:10px;color:var(--dim2);min-width:120px}
+.rt-size input{flex:1;accent-color:var(--mint)}
+
+.solo-row{display:flex;gap:10px;align-items:stretch;margin-top:10px}
+.solo-row .btn{flex:1}
+.solo-btn{margin-top:0}
+.diff{display:flex;background:rgba(8,13,22,.8);border:1px solid var(--line);border-radius:14px;
+  padding:3px;gap:2px}
+.diff button{background:none;border:0;color:var(--dim2);font-size:11px;font-weight:700;
+  padding:0 10px;border-radius:11px;white-space:nowrap}
+.diff button.sel{background:rgba(77,255,195,.16);color:var(--mint)}
+.mode-card .m-ic svg{width:21px;height:21px}

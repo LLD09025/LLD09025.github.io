@@ -24,6 +24,65 @@ function canvasOf(w, h) {
 }
 
 // ---------- 1. 抠图 + 裁成人物立绘 ----------
+function blurGray(px, w, h) {
+  const g = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+    g[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  }
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        sum += g[ny * w + nx]; n++;
+      }
+      out[y * w + x] = sum / n;
+    }
+  }
+  return out;
+}
+
+function edgeMap(gray, w, h) {
+  const e = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = -gray[i - w - 1] - 2 * gray[i - 1] - gray[i + w - 1]
+        + gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1];
+      const gy = -gray[i - w - 1] - 2 * gray[i - w] - gray[i - w + 1]
+        + gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1];
+      e[i] = Math.min(255, Math.hypot(gx, gy) / 4);
+    }
+  }
+  return e;
+}
+
+// 边缘像素做 k-means，得到多个背景色
+function bgClusters(samples, k = 3, iters = 8) {
+  if (!samples.length) return [[255, 255, 255]];
+  let cents = [];
+  for (let i = 0; i < k; i++) cents.push(samples[Math.floor(samples.length * (i + 0.5) / k)].slice());
+  for (let it = 0; it < iters; it++) {
+    const buckets = cents.map(() => ({ r: 0, g: 0, b: 0, n: 0 }));
+    for (const c of samples) {
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < cents.length; i++) {
+        const d = (c[0] - cents[i][0]) ** 2 + (c[1] - cents[i][1]) ** 2 + (c[2] - cents[i][2]) ** 2;
+        if (d < bd) { bd = d; bi = i; }
+      }
+      const bk = buckets[bi];
+      bk.r += c[0]; bk.g += c[1]; bk.b += c[2]; bk.n++;
+    }
+    for (let i = 0; i < cents.length; i++) {
+      const bk = buckets[i];
+      if (bk.n) cents[i] = [bk.r / bk.n, bk.g / bk.n, bk.b / bk.n];
+    }
+  }
+  return cents;
+}
+
 export async function cutoutPhoto(file, { maxH = 720 } = {}) {
   const img = await loadImage(file);
   const scale = Math.min(1, maxH / Math.max(img.height, 1));
@@ -32,58 +91,111 @@ export async function cutoutPhoto(file, { maxH = 720 } = {}) {
   const cv = canvasOf(w, h);
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, w, h);
-
   const data = ctx.getImageData(0, 0, w, h);
   const px = data.data;
 
-  // 背景色：四边像素中位数
-  const border = [];
-  const push = (x, y) => { const i = (y * w + x) * 4; border.push([px[i], px[i + 1], px[i + 2]]); };
-  for (let x = 0; x < w; x += 2) { push(x, 0); push(x, h - 1); }
-  for (let y = 0; y < h; y += 2) { push(0, y); push(w - 1, y); }
-  border.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
-  const bg = border[Math.floor(border.length / 2)] || [255, 255, 255];
+  const gray = blurGray(px, w, h);
+  const edge = edgeMap(gray, w, h);
 
-  const mask = new Uint8Array(w * h).fill(1);
-  let tol = 48;
-  const flood = (t) => {
-    mask.fill(1);
-    const seen = new Uint8Array(w * h);
-    const stack = [];
-    for (let x = 0; x < w; x++) { stack.push(x, 0, x, h - 1); }
-    for (let y = 0; y < h; y++) { stack.push(0, y, w - 1, y); }
-    while (stack.length) {
-      const y2 = stack.pop(), x2 = stack.pop();
-      if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue;
-      const idx = y2 * w + x2;
-      if (seen[idx]) continue;
-      seen[idx] = 1;
-      const i = idx * 4;
-      if (dist3([px[i], px[i + 1], px[i + 2]], bg) > t) continue;
-      mask[idx] = 0;
-      stack.push(x2 + 1, y2, x2 - 1, y2, x2, y2 + 1, x2, y2 - 1);
+  // 背景色样本：四周 8px 边带
+  const samples = [];
+  const band = Math.max(4, Math.round(Math.min(w, h) * 0.03));
+  const samplesPush = (x, y) => {
+    const i = (y * w + x) * 4;
+    samples.push([px[i], px[i + 1], px[i + 2]]);
+  };
+  for (let x = 0; x < w; x += 2) for (let b = 0; b < band; b += 2) { samplesPush(x, b); samplesPush(x, h - 1 - b); }
+  for (let y = 0; y < h; y += 2) for (let b = 0; b < band; b += 2) { samplesPush(b, y); samplesPush(w - 1 - b, y); }
+  const bg = bgClusters(samples, 3);
+
+  const bgDist = (idx) => {
+    const i = idx * 4;
+    let best = Infinity;
+    for (const c of bg) {
+      const d = Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]);
+      if (d < best) best = d;
     }
-    let kept = 0;
-    for (let i = 0; i < mask.length; i++) if (mask[i]) kept++;
-    return kept / mask.length;
+    return best;
   };
 
-  let ratio = flood(tol);
-  for (let i = 0; i < 8 && ratio > 0.92; i++) { tol = Math.max(12, tol - 6); ratio = flood(tol); }
-  for (let i = 0; i < 8 && ratio < 0.10; i++) { tol += 10; ratio = flood(tol); }
-  const cutoutOk = ratio < 0.93 && ratio > 0.04;
+  const mask = new Uint8Array(w * h).fill(1);   // 1 = 人物
+  const seen = new Uint8Array(w * h);
+  const stack = [];
+  for (let x = 0; x < w; x++) { stack.push(x, 0); stack.push(x, h - 1); }
+  for (let y = 0; y < h; y++) { stack.push(0, y); stack.push(w - 1, y); }
 
+  const TOL = 78, EDGE_STOP = 90;
+  while (stack.length) {
+    const y = stack.pop(), x = stack.pop();
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const idx = y * w + x;
+    if (seen[idx]) continue;
+    seen[idx] = 1;
+    if (bgDist(idx) > TOL) continue;
+    if (edge[idx] > EDGE_STOP) continue;      // 强边缘挡住，避免吃进衣服
+    mask[idx] = 0;
+    stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+  }
+
+  // 只保留最大连通块（人物），其余当作噪声/背景
+  const comp = new Int32Array(w * h).fill(-1);
+  const sizes = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i] || comp[i] >= 0) continue;
+    const id = sizes.length;
+    let n = 0;
+    const q = [i];
+    comp[i] = id;
+    while (q.length) {
+      const cur = q.pop(); n++;
+      const cx = cur % w, cy = (cur / w) | 0;
+      const nb = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
+      for (const [nx, ny] of nb) {
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const ni = ny * w + nx;
+        if (!mask[ni] || comp[ni] >= 0) continue;
+        comp[ni] = id;
+        q.push(ni);
+      }
+    }
+    sizes.push(n);
+  }
+  let keepId = -1, bestN = 0;
+  sizes.forEach((n, i) => { if (n > bestN) { bestN = n; keepId = i; } });
+  for (let i = 0; i < w * h; i++) mask[i] = comp[i] === keepId ? 1 : 0;
+
+  // 补洞：非人物且不和边界连通的部分补回人物
+  const outside = new Uint8Array(w * h);
+  const q2 = [];
+  for (let x = 0; x < w; x++) { q2.push(x, 0); q2.push(x, h - 1); }
+  for (let y = 0; y < h; y++) { q2.push(0, y); q2.push(w - 1, y); }
+  while (q2.length) {
+    const y = q2.pop(), x = q2.pop();
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const idx = y * w + x;
+    if (outside[idx] || mask[idx]) continue;
+    outside[idx] = 1;
+    q2.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+  }
+  for (let i = 0; i < w * h; i++) if (!mask[i] && !outside[i]) mask[i] = 1;
+
+  let kept = 0;
+  for (let i = 0; i < w * h; i++) if (mask[i]) kept++;
+  const ratio = kept / (w * h);
+  const cutoutOk = ratio > 0.03 && ratio < 0.97;
+
+  // 应用 alpha + 羽化
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const idx = y * w + x, i = idx * 4;
       if (!cutoutOk) { px[i + 3] = 255; continue; }
       if (!mask[idx]) { px[i + 3] = 0; continue; }
-      let edge = 0;
-      if (x > 0 && !mask[idx - 1]) edge++;
-      if (x < w - 1 && !mask[idx + 1]) edge++;
-      if (y > 0 && !mask[idx - w]) edge++;
-      if (y < h - 1 && !mask[idx + w]) edge++;
-      px[i + 3] = edge >= 2 ? 110 : 255;
+      let soft = 0;
+      if (x > 0 && !mask[idx - 1]) soft++;
+      if (x < w - 1 && !mask[idx + 1]) soft++;
+      if (y > 0 && !mask[idx - w]) soft++;
+      if (y < h - 1 && !mask[idx + w]) soft++;
+      px[i + 3] = soft >= 2 ? 120 : 255;
     }
   }
   ctx.putImageData(data, 0, 0);
@@ -97,15 +209,15 @@ export async function cutoutPhoto(file, { maxH = 720 } = {}) {
     }
   }
   if (maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = w - 1; maxY = h - 1; }
-  const pad = Math.round(Math.max(maxX - minX, maxY - minY) * 0.04);
+  const pad = Math.round(Math.max(maxX - minX, maxY - minY) * 0.05);
   minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
   maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
   const bw = maxX - minX + 1, bh = maxY - minY + 1;
 
-  const targetH = 360;
+  const targetH = 540;
   const targetW = Math.max(1, Math.round(bw * targetH / bh));
   const out = canvasOf(targetW, targetH);
-  const octx = out.getContext('2d');
+  const octx = out.getContext('2d', { willReadFrequently: true });
   octx.imageSmoothingQuality = 'high';
   octx.drawImage(cv, minX, minY, bw, bh, 0, 0, targetW, targetH);
 
@@ -121,6 +233,72 @@ export async function cutoutPhoto(file, { maxH = 720 } = {}) {
   };
 }
 
+// ---------- 1.5 从抠图里提取「脸 + 配色」，给通用模型用 ----------
+export function makeCharacterArt(src) {
+  const w = src.width, h = src.height;
+  const ctx = src.getContext('2d', { willReadFrequently: true });
+  const d = ctx.getImageData(0, 0, w, h).data;
+
+  const bbox = () => {
+    let x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3] > 40) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 <= x0) return { x0: 0, y0: 0, x1: w - 1, y1: h - 1 };
+    return { x0, y0, x1, y1 };
+  };
+  const b = bbox();
+  const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+
+  // 头部：包围盒顶部 30%，宽度取中部
+  const headH = Math.max(24, Math.round(bh * 0.30));
+  const headW = Math.max(24, Math.round(Math.min(bw, headH * 1.25)));
+  const hx = Math.round(b.x0 + bw / 2 - headW / 2);
+  const hy = b.y0;
+  const face = canvasOf(192, 192);
+  const fctx = face.getContext('2d');
+  fctx.fillStyle = '#0a0c14';
+  fctx.fillRect(0, 0, 192, 192);
+  fctx.imageSmoothingQuality = 'high';
+  const sx = Math.max(0, hx), sy = Math.max(0, hy);
+  const sw = Math.min(headW, w - sx), sh = Math.min(headH, h - sy);
+  fctx.drawImage(src, sx, sy, sw, sh, 0, 0, 192, 192);
+
+  const avg = (x0, y0, x1, y1) => {
+    let r = 0, g = 0, bl = 0, n = 0;
+    for (let y = Math.max(0, y0); y < Math.min(h, y1); y += 2) {
+      for (let x = Math.max(0, x0); x < Math.min(w, x1); x += 2) {
+        const i = (y * w + x) * 4;
+        if (d[i + 3] < 100) continue;
+        r += d[i]; g += d[i + 1]; bl += d[i + 2]; n++;
+      }
+    }
+    if (!n) return [120, 140, 170];
+    return [r / n, g / n, bl / n];
+  };
+  const rgbHex = (c) => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+
+  const bodyRgb = avg(b.x0 + bw * 0.2, b.y0 + bh * 0.48, b.x0 + bw * 0.8, b.y0 + bh * 0.68);
+  const hairRgb = avg(b.x0 + bw * 0.25, b.y0 + bh * 0.02, b.x0 + bw * 0.75, b.y0 + bh * 0.12);
+  const skinRgb = avg(b.x0 + bw * 0.35, b.y0 + bh * 0.12, b.x0 + bw * 0.65, b.y0 + bh * 0.24);
+
+  const boost = (c, sat = 1.25, lum = 0.9) => {
+    const g = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+    return c.map(v => (g + (v - g) * sat) * lum);
+  };
+
+  return {
+    face: face.toDataURL('image/webp', 0.86).startsWith('data:image/webp')
+      ? face.toDataURL('image/webp', 0.86) : face.toDataURL('image/png'),
+    bodyColor: rgbHex(boost(bodyRgb)),
+    hairColor: rgbHex(boost(hairRgb, 1.1, 0.75)),
+    skinColor: rgbHex(boost(skinRgb, 1.1, 1.02)),
+  };
+}
+
 // ---------- 2. 抽象滤镜：色阶压缩 + 高饱和 + 贴纸描边 ----------
 export function abstractify(src, chaos = 0.6) {
   const w = src.width, h = src.height;
@@ -129,14 +307,16 @@ export function abstractify(src, chaos = 0.6) {
   ctx.drawImage(src, 0, 0);
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
-  const sat = 1 + chaos * 1.1;
-  const con = 1 + chaos * 0.55;
-  const levels = Math.max(3, Math.round(12 - chaos * 9));
+  const sat = 1 + chaos * 0.9;
+  const con = 1.06 + chaos * 0.35;
+  const levels = Math.max(4, Math.round(18 - chaos * 13));
   const step = 255 / (levels - 1);
+  const mix = Math.min(1, Math.max(0, (chaos - 0.15) / 0.65));   // 低抽象度保留原图质感
 
   for (let i = 0; i < d.length; i += 4) {
     if (d[i + 3] < 10) continue;
-    let r = d[i], g = d[i + 1], b = d[i + 2];
+    const or = d[i], og = d[i + 1], ob = d[i + 2];
+    let r = or, g = og, b = ob;
     const gray = 0.299 * r + 0.587 * g + 0.114 * b;
     r = gray + (r - gray) * sat;
     g = gray + (g - gray) * sat;
@@ -144,15 +324,19 @@ export function abstractify(src, chaos = 0.6) {
     r = (r - 128) * con + 128;
     g = (g - 128) * con + 128;
     b = (b - 128) * con + 128;
-    d[i] = Math.round(Math.round(r / step) * step);
-    d[i + 1] = Math.round(Math.round(g / step) * step);
-    d[i + 2] = Math.round(Math.round(b / step) * step);
+    // 仅在需要时压色阶
+    r = Math.round(Math.round(r / step) * step);
+    g = Math.round(Math.round(g / step) * step);
+    b = Math.round(Math.round(b / step) * step);
+    d[i] = Math.round(or + (r - or) * mix);
+    d[i + 1] = Math.round(og + (g - og) * mix);
+    d[i + 2] = Math.round(ob + (b - ob) * mix);
   }
   ctx.putImageData(img, 0, 0);
 
   // 贴纸描边：向外扩 alpha，再画深色边
   const mask = ctx.getImageData(0, 0, w, h).data;
-  const thick = Math.max(1, Math.round(1 + chaos * 4));
+  const thick = Math.max(1, Math.round(1 + chaos * 2.4));
   const stroke = canvasOf(w, h);
   const sctx = stroke.getContext('2d');
   const sd = sctx.createImageData(w, h);
@@ -202,8 +386,15 @@ export function makeSprites(src, chaos = 0.6) {
 export async function processPhoto(file, { chaos = 0.65 } = {}) {
   const cut = await cutoutPhoto(file);
   const sp = makeSprites(cut.src, chaos);
+  const art = makeCharacterArt(cut.src);
   return {
-    ...cut, sprite: sp.sprite, avatar: sp.avatar,
+    ...cut,
+    avatar: sp.avatar,          // 卡牌/头像用原图
+    face: art.face,             // 通用模型的脸
+    sprite: art.face,           // 兼容：渲染器从 sprite 取脸
+    bodyColor: art.bodyColor,
+    hairColor: art.hairColor,
+    skinColor: art.skinColor,
   };
 }
 

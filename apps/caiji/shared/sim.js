@@ -7,6 +7,7 @@ export const DT = TICK_MS / 1000;
 const WORLD = {
   fight: { w: 1280, h: 720 },
   arena: { w: 1600, h: 900 },
+  moba: { w: 2000, h: 1000 },
 };
 
 function mulberry32(a) {
@@ -25,13 +26,15 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function createMatch({ mode, players, options = {}, seed = Date.now() }) {
   const world = WORLD[mode] || WORLD.fight;
   const rng = mulberry32(seed);
-  const teamMode = mode === 'arena';
+  const teamMode = mode === 'arena' || mode === 'moba';
 
   const ps = players.map((p, i) => {
     const team = teamMode ? (i % 2 === 0 ? 0 : 1) : i;
-    const spawn = teamMode
-      ? { x: team === 0 ? 220 : world.w - 220, y: world.h / 2 + ((i >> 1) - 1) * 120 }
-      : { x: i === 0 ? 300 : world.w - 300, y: world.h / 2 };
+    const spawn = mode === 'moba'
+      ? { x: team === 0 ? 260 : world.w - 260, y: world.h / 2 + ((i >> 1) - 1) * 110 }
+      : teamMode
+        ? { x: team === 0 ? 220 : world.w - 220, y: world.h / 2 + ((i >> 1) - 1) * 120 }
+        : { x: i === 0 ? 300 : world.w - 300, y: world.h / 2 };
     const c = p.char;
     return {
       id: p.id, name: c.name || p.name || '玩家', team,
@@ -46,8 +49,9 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
       dash: null,
       dead: false, respawnAt: 0,
       kills: 0, deaths: 0,
-      input: { mx: 0, my: 0, atk: 0, skills: [], dash: 0 },
-      lastAtk: -99,
+      input: { mx: 0, my: 0, atk: 0, heavy: 0, skills: [], dash: 0 },
+      lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99,
+      kx: 0, ky: 0, stunUntil: 0, lockUntil: 0, swingAnim: 0,
       sprite: c.sprite || null,
       avatar: c.avatar || c.sprite || null,
     };
@@ -57,16 +61,133 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
     mode, t: 0, phase: 'play', winner: null,
     world, rng: null,
     players: ps,
+    structures: [], minions: [], nextWave: 10, wave: 0,
     projectiles: [], zones: [], events: [],
     score: teamMode ? [0, 0] : [0, 0],
-    target: teamMode ? (options.targetScore || 8) : 1,
-    timeLimit: teamMode ? (options.timeLimit || 180) : 120,
+    target: mode === 'arena' ? (options.targetScore || 8) : 1,
+    timeLimit: mode === 'moba' ? 480 : teamMode ? (options.timeLimit || 180) : 120,
     ramp: 1,
     options,
   };
   state.rng = rng;
+  if (mode === 'moba') initMoba(state);
   if (mode === 'card') initCard(state, rng);
   return state;
+}
+
+// ---------------- 推塔模式 ----------------
+function initMoba(state) {
+  const w = state.world;
+  state.structures = [
+    { id: 'core0', kind: 'core', team: 0, x: 240, y: w.h / 2, r: 62, hp: 3000, maxHp: 3000, atkCd: 0, dead: false },
+    { id: 'tower0', kind: 'tower', team: 0, x: 720, y: w.h / 2, r: 48, hp: 1600, maxHp: 1600, atkCd: 0, dead: false },
+    { id: 'tower1', kind: 'tower', team: 1, x: w.w - 720, y: w.h / 2, r: 48, hp: 1600, maxHp: 1600, atkCd: 0, dead: false },
+    { id: 'core1', kind: 'core', team: 1, x: w.w - 240, y: w.h / 2, r: 62, hp: 3000, maxHp: 3000, atkCd: 0, dead: false },
+  ];
+  state.nextWave = 8;
+}
+
+function spawnWave(state) {
+  state.wave++;
+  const w = state.world;
+  for (const team of [0, 1]) {
+    for (let i = 0; i < 3; i++) {
+      state.minions.push({
+        id: 'm' + team + '_' + state.wave + '_' + i, team,
+        x: team === 0 ? 320 : w.w - 320,
+        y: w.h / 2 + (i - 1) * 70,
+        r: 15, hp: 300 + state.wave * 22, maxHp: 300 + state.wave * 22,
+        atk: 24 + state.wave * 1.5, atkCd: 0, speed: 78, dead: false,
+      });
+    }
+  }
+  pushFx(state, { type: 'wave', n: state.wave });
+}
+
+function unitTargets(state, team) {
+  return [
+    ...state.minions.filter(m => !m.dead && m.team !== team),
+    ...state.players.filter(p => !p.dead && p.team !== team),
+    ...state.structures.filter(s => !s.dead && s.team !== team),
+  ];
+}
+function nearestUnit(state, from, team, range) {
+  let best = null, bd = range;
+  for (const u of unitTargets(state, team)) {
+    const d = Math.hypot(u.x - from.x, u.y - from.y);
+    if (d < bd) { bd = d; best = u; }
+  }
+  return best ? { u: best, d: bd } : null;
+}
+
+const UNIT_SRC = { id: null, char: { crit: 0, critDmg: 1.6, lifesteal: 0, atk: 0 } };
+
+function damageUnit(state, srcTeam, srcPlayer, target, amount) {
+  if (target.dead) return;
+  if (target.char) {                       // 目标是人：走完整伤害流程（含死亡复活）
+    applyDamage(state, srcPlayer || UNIT_SRC, target, amount, {});
+    return;
+  }
+  const guarded = target.kind === 'core' && state.structures.some(s => s.kind === 'tower' && s.team === target.team && !s.dead);
+  const mul = guarded ? 0.25 : 1;             // 塔没拆完，基地减伤
+  const dmg = amount * mul;
+  target.hp -= dmg;
+  pushFx(state, {
+    type: 'hit', x: target.x, y: target.y - (target.r || 20), amount: Math.round(dmg),
+    target: target.id || 'unit', owner: srcPlayer?.id, crit: false, structure: !!target.kind,
+  });
+  if (target.hp <= 0) {
+    target.hp = 0; target.dead = true;
+    pushFx(state, { type: 'break', x: target.x, y: target.y, kind: target.kind, owner: target.id });
+    if (target.kind === 'core') finish(state, 'team' + target.team);
+  }
+}
+
+function updateMoba(state) {
+  const w = state.world;
+  if (state.t >= state.nextWave) { spawnWave(state); state.nextWave = state.t + 22; }
+
+  for (const s of state.structures) {
+    if (s.dead) continue;
+    s.atkCd -= DT;
+    if (s.atkCd <= 0) {
+      const near = nearestUnit(state, { x: s.x, y: s.y }, s.team, s.kind === 'core' ? 380 : 340);
+      if (near) {
+        s.atkCd = s.kind === 'core' ? 1.5 : 1.25;
+        const dmg = s.kind === 'core' ? 130 : 72;
+        damageUnit(state, s.team, null, near.u, dmg);
+        pushFx(state, { type: 'bolt', x: s.x, y: s.y - 40, x2: near.u.x, y2: near.u.y, color: s.team === 0 ? '#6fb4ff' : '#ff8a9a' });
+      }
+    }
+  }
+
+  for (const m of state.minions) {
+    if (m.dead) continue;
+    m.atkCd -= DT;
+    const enemies = unitTargets(state, m.team);
+    let best = null, bd = 999;
+    for (const u of enemies) {
+      const d = Math.hypot(u.x - m.x, u.y - m.y);
+      if (d < bd) { bd = d; best = u; }
+    }
+    if (best && bd < 46) {
+      if (m.atkCd <= 0) {
+        m.atkCd = 1.1;
+        if (best.kind) damageUnit(state, m.team, null, best, m.atk);
+        else damageUnit(state, m.team, null, best, m.atk);
+      }
+    } else {
+      const dir = m.team === 0 ? 1 : -1;
+      const tx = best ? best.x : (m.team === 0 ? w.w : 0);
+      const ty = best ? best.y : w.h / 2;
+      const dx = tx - m.x, dy = ty - m.y;
+      const len = Math.hypot(dx, dy) || 1;
+      m.x += (dx / len) * m.speed * DT;
+      m.y += (dy / len) * m.speed * DT;
+    }
+  }
+  state.minions = state.minions.filter(m => !m.dead || state.t - (m.diedAt || 0) < 0);
+  state.minions = state.minions.filter(m => !m.dead);
 }
 
 // ---------------- 输入 ----------------
@@ -78,6 +199,7 @@ export function setInput(state, pid, input) {
     mx: clamp(Number(input.mx) || 0, -1, 1),
     my: clamp(Number(input.my) || 0, -1, 1),
     atk: input.atk ? 1 : 0,
+    heavy: input.heavy ? 1 : 0,
     skills: Array.isArray(input.skills) ? input.skills.slice(0, 4) : [],
     dash: input.dash ? 1 : 0,
   };
@@ -98,6 +220,7 @@ export function tick(state) {
       continue;
     }
     if (p.cc && state.t >= p.ccUntil) p.cc = null;
+    if (p.hitChain && state.t - (p.hitChainAt || 0) > 1.2) p.hitChain = 0;
     if (p.shield > 0 && state.t >= p.shieldUntil) p.shield = 0;
 
     // 能量回复
@@ -118,7 +241,19 @@ export function tick(state) {
       continue;
     }
 
-    const stunned = p.cc === 'stun';
+    // 击退位移
+    if (p.kx || p.ky) {
+      p.x += p.kx * DT; p.y += p.ky * DT;
+      const damp = Math.max(0, 1 - 9 * DT);
+      p.kx *= damp; p.ky *= damp;
+      if (Math.abs(p.kx) < 4) p.kx = 0;
+      if (Math.abs(p.ky) < 4) p.ky = 0;
+    }
+    p.x = clamp(p.x, 30, w.w - 30);
+    p.y = clamp(p.y, 30, w.h - 30);
+    if (p.swingAnim > 0) p.swingAnim -= DT;
+
+    const stunned = p.cc === 'stun' || state.t < p.stunUntil || state.t < p.lockUntil;
     if (!stunned) {
       const spd = p.char.spd * (p.buffs.spd?.mul || 1) * (p.cc === 'slow' ? 0.5 : 1);
       let mx = p.input.mx, my = p.input.my;
@@ -127,19 +262,20 @@ export function tick(state) {
       p.x += mx * spd * DT;
       p.y += my * spd * DT;
       if (mx !== 0) p.face = mx > 0 ? 1 : -1;
-      p.x = clamp(p.x, 30, w.w - 30);
-      p.y = clamp(p.y, 30, w.h - 30);
 
-      // 普攻
-      if (p.input.atk && state.t - p.lastAtk > 0.4) {
-        p.lastAtk = state.t;
-        basicAttack(state, p);
+      // 轻攻击三连
+      if (p.input.atk && state.t - p.lastAtk > 0.3) {
+        lightAttack(state, p);
+      }
+      // 重攻击
+      if (p.input.heavy && state.t - p.heavyCd > 0.85) {
+        heavyAttack(state, p);
       }
       // 冲刺（通用闪避）
       if (p.input.dash && state.t >= (p.cds.dash || 0)) {
-        p.cds.dash = state.t + 1.6;
-        doDash(p, p.input.mx || p.face, p.input.my || 0, 230, 0.16);
-        p.invulnUntil = state.t + 0.12;
+        p.cds.dash = state.t + 1.5;
+        doDash(p, p.input.mx || p.face, p.input.my || 0, 240, 0.15);
+        p.invulnUntil = state.t + 0.13;
         pushFx(state, { type: 'dash', x: p.x, y: p.y, owner: p.id });
       }
       // 技能
@@ -147,12 +283,15 @@ export function tick(state) {
         const sk = p.char.skills.filter(s => s.type !== 'passive')[idx];
         if (sk) useSkill(state, p, sk);
       }
+    } else if (p.input.atk || p.input.heavy) {
+      // 被控时按键无效
     }
-    p.input.atk = 0; p.input.skills = []; p.input.dash = 0;
+    p.input.atk = 0; p.input.heavy = 0; p.input.skills = []; p.input.dash = 0;
   }
 
   updateProjectiles(state);
   updateZones(state);
+  if (state.mode === 'moba') updateMoba(state);
 
   // 僵持时伤害逐渐升高
   state.ramp = Math.min(2.6, 1 + Math.max(0, (state.t - 45) / 35) * 0.38);
@@ -184,7 +323,7 @@ function finish(state, winner) {
 function respawn(state, p) {
   p.dead = false; p.hp = p.maxHp; p.energy = p.char.maxEnergy * 0.5;
   p.shield = 0; p.cc = null; p.cds = {}; p.buffs = {};
-  p.x = p.team === 0 ? 220 : state.world.w - 220;
+  p.x = p.team === 0 ? (state.mode === 'moba' ? 260 : 220) : state.world.w - (state.mode === 'moba' ? 260 : 220);
   p.y = state.world.h / 2 + (Math.random() - 0.5) * 160;
   pushFx(state, { type: 'spawn', x: p.x, y: p.y, owner: p.id });
 }
@@ -196,18 +335,76 @@ function buffMul(p, key) {
   return m;
 }
 
-function basicAttack(state, p) {
-  const range = 86, arc = Math.PI * 0.75;
+const COMBO_STEPS = [
+  { range: 92, arc: 1.15, mul: 0.85, knock: 90, stun: 0.10, cd: 0.30 },
+  { range: 98, arc: 1.5, mul: 0.95, knock: 130, stun: 0.12, cd: 0.32 },
+  { range: 108, arc: 2.0, mul: 1.45, knock: 330, stun: 0.26, cd: 0.46 },
+];
+
+function unitsInRange(state, p, range) {
+  if (state.mode !== 'moba') return [];
+  const team = p.team;
+  return [
+    ...state.minions.filter(m => !m.dead && m.team !== team),
+    ...state.structures.filter(s => !s.dead && s.team !== team),
+  ].filter(u => Math.hypot(u.x - p.x, u.y - p.y) <= range + (u.r || 16));
+}
+
+function swingHits(state, p, { range, arc }, onHit) {
+  let hit = false;
   for (const e of enemies(state, p)) {
     if (e.dead) continue;
-    const d = dist(p, e);
-    if (d > range + 20) continue;
+    if (dist(p, e) > range + 22) continue;
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
     const facing = p.face > 0 ? 0 : Math.PI;
-    let diff = Math.abs(((ang - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const diff = Math.abs(((ang - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (diff > arc / 2) continue;
-    applyDamage(state, p, e, p.char.atk * 1.12, { type: 'basic' });
+    hit = true;
+    onHit(e);
   }
+  for (const u of unitsInRange(state, p, range)) {
+    if (u.kind) {
+      damageUnit(state, p.team, p, u, p.char.atk * 1.0);
+      hit = true;
+    } else {
+      damageUnit(state, p.team, p, u, p.char.atk * 1.6);
+      hit = true;
+    }
+  }
+  return hit;
+}
+
+function lightAttack(state, p) {
+  const inChain = state.t < p.comboUntil;
+  const step = inChain ? Math.min(p.combo, 2) : 0;
+  const cfg = COMBO_STEPS[step];
+  p.combo = step + 1 > 2 ? 0 : step + 1;
+  p.comboUntil = state.t + cfg.cd + 0.28;
+  p.lastAtk = state.t;
+  p.swingAnim = 0.16 + step * 0.03;
+  pushFx(state, { type: 'swing', x: p.x, y: p.y, owner: p.id, face: p.face, step, heavy: false });
+
+  swingHits(state, p, cfg, (e) => {
+    const ang = Math.atan2(e.y - p.y, e.x - p.x);
+    applyDamage(state, p, e, p.char.atk * cfg.mul, {
+      type: 'basic', knock: cfg.knock, stun: cfg.stun, dir: ang,
+    });
+  });
+}
+
+function heavyAttack(state, p) {
+  p.heavyCd = state.t;
+  p.lastAtk = state.t;
+  p.lockUntil = state.t + 0.22;
+  p.swingAnim = 0.3;
+  pushFx(state, { type: 'swing', x: p.x, y: p.y, owner: p.id, face: p.face, step: 3, heavy: true });
+  const hit = swingHits(state, p, { range: 118, arc: 2.4 }, (e) => {
+    const ang = Math.atan2(e.y - p.y, e.x - p.x);
+    applyDamage(state, p, e, p.char.atk * 2.1, {
+      type: 'heavy', knock: 520, stun: 0.42, dir: ang, guardBreak: true,
+    });
+  });
+  if (!hit) pushFx(state, { type: 'whiff', x: p.x + p.face * 70, y: p.y, owner: p.id });
 }
 
 function doDash(p, mx, my, distance, duration) {
@@ -347,6 +544,18 @@ function applyCC(state, target, cc) {
 
 function applyDamage(state, src, tgt, raw, meta = {}) {
   if (tgt.dead || state.t < tgt.invulnUntil) return 0;
+  if (meta.knock) {
+    const a = meta.dir ?? Math.atan2(tgt.y - src.y, tgt.x - src.x);
+    tgt.kx += Math.cos(a) * meta.knock;
+    tgt.ky += Math.sin(a) * meta.knock;
+  }
+  if (meta.stun) {
+    const chained = state.t < tgt.stunUntil;
+    const dur = meta.stun * (chained ? 0.4 : 1);
+    tgt.stunUntil = Math.max(tgt.stunUntil, state.t + dur);
+    tgt.hitChain = (tgt.hitChain || 0) + 1;
+    tgt.hitChainAt = state.t;
+  }
   const crit = state.rng() < src.char.crit;
   let dmg = raw * (crit ? src.char.critDmg : 1) * state.ramp;
   const defMul = tgt.char.def * buffMul(tgt, 'def');
@@ -370,7 +579,7 @@ function killPlayer(state, src, tgt) {
   pushFx(state, { type: 'death', x: tgt.x, y: tgt.y, owner: tgt.id, killer: src?.id });
   if (state.mode === 'arena') {
     state.score[tgt.team]++;
-    tgt.respawnAt = state.t + 4;
+    tgt.respawnAt = state.t + (state.mode === 'moba' ? 8 : 4);
     pushFx(state, { type: 'score', team: tgt.team, score: [...state.score] });
   }
 }
@@ -382,6 +591,15 @@ function updateProjectiles(state) {
     if (pr.life <= 0 || pr.x < 0 || pr.x > w.w || pr.y < 0 || pr.y > w.h) { pr.dead = true; continue; }
     const owner = state.players.find(p => p.id === pr.owner);
     if (!owner) { pr.dead = true; continue; }
+    if (state.mode === 'moba') {
+      for (const u of [...state.minions.filter(m => !m.dead && m.team !== owner.team),
+        ...state.structures.filter(s => !s.dead && s.team !== owner.team)]) {
+        if (Math.hypot(pr.x - u.x, pr.y - u.y) < pr.r + (u.r || 16)) {
+          damageUnit(state, owner.team, owner, u, owner.char.atk * pr.power * 0.7);
+          if (!pr.pierce) pr.dead = true;
+        }
+      }
+    }
     for (const e of enemies(state, owner)) {
       if (e.dead || pr.hit.includes(e.id)) continue;
       if (dist(pr, e) < pr.r + 26) {
@@ -574,11 +792,19 @@ export function snapshot(state, viewerId = null) {
       hp: p.hp, maxHp: p.maxHp, energy: p.energy, maxEnergy: p.maxEnergy,
       shield: p.shield, dead: p.dead, cc: p.cc, respawnAt: p.respawnAt,
       kills: p.kills, deaths: p.deaths, cds: p.cds, element: p.char.element,
+      combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)),
+      stun: state.t < p.stunUntil || p.cc === 'stun',
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),
       avatar: p.avatar, sprite: p.sprite, invuln: state.t < p.invulnUntil,
       chaos: p.char.chaos ?? 0.65,
+      bodyColor: p.char.bodyColor, hairColor: p.char.hairColor, skinColor: p.char.skinColor,
     })),
-    projectiles: state.projectiles.map(pr => ({ x: pr.x, y: pr.y, r: pr.r, color: pr.color, owner: pr.owner })),
+    projectiles: state.projectiles.map(pr => ({ id: pr.id, x: pr.x, y: pr.y, r: pr.r, color: pr.color, owner: pr.owner })),
+    structures: (state.structures || []).map(s => ({
+      id: s.id, kind: s.kind, team: s.team, x: s.x, y: s.y, r: s.r,
+      hp: s.hp, maxHp: s.maxHp, dead: s.dead,
+    })),
+    minions: (state.minions || []).map(m => ({ id: m.id, team: m.team, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, r: m.r })),
     zones: state.zones.map(z => ({ x: z.x, y: z.y, r: z.r, color: z.color, at: z.at })),
     events: state.events,
   };

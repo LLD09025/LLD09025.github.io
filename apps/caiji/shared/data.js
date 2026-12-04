@@ -206,8 +206,11 @@ export function compileCharacter(char) {
     healBonus: m.heal || 1,
     stats: st,
     skills: [...v.actives, ...v.passives].map(s => ({ ...s })),
-    sprite: char.sprite || null,
+    sprite: char.sprite || char.face || null,
     avatar: char.avatar || char.sprite || null,
+    bodyColor: char.bodyColor || '#3a6fd8',
+    hairColor: char.hairColor || '#1b1d26',
+    skinColor: char.skinColor || '#e6b98f',
     chaos: Math.max(0, Math.min(1, (char.chaos ?? 65) / 100)),
   };
   return c;

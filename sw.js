@@ -6,7 +6,7 @@
  *   - 图片 / 字体 / txt 走「先缓存、后台更新」，最快
  *   - 每次改版把 VERSION 改一下就自动清旧缓存
  */
-const VERSION = 'lld-646626d6';
+const VERSION = 'lld-1dda2679';
 const STATIC_CACHE = VERSION + '-static';
 const PAGE_CACHE = VERSION + '-pages';
 
@@ -71,6 +71,9 @@ self.addEventListener('fetch', (e) => {
 
   // /picbox/ 是独立 PWA，有自己的 service worker 管缓存，这里整段让路
   if (url.pathname === '/picbox' || url.pathname.startsWith('/picbox/')) return;
+
+  // 游戏（/apps/caiji/）整段走网络：静态资源有版本号，缓存会造成「新页面 + 旧脚本」混搭
+  if (url.pathname === '/apps/caiji' || url.pathname.startsWith('/apps/caiji/')) return;
 
   // 数据文件（下载数、书架）也要最新，跟页面一个策略
   const isData = /\/data\/[^/]+\.json$/.test(url.pathname);

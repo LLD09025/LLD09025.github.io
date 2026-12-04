@@ -83,6 +83,160 @@ function bgClusters(samples, k = 3, iters = 8) {
   return cents;
 }
 
+function morph(m, w, h, erode) {
+  const out = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (erode) {
+        out[i] = (m[i] && m[i - 1] && m[i + 1] && m[i - w] && m[i + w]) ? 1 : 0;
+      } else {
+        out[i] = (m[i] || m[i - 1] || m[i + 1] || m[i - w] || m[i + w]) ? 1 : 0;
+      }
+    }
+  }
+  return out;
+}
+
+function largestComponent(mask, w, h) {
+  const comp = new Int32Array(w * h).fill(-1);
+  let best = -1, bestN = 0, id = 0;
+  const stack = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i] || comp[i] >= 0) continue;
+    stack.push(i); comp[i] = id;
+    let n = 0;
+    while (stack.length) {
+      const cur = stack.pop(); n++;
+      const cx = cur % w, cy = (cur / w) | 0;
+      if (cx + 1 < w) { const ni = cur + 1; if (mask[ni] && comp[ni] < 0) { comp[ni] = id; stack.push(ni); } }
+      if (cx - 1 >= 0) { const ni = cur - 1; if (mask[ni] && comp[ni] < 0) { comp[ni] = id; stack.push(ni); } }
+      if (cy + 1 < h) { const ni = cur + w; if (mask[ni] && comp[ni] < 0) { comp[ni] = id; stack.push(ni); } }
+      if (cy - 1 >= 0) { const ni = cur - w; if (mask[ni] && comp[ni] < 0) { comp[ni] = id; stack.push(ni); } }
+    }
+    if (n > bestN) { bestN = n; best = id; }
+    id++;
+  }
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) out[i] = comp[i] === best ? 1 : 0;
+  return { mask: out, size: bestN };
+}
+
+function fillHoles(mask, w, h) {
+  // 从边界扩散「外部」，剩下的空区就是洞
+  const outside = new Uint8Array(w * h);
+  const stack = [];
+  for (let x = 0; x < w; x++) { stack.push(x, h * w - w + x); }
+  for (let y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
+  while (stack.length) {
+    const i = stack.pop();
+    if (outside[i] || mask[i]) continue;
+    outside[i] = 1;
+    const x = i % w, y = (i / w) | 0;
+    if (x + 1 < w) stack.push(i + 1);
+    if (x - 1 >= 0) stack.push(i - 1);
+    if (y + 1 < h) stack.push(i + w);
+    if (y - 1 >= 0) stack.push(i - w);
+  }
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) out[i] = mask[i] || !outside[i] ? 1 : 0;
+  return out;
+}
+
+// 纯像素算法：给 Node 侧测试复用
+export function cutoutMaskFromPixels(px, w, h) {
+  const gray = blurGray(px, w, h);
+  const edge = edgeMap(gray, w, h);
+
+  const band = Math.max(6, Math.round(Math.min(w, h) * 0.05));
+  const samples = [];
+  for (let x = 0; x < w; x += 2) for (let b = 0; b < band; b += 2) {
+    const i = (b * w + x) * 4; samples.push([px[i], px[i + 1], px[i + 2]]);
+  }
+  for (let y = 0; y < h; y += 2) for (let b = 0; b < band; b += 2) {
+    let i = (y * w + b) * 4; samples.push([px[i], px[i + 1], px[i + 2]]);
+    i = (y * w + (w - 1 - b)) * 4; samples.push([px[i], px[i + 1], px[i + 2]]);
+  }
+  const bg = bgClusters(samples, 3);
+
+  const bgDist = new Int32Array(w * h);
+  for (let idx = 0; idx < w * h; idx++) {
+    const i = idx * 4;
+    let best = Infinity;
+    for (const c of bg) {
+      const d = Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]);
+      if (d < best) best = d;
+    }
+    bgDist[idx] = best;
+  }
+
+  const cx = w * 0.5, cy = h * 0.6, rx = w * 0.42, ry = h * 0.56;
+  const prior = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const nx = (x - cx) / rx, ny = (y - cy) / ry;
+      prior[y * w + x] = nx * nx + ny * ny <= 1 ? 1 : 0;
+    }
+  }
+
+  const TOL = 84, EDGE_STOP = 95;
+  const pass1 = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    pass1[i] = (bgDist[i] <= TOL && edge[i] <= EDGE_STOP && !prior[i]) ? 1 : 0;
+  }
+  const seeds = [];
+  for (let x = 0; x < w; x++) { seeds.push(x); seeds.push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seeds.push(y * w); seeds.push(y * w + w - 1); }
+  const flood = (passable, start) => {
+    const seen = new Uint8Array(w * h);
+    const stack = start.slice();
+    while (stack.length) {
+      const i = stack.pop();
+      if (seen[i]) continue;
+      seen[i] = 1;
+      if (!passable[i]) continue;
+      const x = i % w, y = (i / w) | 0;
+      if (x + 1 < w) stack.push(i + 1);
+      if (x - 1 >= 0) stack.push(i - 1);
+      if (y + 1 < h) stack.push(i + w);
+      if (y - 1 >= 0) stack.push(i - w);
+    }
+    const out = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) out[i] = seen[i] && passable[i] ? 1 : 0;
+    return out;
+  };
+
+  const removed1 = flood(pass1, seeds);
+  const pass2 = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    pass2[i] = (bgDist[i] <= TOL * 0.55 && edge[i] <= EDGE_STOP * 0.8 && prior[i]) ? 1 : 0;
+  }
+  const borderSeeds = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!removed1[i]) continue;
+    const x = i % w, y = (i / w) | 0;
+    const nb = [];
+    if (x + 1 < w) nb.push(i + 1);
+    if (x - 1 >= 0) nb.push(i - 1);
+    if (y + 1 < h) nb.push(i + w);
+    if (y - 1 >= 0) nb.push(i - w);
+    for (const n of nb) if (pass2[n]) borderSeeds.push(n);
+  }
+  const removed2 = borderSeeds.length ? flood(pass2, borderSeeds) : new Uint8Array(w * h);
+
+  let mask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) mask[i] = (removed1[i] || removed2[i]) ? 0 : 1;
+  mask = largestComponent(mask, w, h).mask;
+  mask = fillHoles(mask, w, h);
+  mask = morph(mask, w, h, true);
+  mask = morph(mask, w, h, false);
+  mask = morph(mask, w, h, false);
+  mask = largestComponent(mask, w, h).mask;
+  let kept = 0;
+  for (let i = 0; i < w * h; i++) if (mask[i]) kept++;
+  return { mask, ratio: kept / (w * h) };
+}
+
 export async function cutoutPhoto(file, { maxH = 720 } = {}) {
   const img = await loadImage(file);
   const scale = Math.min(1, maxH / Math.max(img.height, 1));
@@ -94,97 +248,9 @@ export async function cutoutPhoto(file, { maxH = 720 } = {}) {
   const data = ctx.getImageData(0, 0, w, h);
   const px = data.data;
 
-  const gray = blurGray(px, w, h);
-  const edge = edgeMap(gray, w, h);
-
-  // 背景色样本：四周 8px 边带
-  const samples = [];
-  const band = Math.max(4, Math.round(Math.min(w, h) * 0.03));
-  const samplesPush = (x, y) => {
-    const i = (y * w + x) * 4;
-    samples.push([px[i], px[i + 1], px[i + 2]]);
-  };
-  for (let x = 0; x < w; x += 2) for (let b = 0; b < band; b += 2) { samplesPush(x, b); samplesPush(x, h - 1 - b); }
-  for (let y = 0; y < h; y += 2) for (let b = 0; b < band; b += 2) { samplesPush(b, y); samplesPush(w - 1 - b, y); }
-  const bg = bgClusters(samples, 3);
-
-  const bgDist = (idx) => {
-    const i = idx * 4;
-    let best = Infinity;
-    for (const c of bg) {
-      const d = Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]);
-      if (d < best) best = d;
-    }
-    return best;
-  };
-
-  const mask = new Uint8Array(w * h).fill(1);   // 1 = 人物
-  const seen = new Uint8Array(w * h);
-  const stack = [];
-  for (let x = 0; x < w; x++) { stack.push(x, 0); stack.push(x, h - 1); }
-  for (let y = 0; y < h; y++) { stack.push(0, y); stack.push(w - 1, y); }
-
-  const TOL = 78, EDGE_STOP = 90;
-  while (stack.length) {
-    const y = stack.pop(), x = stack.pop();
-    if (x < 0 || y < 0 || x >= w || y >= h) continue;
-    const idx = y * w + x;
-    if (seen[idx]) continue;
-    seen[idx] = 1;
-    if (bgDist(idx) > TOL) continue;
-    if (edge[idx] > EDGE_STOP) continue;      // 强边缘挡住，避免吃进衣服
-    mask[idx] = 0;
-    stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
-  }
-
-  // 只保留最大连通块（人物），其余当作噪声/背景
-  const comp = new Int32Array(w * h).fill(-1);
-  const sizes = [];
-  for (let i = 0; i < w * h; i++) {
-    if (!mask[i] || comp[i] >= 0) continue;
-    const id = sizes.length;
-    let n = 0;
-    const q = [i];
-    comp[i] = id;
-    while (q.length) {
-      const cur = q.pop(); n++;
-      const cx = cur % w, cy = (cur / w) | 0;
-      const nb = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
-      for (const [nx, ny] of nb) {
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const ni = ny * w + nx;
-        if (!mask[ni] || comp[ni] >= 0) continue;
-        comp[ni] = id;
-        q.push(ni);
-      }
-    }
-    sizes.push(n);
-  }
-  let keepId = -1, bestN = 0;
-  sizes.forEach((n, i) => { if (n > bestN) { bestN = n; keepId = i; } });
-  for (let i = 0; i < w * h; i++) mask[i] = comp[i] === keepId ? 1 : 0;
-
-  // 补洞：非人物且不和边界连通的部分补回人物
-  const outside = new Uint8Array(w * h);
-  const q2 = [];
-  for (let x = 0; x < w; x++) { q2.push(x, 0); q2.push(x, h - 1); }
-  for (let y = 0; y < h; y++) { q2.push(0, y); q2.push(w - 1, y); }
-  while (q2.length) {
-    const y = q2.pop(), x = q2.pop();
-    if (x < 0 || y < 0 || x >= w || y >= h) continue;
-    const idx = y * w + x;
-    if (outside[idx] || mask[idx]) continue;
-    outside[idx] = 1;
-    q2.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
-  }
-  for (let i = 0; i < w * h; i++) if (!mask[i] && !outside[i]) mask[i] = 1;
-
-  let kept = 0;
-  for (let i = 0; i < w * h; i++) if (mask[i]) kept++;
-  const ratio = kept / (w * h);
+  const { mask, ratio } = cutoutMaskFromPixels(px, w, h);
   const cutoutOk = ratio > 0.03 && ratio < 0.97;
 
-  // 应用 alpha + 羽化
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const idx = y * w + x, i = idx * 4;
@@ -195,7 +261,7 @@ export async function cutoutPhoto(file, { maxH = 720 } = {}) {
       if (x < w - 1 && !mask[idx + 1]) soft++;
       if (y > 0 && !mask[idx - w]) soft++;
       if (y < h - 1 && !mask[idx + w]) soft++;
-      px[i + 3] = soft >= 2 ? 120 : 255;
+      px[i + 3] = soft >= 2 ? 130 : 255;
     }
   }
   ctx.putImageData(data, 0, 0);

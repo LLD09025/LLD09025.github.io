@@ -401,13 +401,13 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
   background:rgba(77,255,195,.08);border:1px solid rgba(77,255,195,.28);text-decoration:none}
 .apk-link.on{display:flex}
 
-.back-home{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 10px);right:14px;
-  display:none;align-items:center;gap:3px;font-size:11px;color:var(--dim);text-decoration:none;
-  background:rgba(8,13,22,.72);border:1px solid var(--line);border-radius:999px;
-  padding:6px 11px 6px 7px;backdrop-filter:blur(8px)}
+.top-right{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:none}
+.back-home{display:none;align-items:center;gap:3px;font-size:10.5px;color:var(--dim);
+  text-decoration:none;background:rgba(8,13,22,.72);border:1px solid var(--line);
+  border-radius:999px;padding:5px 10px 5px 6px;white-space:nowrap}
 .back-home.on{display:inline-flex}
 .back-home .ic{width:12px;height:12px}
-.screen.game .back-home{display:none}
+
 
 .rt-row{margin-top:8px}
 .rt-open{width:100%;padding:9px;color:var(--warn);border-color:rgba(255,200,96,.3);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#05070d">
 <title>菜鸡耻辱</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=1.2">
 </head>
 <body>
 <svg style="display:none">
@@ -20,10 +20,6 @@
 </svg>
 
 <div id="app">
-  <a id="back-home" class="back-home" href="https://lld09025.github.io/">
-    <svg viewBox="0 0 24 24" class="ic"><path d="M15 5l-7 7 7 7"/></svg>爱偷懒的端
-  </a>
-
   <div class="aurora"><i></i><i></i><i></i></div>
 
   <!-- 首页 -->
@@ -33,7 +29,12 @@
         <div class="logo">菜鸡<span>耻辱</span></div>
         <div class="tagline">反王者荣耀 · 局域网照片乱斗</div>
       </div>
-      <div class="netbadge"><span class="dot bad" id="net-dot"></span><em>局域网</em></div>
+      <div class="top-right">
+        <div class="netbadge"><span class="dot bad" id="net-dot"></span><em>局域网</em></div>
+        <a id="back-home" class="back-home" href="https://lld09025.github.io/">
+          <svg viewBox="0 0 24 24" class="ic"><path d="M15 5l-7 7 7 7"/></svg>返回主站
+        </a>
+      </div>
     </header>
 
     <div class="hero card-box">
@@ -77,8 +78,8 @@
       <div class="step"><b>03</b><span>建房 → 朋友扫码进房 → 开打</span></div>
     </div>
     <a id="apk-link" class="apk-link"
-       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-1.1/caiji-1.1.apk">
-      下载 Android 版 · 105 KB · 离线也能玩
+       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-1.2/caiji-1.2.apk">
+      下载 Android 版 · 110 KB · 离线也能玩
     </a>
   </section>
 
@@ -192,6 +193,6 @@
 
   <div id="toast" class="toast"></div>
 </div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=1.2"></script>
 </body>
 </html>

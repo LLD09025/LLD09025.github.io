@@ -1,5 +1,5 @@
 {
-  "name": "DSH · 我的 AI 智能体",
+  "name": "DSH 1.1.0 · 我的 AI 智能体",
   "short_name": "DSH",
   "description": "一个输入框，把事说完。你自己的 AI 智能体，自带 Key，不经过任何服务器。",
   "start_url": "./dsh.html",

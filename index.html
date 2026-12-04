@@ -1,6 +1,23 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="no-js">
 <head>
+<script>
+/* 这一小块必须独立、且用最老语法：主脚本哪怕整段解析失败，这里也要能跑 */
+document.documentElement.className = 'js';
+(function () {
+  function rescue() {
+    document.documentElement.className = 'nojs';
+  }
+  /* 主脚本解析失败不会触发 window.onerror，所以只能靠超时兜底 */
+  setTimeout(function () {
+    try {
+      if (document.querySelectorAll('.reveal').length &&
+          document.querySelectorAll('.reveal.in').length === 0) rescue();
+    } catch (e) { rescue(); }
+  }, 2200);
+  window.addEventListener('error', rescue, true);
+})();
+</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>爱偷懒的端 · 16 岁的高中生，爱写小软件</title>
@@ -226,17 +243,17 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
 .btn-ghost:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2);transform:translate3d(var(--tx,0px),calc(var(--ty,0px) - 2px),0)}
 
 /* 入场动画 */
-.reveal{opacity:0;transform:translate3d(0,26px,0);
+.js .reveal{opacity:0;transform:translate3d(0,26px,0);
   transition:opacity .95s var(--ease-out),transform .95s var(--ease-out);
   transition-delay:calc(var(--i,0) * 80ms);will-change:opacity,transform}
-.reveal.in{opacity:1;transform:translate3d(0,0,0);will-change:auto}
+.js .reveal.in{opacity:1;transform:translate3d(0,0,0);will-change:auto}
 @media (max-width:820px){
-  .reveal{transform:translate3d(0,16px,0);transition-duration:.62s;transition-delay:calc(var(--i,0) * 55ms)}
+  .js .reveal{transform:translate3d(0,16px,0);transition-duration:.62s;transition-delay:calc(var(--i,0) * 55ms)}
 }
 
 /* 细线：从中间展开 */
-.hr{transform:scaleX(0);transform-origin:50%;transition:transform 1.3s var(--ease-out)}
-.hr.in{transform:scaleX(1)}
+.js .hr{transform:scaleX(0);transform-origin:50%;transition:transform 1.3s var(--ease-out)}
+.js .hr.in{transform:scaleX(1)}
 
 /* ============================================================
    6. Hero
@@ -669,6 +686,11 @@ footer .flinks a:hover{color:var(--ink)}
 .reply-status .rs-sub{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.02em}
 @media (max-width:640px){.reply-status{font-size:12px;padding:8px 14px;gap:7px}}
 
+
+/* JS 没跑起来时，内容也必须看得见 —— 不能整页黑 */
+.nojs .reveal{opacity:1!important;transform:none!important;transition:none!important}
+.nojs .hr,.nojs .reveal-line{transform:none!important;transition:none!important}
+
 </style>
 
 <!-- 分享卡片 -->
@@ -722,6 +744,10 @@ footer .flinks a:hover{color:var(--ink)}
   ]
 }
 </script>
+<noscript><style>
+  .reveal,.hr,.reveal-line{opacity:1!important;transform:none!important;filter:none!important}
+  .scroll-hint,.merit,.spot,.cur,.cur-ring,#progress{display:none!important}
+</style></noscript>
 </head>
 <body>
 
@@ -1708,7 +1734,8 @@ function showToast(msg) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
 }
 
-document.getElementById('shareSite')?.addEventListener('click', async () => {
+var _shareSiteEl = document.getElementById('shareSite');
+if (_shareSiteEl) _shareSiteEl.addEventListener('click', async () => {
   const data = { title: '爱偷懒的端 · 16 岁的高中生，爱写小软件', url: location.origin + '/' , text: '一个 16 岁高中生自己做的网站，免费小软件和原创小说。' };
   try {
     if (navigator.share) { await navigator.share(data); return; }
@@ -2008,7 +2035,7 @@ function putVal(id, n) {
       document.head.appendChild(sc);
     });
     if (r && typeof r.site_pv === 'number') {
-      setViews(r.site_pv, r.site_uv ?? 0);
+      setViews(r.site_pv, r.site_uv == null ? 0 : r.site_uv);
       return;
     }
   } catch (e) { /* 落到兜底 */ }
@@ -2212,7 +2239,7 @@ function putVal(id, n) {
     if (n === 100) showToast('一百次功德，够换一天假期了（并不能）。');
   });
 
-  muteBtn?.addEventListener('click', () => {
+  if (muteBtn) muteBtn.addEventListener('click', () => {
     sound = !sound;
     muteBtn.setAttribute('aria-pressed', String(sound));
     showToast(sound ? '木鱼声音开了' : '木鱼静音了，功德照算');
@@ -2377,6 +2404,7 @@ try {
     sub.textContent = daysToSat === 1 ? '还有 1 天到周末' : `还有 ${daysToSat} 天到周末`;
   }
 })();
+
 
 document.getElementById('year').textContent = new Date().getFullYear();
 

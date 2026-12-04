@@ -1,5 +1,5 @@
 {
-  "total": 74,
+  "total": 87,
   "assets": [
     {
       "name": "xiaoyu-32.4-share.apk",
@@ -50,6 +50,42 @@
       "count": 4
     },
     {
+      "name": "dsh-1.0.0.apk",
+      "tag": "apk-dsh-1.0.0",
+      "size": 116431,
+      "count": 3
+    },
+    {
+      "name": "caiji-1.3.apk",
+      "tag": "apk-caiji-1.3",
+      "size": 112010,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.2.apk",
+      "tag": "apk-caiji-1.2",
+      "size": 107914,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.1.apk",
+      "tag": "apk-caiji-1.1",
+      "size": 107914,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.0.apk",
+      "tag": "apk-caiji-1.0",
+      "size": 95626,
+      "count": 2
+    },
+    {
+      "name": "backsmith-2.2.0.apk",
+      "tag": "apk-backsmith-2.2.0",
+      "size": 15702357,
+      "count": 2
+    },
+    {
       "name": "backsmith-2.0.0.apk",
       "tag": "apk-backsmith-2.0.0",
       "size": 17143350,
@@ -74,5 +110,5 @@
       "count": 1
     }
   ],
-  "updated": "2026-12-04T07:50:15+00:00"
+  "updated": "2026-12-04T13:43:07+00:00"
 }

@@ -40,13 +40,13 @@
       <span class="eyebrow">软件 · Android · 背屏</span>
       <h1>背面工坊 Backsmith</h1>
       <div class="meta">
-        <span>v2.2.0</span><span>需要 Shizuku</span><span>16 MB</span><span>MIT 开源</span><span>2026-12-04 更新</span>
+        <span>v2.2.1</span><span>需要 Shizuku</span><span>16 MB</span><span>MIT 开源</span><span>2026-12-04 更新</span>
       </div>
     </div>
   </div>
 
   <div class="actions">
-    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-backsmith-2.2.0/backsmith-2.2.0.apk" download>
+    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-backsmith-2.2.1/backsmith-2.2.1.apk" download>
       下载安装包（16 MB）
       <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
     </a>
@@ -173,9 +173,27 @@
   </section>
 
   <section>
-    <h2><span class="n">06</span>更新记录</h2>
+    <h2><span class="n">06</span>它不会把你的背屏搞坏</h2>
+    <div class="notice" style="border-left-color:#22D3EE;background:rgba(34,211,238,.06)">
+      <b>这类工具最大的风险是跟系统抢同一块副屏。</b>这一版加了几道硬保险：
+    </div>
+    <ul class="feats">
+      <li><i></i><span><strong>默认全关</strong>：装完什么都不做，五个功能都要你自己打开</span></li>
+      <li><i></i><span><strong>兼容模式默认开</strong>：不长期占用副屏，小米自带的相机、萌宠、支付码、副屏锁屏照常用</span></li>
+      <li><i></i><span><strong>接手前先自检</strong>：确认小米自己的副屏程序 <code>com.xiaomi.subscreencenter</code> 是启用的；没启用就先恢复，绝不顶上去抢</span></li>
+      <li><i></i><span><strong>收尾必还原</strong>：关功能、退出、被杀之后，DPI / 方向 / 亮屏时长回到小米原值，副屏界面也拉回前台</span></li>
+      <li><i></i><span><strong>重启与重连自检</strong>：手机重启、Shizuku 重新连上时各查一次，万一上次留下坏状态会自动修好</span></li>
+      <li><i></i><span><strong>一键还原</strong>：进阶页顶部「全部关闭并还原」，一步全关并交还系统设置</span></li>
+    </ul>
+    <p style="opacity:.75;font-size:14px">
+      仍然建议：不想用了先点「全部关闭并还原」再卸载；任何第三方副屏工具（包括本项目与 MRSS 这类抢屏工具）同时装多个都可能互相冲突。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">07</span>更新记录</h2>
     <ul class="log">
-      <li><time>12-04</time><span>v2.2.0 重做界面：一页只有四个大开关，参数收进「更多设置」；新增兼容模式（默认开，不跟小米自带的相机、萌宠抢背屏）和「全部关闭并还原」；默认全部关闭，装完什么都不做</span></li>
+      <li><time>12-04</time><span>v2.2.1 安全修复：一页只有四个大开关，参数收进「更多设置」；新增兼容模式（默认开，不跟小米自带的相机、萌宠抢背屏）和「全部关闭并还原」；默认全部关闭，装完什么都不做</span></li>
       <li><time>11-29</time><span>v2.0.1 中文版：界面与设置项全部中文化，新装时先检查 Shizuku 状态并给出提示；五个功能各自独立开关</span></li>
       <li><time>11-29</time><span>v2.0.0 整理上游更新：通知跟随锁屏显示策略（免打扰、工作类通知正文）、图库随机不重复、坏图自动跳过、锁屏后背屏投放的应用自动回主屏</span></li>
       <li><time>11-20</time><span>跟进上游 v2.0 系列，同步壁纸平移、文件夹轮播、充电动画</span></li>

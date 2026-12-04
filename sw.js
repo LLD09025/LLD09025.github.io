@@ -6,7 +6,7 @@
  *   - 图片 / 字体 / txt 走「先缓存、后台更新」，最快
  *   - 每次改版把 VERSION 改一下就自动清旧缓存
  */
-const VERSION = 'lld-9084e4bb';
+const VERSION = 'lld-2bc0d0ed';
 const STATIC_CACHE = VERSION + '-static';
 const PAGE_CACHE = VERSION + '-pages';
 
@@ -30,6 +30,8 @@ const PRECACHE = [
   'downloads/moyu-timer.html',
   'downloads/word-count.html',
   'downloads/goutoujunshi.html',
+  'downloads/dsh.html',
+  'downloads/dsh.webmanifest',
   'downloads/moyu-timer.webmanifest',
   'downloads/word-count.webmanifest',
   'downloads/goutoujunshi.webmanifest',

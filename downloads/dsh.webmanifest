@@ -1,0 +1,16 @@
+{
+  "name": "DSH · 我的 AI 智能体",
+  "short_name": "DSH",
+  "description": "一个输入框，把事说完。你自己的 AI 智能体，自带 Key，不经过任何服务器。",
+  "start_url": "./dsh.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08080b",
+  "theme_color": "#08080b",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "../assets/icons/dsh-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "../assets/icons/dsh-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

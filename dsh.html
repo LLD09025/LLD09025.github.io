@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>DSH 破·三件套 · 爱偷懒的端</title>
+<meta name="description" content="三个给 DeepSeek Harness 用的本地插件：会话瘦身、全库检索导出、内存与冷启动体检。零依赖、只读本机、可回滚。非官方。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="DSH 破·三件套" />
+<meta property="og:description" content="会话瘦身 / 全库检索 / 体检诊断——三个零依赖的 DSH 本地插件。" />
+<link rel="icon" href="assets/favicon.png" />
+<link rel="stylesheet" href="assets/tool.css" />
+<style>
+  .grid3{display:grid;gap:14px;grid-template-columns:1fr}
+  @media(min-width:760px){.grid3{grid-template-columns:repeat(3,1fr)}}
+  .card{border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:18px;background:rgba(255,255,255,.025)}
+  .card h3{margin:0 0 6px;font-size:17px;font-weight:600;letter-spacing:-.01em}
+  .card .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.42);display:block;margin-bottom:10px}
+  .card p{margin:0 0 10px;color:rgba(255,255,255,.66);font-size:14px;line-height:1.6}
+  .card code{font-size:12px}
+  .meta2{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;color:rgba(255,255,255,.45)}
+  .meta2 span{border:1px solid rgba(255,255,255,.10);border-radius:999px;padding:2px 9px}
+  pre{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;overflow-x:auto;font-size:12.5px;line-height:1.65}
+  pre code{background:none;padding:0}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+  th{color:rgba(255,255,255,.5);font-weight:500;font-size:12px;letter-spacing:.06em}
+  .warn{border-left:3px solid #d98b3a;padding:12px 14px;background:rgba(217,139,58,.07);border-radius:0 10px 10px 0;font-size:13.5px;line-height:1.7;margin:14px 0}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <div class="h1-wrap">
+      <span class="eyebrow">工具 · DeepSeek Harness · 本地插件</span>
+      <h1>DSH 破·三件套</h1>
+      <div class="meta">
+        <span>v1.0.2</span><span>零运行时依赖</span><span>只读本机</span><span>可卸载</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="#install">
+      怎么装
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#legal">
+      条款与免责
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <div class="notice">
+      <b>先说清楚：</b>这不是 DeepSeek 官方插件，与深度求索、DSH 项目没有任何隶属、
+      赞助或背书关系。它们是我给自己写的三个小工具，跑在<strong>你自己的</strong>
+      机器和<strong>你自己的</strong>会话数据上，不发网络请求、不上传任何东西。
+      三个包都不署名、不含任何第三方代码。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">01</span>三个东西分别是干什么的</h2>
+    <div class="grid3">
+      <div class="card">
+        <span class="tag">破·熵</span>
+        <h3>dsh-entropy</h3>
+        <p>会话台账与瘦身。算清楚每个会话解压后多大、思考链占多少、工具输出占多少，然后把老轮次的思考链丢掉、超长工具输出截断。</p>
+        <p><code>entropy_scan</code> · <code>entropy_slim</code></p>
+        <div class="meta2"><span>实测省 46%</span><span>默认只算不写</span></div>
+      </div>
+      <div class="card">
+        <span class="tag">破·档</span>
+        <h3>dsh-ransack</h3>
+        <p>所有历史会话的全文/正则检索。跨会话找"上次那个 IP""那句提示词"，或者把整个会话摊平成 markdown 导出。</p>
+        <p><code>ransack_search</code> · <code>ransack_export</code></p>
+        <div class="meta2"><span>支持正则</span><span>导出 md</span></div>
+      </div>
+      <div class="card">
+        <span class="tag">破·诊</span>
+        <h3>dsh-triage-yg</h3>
+        <p>内存体检与冷启动检查。看哪个 node 进程吃了最多内存、会话目录占多少，以及在重启前发现 profile 里会炸的结构问题。</p>
+        <p><code>mem_snapshot</code> · <code>boot_check</code></p>
+        <div class="meta2"><span>只读</span><span>不杀进程</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2><span class="n">02</span>怎么装</h2>
+    <p>环境要求：<strong>Node ≥ 22.15</strong>（会话文件是 zstd 多帧，低版本没有 <code>zlib.zstdDecompressSync</code>）、
+      <code>DSH ≥ 0.2.1-rc.1 且 &lt; 0.3.0</code>。版本不匹配时清单里的 <code>engines</code> 会拦住安装，
+      而不是等它崩在 <code>apply()</code>。</p>
+
+    <p>先下载三个包到 profile 目录：</p>
+    <pre><code>cd /root/.dsh/profiles/web
+curl -LO https://lld09025.github.io/downloads/dsh/dsh-entropy-1.0.2.tgz
+curl -LO https://lld09025.github.io/downloads/dsh/dsh-ransack-1.0.2.tgz
+curl -LO https://lld09025.github.io/downloads/dsh/dsh-triage-yg-1.0.2.tgz</code></pre>
+
+    <p>然后手工解包（<strong>不要</strong>用 <code>npm install</code>：profile 里通常已经有
+      <code>github:</code> 依赖，npm 会重解整棵树并联网）：</p>
+    <pre><code>for n in dsh-entropy dsh-ransack dsh-triage-yg; do
+  rm -rf node_modules/$n &amp;&amp; mkdir -p node_modules/$n
+  tar xzf $n-1.0.2.tgz -C node_modules/$n --strip-components=1
+done</code></pre>
+
+    <p>让 DSH 认识它们 —— 两处都要改，缺一个就不生效：</p>
+    <pre><code># 1) package.json → dsh.profile.bundles 里加三个名字
+# 2) cordis.patch.yml 里加对应的 insert（id 必须等于 index.js 里的 export const name）
+
+- insert:
+    - id: dsh-entropy
+      name: dsh-entropy
+    - id: dsh-ransack
+      name: dsh-ransack
+    - id: dsh-triage-yg
+      name: dsh-triage-yg</code></pre>
+
+    <div class="warn">
+      <strong>改完不会自动热载。</strong>DSH 不监听 <code>node_modules</code> 的变化，
+      这三条在插件面板里是 <code>unaddressable</code>（面板开关对它们无效）。
+      让改动生效的办法是<strong>在 profile 的 <code>cordis.patch.yml</code> 末尾加一行注释</strong>
+      （任何字节变化都行），触发整棵插件树重载；或者重启 DSH。
+    </div>
+
+    <p>卸载就是反过来：删 <code>node_modules/&lt;name&gt;</code>，删 <code>bundles</code> 里的那一项，
+      删 patch 里的 <code>insert</code> 条目。没有注册表、没有后台进程、没有残留配置。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span>工具一览</h2>
+    <table>
+      <tr><th>工具</th><th>参数要点</th><th>会不会动我的文件</th></tr>
+      <tr>
+        <td><code>entropy_scan</code></td>
+        <td>按压缩体积排序列出会话：解压体积、事件数、思考链字符、工具输出字符、占比</td>
+        <td>只读</td>
+      </tr>
+      <tr>
+        <td><code>entropy_slim</code></td>
+        <td><code>mode=dry</code>（默认，只算）或 <code>apply</code>（真写）；<code>keepLastTurns</code>、<code>keepToolChars</code>、<code>dropReasoning</code>、<code>summaryKeepChars</code>、<code>stripHeaders</code></td>
+        <td><code>apply</code> 会写，但先落 <code>.bak-entropy-&lt;epoch&gt;</code>，原子替换，逐行回验</td>
+      </tr>
+      <tr>
+        <td><code>ransack_search</code></td>
+        <td><code>q</code>、<code>regex</code>、<code>context</code>、<code>limit</code>、<code>session</code></td>
+        <td>只读</td>
+      </tr>
+      <tr>
+        <td><code>ransack_export</code></td>
+        <td><code>target</code>、<code>out</code>、<code>includeReasoning</code>、<code>maxChars</code></td>
+        <td>只写你指定的导出文件</td>
+      </tr>
+      <tr>
+        <td><code>mem_snapshot</code></td>
+        <td><code>trace</code>、<code>trend</code>：进程 RSS/峰值、会话与插件目录体积、历史重启记录</td>
+        <td>只读（<code>trace=true</code> 会往 <code>/sdcard/.dsh-phone/mem-trace.jsonl</code> 追加一行）</td>
+      </tr>
+      <tr>
+        <td><code>boot_check</code></td>
+        <td><code>profile</code>、<code>logLines</code>：patch 语法、bundle 实体、tgz 版本、id↔name 配对、启动日志报错</td>
+        <td>只读</td>
+      </tr>
+    </table>
+    <p style="margin-top:14px">
+      路径全部可以用环境变量覆盖：<code>DSH_HUD_DIR</code>、<code>DSH_SESSION_ROOT</code>、
+      <code>DSH_EXPORT_DIR</code>、<code>DSH_PROFILE_DIR</code>、<code>DSH_HOME</code>。
+      默认从 <code>os.homedir()</code> 推导，换宿主不会炸。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>为什么工具名是 <code>ransack_*</code></h2>
+    <p>本来叫 <code>session_search</code> / <code>session_export</code>，和内核
+      <code>@deepseek-ai/dsh-tool-session-query</code> 里的工具撞名。
+      DSH 的注册器遇到重名会<strong>直接抛错</strong>（<code>tool "x" is already registered</code>），
+      所以谁后加载谁整个插件挂掉。改成 <code>ransack_</code> 前缀后就不会再撞。</p>
+    <p>同理，包名 <code>dsh-triage</code> 在 npm 上已被别人占用（一个同领域项目），
+      所以这三个里它叫 <code>dsh-triage-yg</code> —— 每个包都先查过重名。</p>
+  </section>
+
+  <section id="legal">
+    <h2><span class="n">05</span>条款与免责</h2>
+    <div class="notice">
+      <b>适用边界：</b>仅限用于<strong>你拥有或已获授权的</strong>设备、账号与数据。
+      严禁用于未授权的第三方系统，严禁用于绕过他人的付费授权、会员权益或技术保护措施。
+      违反任一条，使用许可自动终止。
+    </div>
+    <div class="warn">
+      本软件按「原样」提供，<strong>不附任何担保</strong>。因使用造成的任何损失
+      （数据丢失、系统损坏、业务中断、第三方索赔）由使用者自行承担；
+      使用者并同意就第三方索赔对发布方进行赔偿并使其免受损害。
+      在法律允许的最大范围内，发布方的累计赔偿责任为零。
+    </div>
+    <p>三份完整条款（与每个包里的一致）：</p>
+    <ul>
+      <li><a href="downloads/dsh/dsh-entropy-DISCLAIMER.md">dsh-entropy 免责声明</a></li>
+      <li><a href="downloads/dsh/dsh-ransack-DISCLAIMER.md">dsh-ransack 免责声明</a></li>
+      <li><a href="downloads/dsh/dsh-triage-yg-DISCLAIMER.md">dsh-triage-yg 免责声明</a></li>
+      <li><a href="legal.html">本站统一的使用条款与隐私政策</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>下载</h2>
+    <ul class="feats">
+      <li><a href="downloads/dsh/dsh-entropy-1.0.2.tgz">dsh-entropy-1.0.2.tgz</a>　<span style="color:rgba(255,255,255,.4)">15 KB · 破·熵</span></li>
+      <li><a href="downloads/dsh/dsh-ransack-1.0.2.tgz">dsh-ransack-1.0.2.tgz</a>　<span style="color:rgba(255,255,255,.4)">12 KB · 破·档</span></li>
+      <li><a href="downloads/dsh/dsh-triage-yg-1.0.2.tgz">dsh-triage-yg-1.0.2.tgz</a>　<span style="color:rgba(255,255,255,.4)">14 KB · 破·诊</span></li>
+    </ul>
+    <p style="color:rgba(255,255,255,.45);font-size:13px">
+      校验：<code>sha256sum *.tgz</code> 对照下方值。
+    </p>
+    <pre id="sha"><code id="sha-body">计算中…</code></pre>
+  </section>
+</main>
+
+<script>
+(async function(){
+  const files=['dsh-entropy-1.0.2.tgz','dsh-ransack-1.0.2.tgz','dsh-triage-yg-1.0.2.tgz'];
+  const out=[];
+  for(const f of files){
+    try{
+      const buf=await (await fetch('downloads/dsh/'+f)).arrayBuffer();
+      const d=await crypto.subtle.digest('SHA-256',buf);
+      out.push(Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,'0')).join('')+'  '+f);
+    }catch(e){out.push('（无法读取 '+f+'）')}
+  }
+  document.getElementById('sha-body').textContent=out.join('\n');
+})();
+</script>
+</body>
+</html>

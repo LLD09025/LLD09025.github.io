@@ -1,5 +1,5 @@
 // 战斗渲染：立绘 + 顿帧、镜头冲击、粒子、刀光、飘字、闪光。
-const SPRITE_H = 232;
+const SPRITE_H = 196;
 const ELEMENT_COLORS = {
   fire: '#ff6b4a', water: '#4aa8ff', wind: '#5fe0a0', thunder: '#ffe066',
   earth: '#c9a06a', light: '#fff2b0', dark: '#b47aff',
@@ -51,7 +51,7 @@ export class BattleRenderer {
 
   setAvatars(list) {
     for (const p of list || []) {
-      const src = p.sprite || p.avatar;
+      const src = p.sprite || p.char?.sprite || p.avatar || p.char?.avatar;
       if (!src || this.images.has(p.id)) continue;
       const img = new Image();
       img.onload = () => { img.ready = true; };
@@ -155,14 +155,14 @@ export class BattleRenderer {
         break;
       }
       case 'heal': {
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 8; i++) {
           this.particles.push({ x: ev.x + rnd(-18, 18), y: ev.y - rnd(0, 20), vx: rnd(-14, 14), vy: rnd(-110, -45), ttl: rnd(0.4, 0.8), age: 0, size: rnd(2, 5), color: '#7dffb0', grav: 40, drag: 1.5, glow: true });
         }
         this.numbers.push({ x: ev.x, y: ev.y - 40, text: '+' + ev.amount, heal: true, age: 0, ttl: 0.8 });
         break;
       }
       case 'shield': case 'buff': {
-        this.rings.push({ x: ev.x, y: ev.y - 80, r0: 20, r1: 84, ttl: 0.45, age: 0, color: ev.type === 'shield' ? '#cfe6ff' : (ev.color || '#fff'), w: 4 });
+        this.rings.push({ x: ev.x, y: ev.y - 12, r0: 16, r1: 58, ttl: 0.45, age: 0, color: ev.type === 'shield' ? '#cfe6ff' : (ev.color || '#fff'), w: 3 });
         break;
       }
       case 'death': {
@@ -202,10 +202,35 @@ export class BattleRenderer {
     const shakeY = (Math.random() - 0.5) * this.shake;
     this.zoom = 1 + this.punch * 0.012;
 
-    const baseScale = Math.min(W / world.w, H / world.h);
-    const scale = baseScale * this.zoom;
-    const ox = (W - world.w * scale) / 2;
-    const oy = (H - world.h * scale) / 2;
+    // 视野：竖屏按高度铺满，镜头跟着自己
+    const me = snap.players.find(p => p.id === myId) || snap.players[0];
+    const meD = me ? this.disp.get(me.id) || me : { x: world.w / 2, y: world.h / 2 };
+    const viewH = Math.min(world.h, snap.mode === 'moba' ? 900 : 780);
+    const scale = (H / viewH) * this.zoom;
+    const viewW = W / scale;
+    let target = meD;
+    if (me && snap.mode !== 'moba') {
+      let best = null, bd = 1e9;
+      for (const o of snap.players) {
+        if (o.id === me.id || o.dead) continue;
+        const d = Math.hypot(o.x - meD.x, o.y - meD.y);
+        if (d < bd) { bd = d; best = o; }
+      }
+      if (best && bd < 520) {
+        const bD = this.disp.get(best.id) || best;
+        const k = 0.22 * (1 - bd / 520);
+        target = { x: meD.x * (1 - k) + bD.x * k, y: meD.y * (1 - k) + bD.y * k };
+      }
+    }
+    if (!this.cam) this.cam = { x: target.x, y: target.y };
+    const ck = Math.min(1, dt * 6);
+    this.cam.x += (target.x - this.cam.x) * ck;
+    this.cam.y += (target.y - this.cam.y) * ck;
+    const halfW = viewW / 2, halfH = viewH / 2;
+    const camX = viewW >= world.w ? world.w / 2 : Math.max(halfW, Math.min(world.w - halfW, this.cam.x));
+    const camY = viewH >= world.h ? world.h / 2 : Math.max(halfH, Math.min(world.h - halfH, this.cam.y));
+    const ox = W / 2 - camX * scale;
+    const oy = H / 2 - camY * scale;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#05070d';
@@ -231,6 +256,7 @@ export class BattleRenderer {
     for (const p of players) this.drawPlayer(ctx, p, snap, myId);
     this.drawTrails(ctx);
     this.drawProjectiles(ctx, snap);
+    this.drawOffscreenMarkers(ctx, snap, myId, { camX, camY, scale, W, H });
     this.drawSlashes(ctx);
     this.drawParticles(ctx);
     this.drawRings(ctx);
@@ -583,13 +609,13 @@ export class BattleRenderer {
       ctx.globalAlpha = 0.35 * (1 - hitAge / 110);
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(d.x, d.y - 95, 44, 95, 0, 0, Math.PI * 2);
+      ctx.ellipse(d.x, d.y - 80, 38, 80, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
     // 名字 + 血条 + 能量
-    const bw = 92, by = d.y - SPRITE_H - 38;
+    const bw = 82, by = d.y - SPRITE_H - 30;
     ctx.textAlign = 'center';
     ctx.font = '700 14px system-ui';
     const nameW = Math.min(120, ctx.measureText(p.name).width + 20);
@@ -642,6 +668,10 @@ export class BattleRenderer {
   }
 
   drawAbstract(ctx, img, d, p, prof, t) {
+    const ratio = p.bodyRatio || 2.2;
+    if (ratio < 2.45) {
+      return this.drawStandee(ctx, img, d, p, prof, t);
+    }
     const h = SPRITE_H;
     const w = h * (img.width / img.height) * prof.stretchW;
     const hit = performance.now() - (this.hitAt.get(p.id) || -9999);
@@ -678,6 +708,107 @@ export class BattleRenderer {
     ctx.restore();
   }
 
+  // 照片立牌：半身照当棋子，任何构图都不违和
+  drawStandee(ctx, img, d, p, prof, t) {
+    const fw = 106, fh = 136;
+    const hit = performance.now() - (this.hitAt.get(p.id) || -9999);
+    const hitK = hit < 200 ? 1 - hit / 200 : 0;
+    const bob = Math.sin(t * 2.4 + prof.seed) * 3;
+    const tilt = Math.sin(t * prof.wobbleFreq * 0.6 + prof.seed) * prof.wobbleAmp * 0.8;
+    const el = ELEMENT_COLORS[p.element] || '#ffffff';
+    const y = d.y - 8 + bob;
+
+    ctx.save();
+    ctx.translate(d.x, y);
+    ctx.scale(p.face < 0 ? -1 : 1, 1);
+    ctx.rotate(tilt + hitK * 0.1);
+
+    // 底座光
+    const bg = ctx.createRadialGradient(0, 6, 4, 0, 6, fw * 0.95);
+    bg.addColorStop(0, hexA(el, 0.4));
+    bg.addColorStop(1, hexA(el, 0));
+    ctx.fillStyle = bg;
+    ctx.fillRect(-fw, -20, fw * 2, 70);
+
+    // 立牌支柱
+    ctx.beginPath();
+    ctx.moveTo(-16, 4); ctx.lineTo(16, 4); ctx.lineTo(6, -fh + 26); ctx.lineTo(-6, -fh + 26);
+    ctx.closePath();
+    ctx.fillStyle = hexA(el, 0.35);
+    ctx.fill();
+
+    // 相框
+    const top = -fh;
+    ctx.save();
+    ctx.shadowColor = hexA(el, 0.5 + prof.chaos * 0.3);
+    ctx.shadowBlur = 16;
+    roundRect(ctx, -fw / 2, top, fw, fh, 18);
+    ctx.fillStyle = 'rgba(8,12,20,0.94)';
+    ctx.fill();
+    ctx.restore();
+
+    // 照片（cover 裁进相框）
+    ctx.save();
+    roundRect(ctx, -fw / 2 + 5, top + 5, fw - 10, fh - 10, 14);
+    ctx.clip();
+    const s = Math.max((fw - 10) / img.width, (fh - 10) / img.height) * 1.02;
+    const dw = img.width * s, dh = img.height * s;
+    ctx.drawImage(img, -(dw / 2), top + fh / 2 - dh / 2, dw, dh);
+    // 底部渐隐
+    const fade = ctx.createLinearGradient(0, top + fh * 0.55, 0, top + fh);
+    fade.addColorStop(0, 'rgba(8,12,20,0)');
+    fade.addColorStop(1, 'rgba(8,12,20,0.85)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(-fw / 2, top + fh * 0.5, fw, fh * 0.5);
+    ctx.restore();
+
+    // 边框
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = hexA(el, 0.95);
+    roundRect(ctx, -fw / 2, top, fw, fh, 18);
+    ctx.stroke();
+
+    // 受击白闪
+    if (hitK > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = hitK * 0.5;
+      roundRect(ctx, -fw / 2, top, fw, fh, 18);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // 屏幕外的敌人：边缘箭头
+  drawOffscreenMarkers(ctx, snap, myId, cam) {
+    const { camX, camY, scale, W, H } = cam;
+    for (const p of snap.players) {
+      if (p.dead || p.id === myId) continue;
+      const sx = (p.x - camX) * scale + W / 2;
+      const sy = (p.y - camY) * scale + H / 2;
+      const pad = 60;
+      if (sx > pad && sx < W - pad && sy > pad && sy < H - pad) continue;
+      const dx = sx - W / 2, dy = sy - H / 2;
+      const ang = Math.atan2(dy, dx);
+      const rad = Math.min(W, H) * 0.42;
+      const ax = W / 2 + Math.cos(ang) * rad, ay = H / 2 + Math.sin(ang) * rad;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.translate(ax, ay);
+      ctx.rotate(ang);
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11);
+      ctx.closePath();
+      ctx.fillStyle = snap.mode === 'arena' || snap.mode === 'moba'
+        ? (p.team === 0 ? '#5aa8ff' : '#ff6e78') : '#ff9a8b';
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   drawTrails(ctx) {
     for (const [, arr] of this.trails) {
       if (arr.length < 2) continue;
@@ -698,17 +829,17 @@ export class BattleRenderer {
   drawProjectiles(ctx, snap) {
     for (const pr of snap.projectiles || []) {
       const c = pr.color || '#fff';
-      const g = ctx.createRadialGradient(pr.x, pr.y, 0, pr.x, pr.y, pr.r * 3.4);
-      g.addColorStop(0, hexA(c, 0.9));
-      g.addColorStop(0.4, hexA(c, 0.45));
+      const g = ctx.createRadialGradient(pr.x, pr.y, 0, pr.x, pr.y, pr.r * 2.1);
+      g.addColorStop(0, hexA(c, 0.95));
+      g.addColorStop(0.5, hexA(c, 0.4));
       g.addColorStop(1, hexA(c, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(pr.x, pr.y, pr.r * 3.4, 0, Math.PI * 2);
+      ctx.arc(pr.x, pr.y, pr.r * 2.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff';
+      ctx.arc(pr.x, pr.y, pr.r * 0.85, 0, Math.PI * 2);
+      ctx.fillStyle = hexA('#ffffff', 0.9);
       ctx.fill();
     }
   }
@@ -780,13 +911,13 @@ export class BattleRenderer {
   drawNumbers(ctx) {
     for (const n of this.numbers) {
       const k = n.age / n.ttl;
-      const pop = k < 0.18 ? 0.6 + (k / 0.18) * 0.7 : 1.3 - Math.min(0.3, (k - 0.18) * 0.6);
+      const pop = k < 0.18 ? 0.7 + (k / 0.18) * 0.4 : 1.1 - Math.min(0.15, (k - 0.18) * 0.3);
       ctx.save();
       ctx.globalAlpha = k < 0.7 ? 1 : (1 - (k - 0.7) / 0.3);
       ctx.translate(n.x + (n.crit ? 0 : 0), n.y - 40 - easeOut(k) * 54);
       ctx.scale(pop, pop);
       ctx.textAlign = 'center';
-      const size = n.crit ? 34 : n.heal ? 22 : 24;
+      const size = n.crit ? 21 : n.heal ? 15 : 16;
       ctx.font = `900 ${size}px system-ui`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(3,6,12,0.85)';

@@ -212,6 +212,7 @@ export function compileCharacter(char) {
     hairColor: char.hairColor || '#1b1d26',
     skinColor: char.skinColor || '#e6b98f',
     chaos: Math.max(0, Math.min(1, (char.chaos ?? 65) / 100)),
+    bodyRatio: char.bodyRatio || 2.2,
   };
   return c;
 }

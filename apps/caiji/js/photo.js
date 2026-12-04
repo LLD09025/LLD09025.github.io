@@ -454,10 +454,11 @@ export async function processPhoto(file, { chaos = 0.65 } = {}) {
   const sp = makeSprites(cut.src, chaos);
   const art = makeCharacterArt(cut.src);
   return {
+    face: art.face,
+    bodyColor: art.bodyColor, hairColor: art.hairColor, skinColor: art.skinColor,
     ...cut,
+    sprite: sp.sprite,          // 游戏里的角色立绘（完整人物）
     avatar: sp.avatar,          // 卡牌/头像用原图
-    face: art.face,             // 通用模型的脸
-    sprite: art.face,           // 兼容：渲染器从 sprite 取脸
     bodyColor: art.bodyColor,
     hairColor: art.hairColor,
     skinColor: art.skinColor,

@@ -254,7 +254,7 @@ function saveChar() {
   const char = {
     name: b.name.trim().slice(0, 12), element: b.element, stats: { ...b.stats },
     skills: [...b.skills], sprite: S.photo?.sprite || null, avatar: S.photo?.avatar || null,
-    chaos: b.chaos,
+    chaos: b.chaos, bodyRatio: S.photo?.bodyRatio || 2.2,
   };
   S.char = compileCharacter({ ...char, id: S.id || 'me' });
   localStorage.setItem('cc_char', JSON.stringify(char));
@@ -489,7 +489,7 @@ function startSolo(mode) {
   const mine = S.char || compileCharacter({
     id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
     chaos: S.build.chaos, stats: S.build.stats, skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
-    sprite: S.photo?.sprite, avatar: S.photo?.avatar,
+    sprite: S.photo?.sprite, avatar: S.photo?.avatar, bodyRatio: S.photo?.bodyRatio || 2.2,
   });
   const ai = randomAiChar();
   S.local = createMatch({
@@ -499,8 +499,8 @@ function startSolo(mode) {
   S.localId = 'me';
   S.acc = 0;
   startGame({ mode, local: true, roster: [
-    { id: 'me', name: mine.name, char: { avatar: mine.avatar, sprite: mine.sprite } },
-    { id: 'ai', name: ai.name, char: { avatar: ai.avatar, sprite: ai.sprite } },
+    { id: 'me', name: mine.name, sprite: mine.sprite, avatar: mine.avatar },
+    { id: 'ai', name: ai.name, sprite: ai.sprite, avatar: ai.avatar },
   ] });
 }
 
@@ -510,7 +510,7 @@ function startSoloCard() {
     id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
     chaos: S.build.chaos, stats: S.build.stats,
     skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
-    sprite: S.photo?.sprite, avatar: S.photo?.avatar,
+    sprite: S.photo?.sprite, avatar: S.photo?.avatar, bodyRatio: S.photo?.bodyRatio || 2.2,
   });
   const ai = randomAiChar();
   S.local = createMatch({ mode: 'card', seed: Date.now(),
@@ -518,8 +518,8 @@ function startSoloCard() {
   S.localId = 'me';
   S.cardAcc = 0;
   startGame({ mode: 'card', local: true, roster: [
-    { id: 'me', name: mine.name, char: { avatar: mine.avatar } },
-    { id: 'ai', name: ai.name, char: { avatar: ai.avatar } },
+    { id: 'me', name: mine.name, sprite: mine.sprite, avatar: mine.avatar },
+    { id: 'ai', name: ai.name, sprite: ai.sprite, avatar: ai.avatar },
   ] });
 }
 

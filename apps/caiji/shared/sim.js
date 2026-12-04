@@ -796,7 +796,7 @@ export function snapshot(state, viewerId = null) {
       stun: state.t < p.stunUntil || p.cc === 'stun',
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),
       avatar: p.avatar, sprite: p.sprite, invuln: state.t < p.invulnUntil,
-      chaos: p.char.chaos ?? 0.65,
+      chaos: p.char.chaos ?? 0.65, bodyRatio: p.char.bodyRatio || 2.2,
       bodyColor: p.char.bodyColor, hairColor: p.char.hairColor, skinColor: p.char.skinColor,
     })),
     projectiles: state.projectiles.map(pr => ({ id: pr.id, x: pr.x, y: pr.y, r: pr.r, color: pr.color, owner: pr.owner })),

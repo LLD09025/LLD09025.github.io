@@ -1,0 +1,818 @@
+// 《菜鸡耻辱》主程序：界面、角色创建、联机、战斗循环
+import {
+  STATS, SKILLS, SKILL_MAP, ELEMENTS, BUDGET, STAT_MIN, STAT_MAX, MAX_ACTIVE, MAX_PASSIVE,
+  validateBuild, skillCost, statCost, suggestElement, compileCharacter,
+} from '../shared/data.js';
+import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver } from '../shared/sim.js';
+import { processPhoto, makeSprites, simpleSprite } from './photo.js';
+import { BattleRenderer } from './render.js';
+import { sfx, unlockAudio } from './sfx.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const fmt = n => Math.round(n);
+
+const QP = new URLSearchParams(location.search);
+const SERVER = (() => {
+  const fromUrl = QP.get('server');
+  if (fromUrl) { try { localStorage.setItem('cc_server', fromUrl); } catch {} }
+  const s = fromUrl || localStorage.getItem('cc_server') || location.origin;
+  return String(s).replace(/\/+$/, '');
+})();
+// 公网静态站（GitHub Pages 之类）没有游戏服务器：允许单人练习，联机要另填地址
+const PUBLIC_SITE = (QP.get('server') || localStorage.getItem('cc_server'))
+  ? false
+  : /\.github\.io$/.test(location.hostname);
+
+const S = {
+  id: null, name: '', char: null, room: null, mode: 'fight',
+  ws: null, snap: null, prevSnap: null, inGame: false, renderer: null,
+  screen: 'home', photo: null, cardSel: null,
+  build: {
+    name: '', element: 'fire', chaos: 65,
+    stats: Object.fromEntries(STATS.map(s => [s.id, 5])),
+    skills: [],
+  },
+  keys: {}, joy: { active: false, x: 0, y: 0 }, pendingSkills: [],
+  local: null, localId: 'me', acc: 0,
+};
+
+// ---------------- 网络 ----------------
+function connect() {
+  const base = SERVER.replace(/^http/, 'ws');
+  const ws = new WebSocket(`${base}/ws`);
+  S.ws = ws;
+  ws.onopen = () => {
+    S.tries = 0;
+    $('#btn-srv')?.classList.remove('attention');
+    ws.send(JSON.stringify({ t: 'hello', name: S.name || '玩家' }));
+    if (S.char) ws.send(JSON.stringify({ t: 'char', char: S.char }));
+    if (S.room) ws.send(JSON.stringify({ t: 'join', code: S.room.code }));
+    setStatus(true);
+  };
+  ws.onclose = () => {
+    setStatus(false);
+    S.tries = (S.tries || 0) + 1;
+    if (S.tries === 3) {
+      toast('连不上服务器：点首页「服务器 改」，填房主手机上的地址');
+      $('#btn-srv')?.classList.add('attention');
+    }
+    setTimeout(connect, S.tries > 3 ? 4000 : 1500);
+  };
+  ws.onmessage = e => handle(JSON.parse(e.data));
+}
+function send(msg) { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify(msg)); }
+
+function setStatus(ok) {
+  const dot = $('#net-dot');
+  if (dot) { dot.className = 'dot ' + (ok ? 'ok' : 'bad'); dot.title = ok ? '已连接' : '断线重连中'; }
+}
+
+function handle(m) {
+  switch (m.t) {
+    case 'welcome': S.id = m.id; break;
+    case 'room':
+      S.room = m.room;
+      if (!m.room) { if (!S.inGame) showScreen('home'); break; }
+      if (!S.inGame) renderLobby();
+      break;
+    case 'begin': startGame(m); break;
+    case 'snap': onSnap(m.snap); break;
+    case 'over': showResult(m); break;
+    case 'error': toast(m.msg); break;
+    case 'chat': toast(`${m.from}: ${m.text}`); break;
+  }
+}
+
+// ---------------- 界面切换 ----------------
+function showScreen(name) {
+  S.screen = name;
+  for (const el of $$('.screen')) el.classList.toggle('on', el.id === 'screen-' + name);
+  if (name === 'home') renderHome();
+}
+
+// ---------------- 首页 ----------------
+function renderHome() {
+  const m = $('#home-mode');
+  m.innerHTML = '';
+  const modes = [
+    { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 闪避 · 对拼' },
+    { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-team', tags: '抢人头 · 先到 8 分' },
+    { id: 'card', name: '牌决', sub: '1v1 卡牌', icon: 'i-card', tags: '攻 · 闪 · 桃 + 技能卡' },
+  ];
+  for (const md of modes) {
+    const b = document.createElement('button');
+    b.className = 'mode-card' + (S.mode === md.id ? ' sel' : '');
+    b.innerHTML = `
+      <span class="m-ic"><svg><use href="#${md.icon}"/></svg></span>
+      <span class="m-name">${md.name}</span>
+      <span class="m-sub">${md.sub}</span>
+      <span class="m-tags">${md.tags}</span>`;
+    b.onclick = () => { S.mode = md.id; renderHome(); };
+    m.appendChild(b);
+  }
+  $('#home-char').textContent = S.char ? `${S.char.name} · ${ELEMENTS[S.char.element]?.name}` : '还没创建角色';
+  $('#home-char').className = 'charline ' + (S.char ? 'has' : '');
+}
+
+// ---------------- 角色创建 ----------------
+function renderCreator() {
+  const b = S.build;
+  $('#c-name').value = b.name || S.name || '';
+  renderElementChips();
+  renderStats();
+  renderSkillGrid();
+  updateBudget();
+  const chaos = S.build.chaos;
+  $('#c-preview-inner').innerHTML = S.photo
+    ? `<div class="pv-wrap" style="--tilt:${(0.5 + chaos / 22).toFixed(2)}deg;--sq:${(1 + chaos / 260).toFixed(3)};--dur:${(1.6 - chaos / 90).toFixed(2)}s">
+         <img class="pv" src="${S.photo.sprite}" alt="立绘">
+       </div>
+       <div class="hint">${S.photo.cutout ? '已自动抠图' : '背景复杂，保留原图'}</div>`
+    : `<div class="ph">📷<br>上传全身照<br><small>自动抠图 + 抽象滤镜</small></div>`;
+  $('#c-chaos').value = chaos;
+  $('#c-chaos-val').textContent = chaos;
+}
+
+function renderElementChips() {
+  const box = $('#c-elements');
+  box.innerHTML = '';
+  for (const [id, el] of Object.entries(ELEMENTS)) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (S.build.element === id ? ' sel' : '');
+    b.style.setProperty('--c', el.color);
+    b.innerHTML = `<b>${el.name}</b><small>${el.desc}</small>`;
+    b.onclick = () => { S.build.element = id; renderElementChips(); renderSkillGrid(); updateBudget(); };
+    box.appendChild(b);
+  }
+}
+
+function renderStats() {
+  const box = $('#c-stats');
+  box.innerHTML = '';
+  for (const st of STATS) {
+    const v = S.build.stats[st.id];
+    const row = document.createElement('div');
+    row.className = 'stat-row';
+    row.innerHTML = `
+      <div class="sl"><b>${st.name}</b><small>${st.desc}</small></div>
+      <input type="range" min="${STAT_MIN}" max="${STAT_MAX}" value="${v}">
+      <div class="sv">${v}<small>${Math.round(v * st.weight)}点</small></div>`;
+    row.querySelector('input').oninput = e => {
+      S.build.stats[st.id] = Number(e.target.value);
+      renderStats(); updateBudget();
+    };
+    box.appendChild(row);
+  }
+}
+
+function renderSkillGrid() {
+  const box = $('#c-skills');
+  box.innerHTML = '';
+  const used = S.build.skills;
+  const activeCount = used.filter(id => SKILL_MAP[id]?.type !== 'passive').length;
+  const passiveCount = used.filter(id => SKILL_MAP[id]?.type === 'passive').length;
+  $('#c-skill-count').textContent = `主动 ${activeCount}/${MAX_ACTIVE} · 被动 ${passiveCount}/${MAX_PASSIVE}`;
+
+  for (const sk of SKILLS) {
+    const on = used.includes(sk.id);
+    const cost = skillCost(sk, S.build.element);
+    const el = ELEMENTS[sk.element];
+    const b = document.createElement('button');
+    b.className = 'skill-card' + (on ? ' sel' : '') + (sk.type === 'passive' ? ' passive' : '');
+    b.style.setProperty('--c', el?.color || '#888');
+    const affordable = on || (sk.type === 'passive'
+      ? passiveCount < MAX_PASSIVE
+      : activeCount < MAX_ACTIVE);
+    b.innerHTML = `
+      <div class="sk-top"><span class="sk-el">${el?.name || ''}</span><b>${sk.name}</b>
+      <span class="sk-cost">${cost}点</span></div>
+      <div class="sk-desc">${sk.desc}</div>
+      <div class="sk-tags">${(sk.tags || []).map(t => `<i>${t}</i>`).join('')}</div>`;
+    b.onclick = () => {
+      if (on) S.build.skills = used.filter(id => id !== sk.id);
+      else if (affordable) S.build.skills.push(sk.id);
+      else { toast(sk.type === 'passive' ? '被动最多 2 个' : '主动最多 4 个'); return; }
+      renderSkillGrid(); updateBudget();
+    };
+    box.appendChild(b);
+  }
+}
+
+function updateBudget() {
+  const b = S.build;
+  b.name = $('#c-name').value.trim();
+  const v = validateBuild({ name: b.name, element: b.element, stats: b.stats, skills: b.skills });
+  const left = BUDGET - v.used;
+  $('#c-budget').innerHTML = `
+    <div class="budget-bar"><div style="width:${Math.min(100, v.used / BUDGET * 100)}%"></div></div>
+    <div class="budget-txt"><b class="${left < 0 ? 'bad' : 'good'}">${left}</b> / ${BUDGET} 点剩余</div>`;
+  $('#c-warn').innerHTML = [
+    ...v.errs.map(e => `<div class="w bad">✖ ${e}</div>`),
+    ...v.warns.map(w => `<div class="w warn">⚠ ${w}</div>`),
+  ].join('');
+  $('#c-save').disabled = !v.ok;
+  $('#c-save').textContent = v.ok ? '保存角色' : (v.errs[0] || '规则未满足');
+}
+
+async function onPhoto(file) {
+  if (!file) return;
+  if (file.size > 30 * 1024 * 1024) return toast('这张图太大了，换一张');
+  toast('处理照片中…');
+  if (!file) return;
+  toast('处理照片中…');
+  let r = null;
+  try {
+    r = await processPhoto(file, { chaos: S.build.chaos / 100 });
+  } catch (e) {
+    console.error('抠图失败', e);
+    try { r = await simpleSprite(file); } catch (e2) {
+      console.error('兜底也失败', e2);
+      return toast('这张图读不出来，换一张试试');
+    }
+  }
+  S.photo = r;
+  S.build.element = suggestElement(r.avgRgb, r.bodyRatio);
+  if (!S.build.name) {
+    S.build.name = S.name || '阿鸡';
+    const inp = $('#c-name'); if (inp) inp.value = S.build.name;
+  }
+  renderCreator();
+  toast(r.cutout ? '抠图完成，调抽象度看看' : '背景较复杂，已保留原图');
+}
+
+function saveChar() {
+  const b = S.build;
+  b.name = $('#c-name')?.value.trim() ?? b.name;
+  const v = validateBuild({ name: b.name, element: b.element, stats: b.stats, skills: b.skills });
+  if (!v.ok) return toast(v.errs[0]);
+  const char = {
+    name: b.name.trim().slice(0, 12), element: b.element, stats: { ...b.stats },
+    skills: [...b.skills], sprite: S.photo?.sprite || null, avatar: S.photo?.avatar || null,
+    chaos: b.chaos,
+  };
+  S.char = compileCharacter({ ...char, id: S.id || 'me' });
+  localStorage.setItem('cc_char', JSON.stringify(char));
+  send({ t: 'char', char });
+  toast('角色已保存');
+  showScreen(S.room ? 'lobby' : 'home');
+}
+
+// ---------------- 房间 ----------------
+function renderLobby() {
+  showScreen('lobby');
+  const r = S.room;
+  if (!r) return;
+  const modeName = { fight: '影斗 1v1', arena: '乱斗团战', card: '牌决 1v1' }[r.mode] || r.mode;
+  $('#lobby-code').textContent = r.code;
+  const qr = $('#lobby-qr');
+  const joinUrl = `${location.origin}/?code=${r.code}`;
+  if (qr.dataset.u !== joinUrl) { qr.dataset.u = joinUrl; qr.src = SERVER + '/qr?u=' + encodeURIComponent(joinUrl); }
+  $('#lobby-mode').textContent = modeName;
+  const list = $('#lobby-players');
+  list.innerHTML = '';
+  for (const p of r.players) {
+    const row = document.createElement('div');
+    row.className = 'lobby-row';
+    const avatar = p.char?.avatar ? `<img src="${p.char.avatar}">` : `<div class="ph-mini">?</div>`;
+    row.innerHTML = `${avatar}
+      <div class="li"><b>${p.name}${p.host ? ' 👑' : ''}</b>
+      <small>${p.char ? `${p.char.name} · ${ELEMENTS[p.char.element]?.name}` : '还没建角色'}</small></div>
+      <span class="ready ${p.ready ? 'on' : ''}">${p.ready ? '已准备' : '未准备'}</span>`;
+    list.appendChild(row);
+  }
+  const me = r.players.find(p => p.id === S.id);
+  $('#btn-ready').textContent = me?.ready ? '取消准备' : '准备';
+  $('#btn-start').style.display = r.host === S.id ? '' : 'none';
+  $('#btn-start').disabled = !r.players.every(p => p.ready && p.char);
+  $('#lobby-tip').textContent = r.players.length < 2 ? '再等一个人进来…把房间号发给朋友' : '全部准备后，房主点开始';
+}
+
+// 按照片特点推荐技能：高瘦→机动远程，敦实→生存近战，色调→元素
+function photoTraits() {
+  const r = S.photo;
+  if (!r) return { tags: ['爆发', '范围'], el: S.build.element, bright: 0.5 };
+  const [R, G, B] = r.avgRgb;
+  return {
+    tags: r.bodyRatio > 2.5 ? ['机动', '远程', '爆发']
+      : r.bodyRatio > 1.9 ? ['爆发', '范围', '控制']
+      : ['生存', '近战', '团队'],
+    el: S.build.element,
+    bright: (0.299 * R + 0.587 * G + 0.114 * B) / 255,
+  };
+}
+
+function recommendBuild() {
+  const tr = photoTraits();
+  const scored = SKILLS.map(sk => {
+    let sc = 0;
+    if (sk.element === tr.el) sc += 3;
+    for (const t of sk.tags || []) if (tr.tags.includes(t)) sc += 2;
+    if (tr.bright > 0.62 && sk.element === 'light') sc += 1;
+    if (tr.bright < 0.38 && sk.element === 'dark') sc += 1;
+    if (sk.kind === 'heal' && tr.tags.includes('团队')) sc += 1;
+    return { sk, sc: sc + Math.random() * 0.8 };
+  }).sort((a, b) => b.sc - a.sc);
+
+  S.build.skills = [];
+  for (const { sk } of scored) {
+    if (S.build.skills.length >= MAX_ACTIVE + MAX_PASSIVE) break;
+    const nAct = S.build.skills.filter(id => SKILL_MAP[id].type !== 'passive').length;
+    const nPas = S.build.skills.length - nAct;
+    if (sk.type === 'passive' ? nPas >= MAX_PASSIVE : nAct >= MAX_ACTIVE) continue;
+    S.build.skills.push(sk.id);
+    const v = validateBuild({ name: 'x', element: S.build.element, stats: S.build.stats, skills: S.build.skills });
+    if (!v.ok) S.build.skills.pop();
+  }
+  renderSkillGrid(); updateBudget();
+  toast(S.photo ? '已按照片特点推荐' : '还没有照片，按元素推荐');
+}
+
+// ---------------- 单人练习 ----------------
+function randomAiChar() {
+  const el = ['fire', 'water', 'wind', 'thunder', 'earth', 'light', 'dark'][Math.floor(Math.random() * 7)];
+  const names = ['菜鸡阿强', '铁头娃', '隔壁老王', '二狗子', '抽象大师', '练习生'];
+  const stats = { hp: 6, atk: 6, def: 6, spd: 6, crit: 5, energy: 5 };
+  const skills = [];
+  for (const sk of SKILLS) {
+    if (skills.length >= 4) break;
+    if (sk.type === 'passive') continue;
+    if (sk.element === el || Math.random() < 0.35) skills.push(sk.id);
+  }
+  while (skills.length < 4) skills.push(SKILLS[skills.length].id);
+  return compileCharacter({ id: 'ai', name: names[Math.floor(Math.random() * names.length)],
+    element: el, chaos: 40 + Math.random() * 55, stats, skills });
+}
+
+function startSolo(mode) {
+  const mine = S.char || compileCharacter({
+    id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
+    chaos: S.build.chaos, stats: S.build.stats, skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
+    sprite: S.photo?.sprite, avatar: S.photo?.avatar,
+  });
+  const ai = randomAiChar();
+  S.local = createMatch({
+    mode, seed: Date.now(),
+    players: [{ id: 'me', name: mine.name, char: mine }, { id: 'ai', name: ai.name, char: ai }],
+  });
+  S.localId = 'me';
+  S.acc = 0;
+  startGame({ mode, local: true, roster: [
+    { id: 'me', name: mine.name, char: { avatar: mine.avatar, sprite: mine.sprite } },
+    { id: 'ai', name: ai.name, char: { avatar: ai.avatar, sprite: ai.sprite } },
+  ] });
+}
+
+function aiAct() {
+  const sim = S.local;
+  const ai = sim.players.find(p => p.id === 'ai');
+  const me = sim.players.find(p => p.id === 'me');
+  if (!ai || !me || ai.dead) return;
+  const d = Math.hypot(me.x - ai.x, me.y - ai.y);
+  const skills = [];
+  const actives = ai.char.skills.filter(s => s.type !== 'passive');
+  for (let i = 0; i < actives.length; i++) {
+    const sk = actives[i];
+    if ((ai.cds[sk.id] || 0) > 0 || ai.energy < sk.energy) continue;
+    const range = sk.range || (sk.kind === 'dash' ? 260 : 200);
+    if (d < range + 60 && Math.random() < 0.5) { skills.push(i); break; }
+  }
+  simSetInput(sim, 'ai', {
+    mx: d > 130 ? Math.sign(me.x - ai.x) : 0,
+    my: d > 70 ? Math.sign(me.y - ai.y) : 0,
+    atk: d < 120 ? 1 : 0,
+    dash: d > 340 && Math.random() < 0.03 ? 1 : 0,
+    skills,
+  });
+}
+
+function stepLocal(dt) {
+  S.acc += dt;
+  let guard = 0;
+  while (S.acc >= 1 / 30 && guard++ < 4) {
+    S.acc -= 1 / 30;
+    aiAct();
+    simTick(S.local);
+    if (simOver(S.local)) break;
+  }
+  const snap = simSnapshot(S.local, S.localId);
+  for (const p of snap.players) { delete p.sprite; }
+  S.snapLocal = snap;
+  S.renderer.push(snap);
+  playEvents(snap);
+  updateHud(snap);
+  if (simOver(S.local)) {
+    S.localDone = true;
+    showResult({ winner: S.local.winner === 'me' ? 'me' : (S.local.winner ? 'ai' : null), score: S.local.score });
+  }
+}
+
+// ---------------- 战斗 ----------------
+function startGame(m) {
+  S.inGame = true;
+  S.snap = null;
+  showScreen('game');
+  $('#game-hud').classList.toggle('card-mode', m.mode === 'card');
+  $('#card-ui').classList.toggle('on', m.mode === 'card');
+  $('#battle-hud').classList.toggle('on', m.mode !== 'card');
+  $('#touch').classList.toggle('on', m.mode !== 'card');
+  $('#result').classList.remove('on');
+  if (m.mode !== 'card') {
+    S.renderer = new BattleRenderer($('#cv'));
+    S.renderer.setAvatars(m.roster || S.room?.players || []);
+    requestAnimationFrame(loop);
+    startInputLoop();
+  } else {
+    S.renderer = null;
+    $('#cv').style.display = 'none';
+    $('#card-ui').innerHTML = '';
+  }
+  if (m.mode !== 'card') $('#cv').style.display = '';
+  toast(m.mode === 'card' ? '你的回合开始' : '战斗开始！');
+}
+
+function loop(ts) {
+  if (!S.inGame) return;
+  const dt = Math.min(0.05, (ts - (S.lastTs || ts)) / 1000);
+  S.lastTs = ts;
+  if (S.local && !S.localDone) {
+    stepLocal(dt);
+    if (S.renderer && S.snapLocal) S.renderer.render(S.snapLocal, S.localId, dt);
+  } else if (S.renderer && S.snap?.world) {
+    S.renderer.render(S.snap, S.id, dt);
+  }
+  requestAnimationFrame(loop);
+}
+
+function onSnap(snap) {
+  S.prevSnap = S.snap;
+  S.snap = snap;
+  if (snap.mode === 'card') {
+    for (const ev of snap.events || []) if (ev.type === 'cardfx' || ev.type === 'log') sfx.card();
+    renderCard(snap);
+    return;
+  }
+  playEvents(snap);
+  if (S.renderer) { S.renderer.push(snap); S.renderer.setAvatars(S.room?.players || []); }
+  updateHud(snap);
+}
+
+function updateHud(snap) {
+  const myId = S.local ? S.localId : S.id;
+  const me = snap.players.find(p => p.id === myId);
+  if (!me) return;
+  const hp = Math.max(0, me.hp / me.maxHp);
+  $('#hud-hp').style.width = (hp * 100) + '%';
+  $('#hud-hp-txt').textContent = `${fmt(me.hp)} / ${fmt(me.maxHp)}`;
+  $('#hud-en').style.width = Math.min(100, me.energy / me.maxEnergy * 100) + '%';
+  const skills = me.skills || [];
+  const box = $('#hud-skills');
+  if (box.dataset.sig !== skills.join(',')) {
+    box.dataset.sig = skills.join(',');
+    box.innerHTML = skills.map((id, i) => {
+      const sk = SKILL_MAP[id];
+      return `<button class="skbtn" data-i="${i}" style="--c:${ELEMENTS[sk.element]?.color || '#fff'}">
+        <b>${sk.name}</b><small>${i + 1}</small><span class="cd"></span></button>`;
+    }).join('');
+    $$('.skbtn', box).forEach(b => b.onclick = () => S.pendingSkills.push(Number(b.dataset.i)));
+  }
+  $$('.skbtn', box).forEach((b, i) => {
+    const sk = SKILL_MAP[skills[i]];
+    if (!sk) return;
+    const cd = me.cds?.[sk.id] || 0;
+    const cdEl = b.querySelector('.cd');
+    cdEl.textContent = cd > 0 ? cd.toFixed(1) : '';
+    b.classList.toggle('cooling', cd > 0 || me.energy < sk.energy);
+  });
+  const score = snap.score || [0, 0];
+  $('#hud-score').textContent = snap.mode === 'arena'
+    ? `${score[0]} : ${score[1]}`
+    : (me.kills ? `击杀 ${me.kills}` : '');
+  const tl = snap.timeLimit ? Math.max(0, snap.timeLimit - snap.t) : 0;
+  $('#hud-timer').textContent = snap.timeLimit ? `${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}` : '';
+  if (me.dead && snap.mode === 'arena') {
+    $('#hud-dead').classList.add('on');
+    $('#hud-dead').textContent = `${Math.max(0, me.respawnAt - snap.t).toFixed(1)} 秒后复活`;
+  } else $('#hud-dead').classList.remove('on');
+}
+
+// 音效 / 震动反馈
+function playEvents(snap) {
+  const myId = S.local ? S.localId : S.id;
+  for (const ev of snap.events || []) {
+    const mine = ev.target === myId || ev.owner === myId;
+    if (ev.type === 'hit') {
+      sfx.hit(ev.crit);
+      if (ev.target === myId) navigator.vibrate?.(ev.crit ? 30 : 14);
+    } else if (ev.type === 'cast') {
+      const me = snap.players.find(p => p.id === ev.owner);
+      if (ev.owner === myId) sfx.cast(me?.element);
+    } else if (ev.type === 'death') {
+      if (mine) sfx.death();
+    } else if (ev.type === 'heal') {
+      if (ev.owner === myId) sfx.heal();
+    } else if (ev.type === 'shield' || ev.type === 'buff') {
+      if (ev.owner === myId) sfx.heal();
+    }
+  }
+}
+
+// ---------------- 输入 ----------------
+function startInputLoop() {
+  if (S.inputTimer) clearInterval(S.inputTimer);
+  S.inputTimer = setInterval(() => {
+    if (!S.inGame) return;
+    let mx = 0, my = 0;
+    if (S.joy.active) { mx = S.joy.x; my = S.joy.y; }
+    if (S.keys.a || S.keys.arrowleft) mx -= 1;
+    if (S.keys.d || S.keys.arrowright) mx += 1;
+    if (S.keys.w || S.keys.arrowup) my -= 1;
+    if (S.keys.s || S.keys.arrowdown) my += 1;
+    const atk = S.keys.j || S.keys[' '] ? 1 : 0;
+    const dash = S.keys.k || S.keys.shift ? 1 : 0;
+    const input = { mx, my, atk, dash, skills: S.pendingSkills };
+    if (S.local) simSetInput(S.local, S.localId, input);
+    else send({ t: 'input', input });
+    S.pendingSkills = [];
+  }, 33);
+}
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  S.keys[k] = true;
+  if (!S.inGame) return;
+  if (k >= '1' && k <= '4') { const i = Number(k) - 1; const me = S.snap?.players.find(p => p.id === S.id); if (me?.skills?.[i]) S.pendingSkills.push(i); }
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+});
+addEventListener('keyup', e => { S.keys[e.key.toLowerCase()] = false; });
+
+function bindTouch() {
+  const pad = $('#joy'), knob = $('#joy-knob');
+  let cx = 0, cy = 0, R = 56;
+  const start = e => {
+    const t = e.touches ? e.touches[0] : e;
+    const r = pad.getBoundingClientRect();
+    cx = r.left + r.width / 2; cy = r.top + r.height / 2; R = r.width / 2;
+    S.joy.active = true; move(t);
+  };
+  const move = e => {
+    if (!S.joy.active) return;
+    const t = e.touches ? e.touches[0] : e;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const len = Math.hypot(dx, dy);
+    if (len > R) { dx = dx / len * R; dy = dy / len * R; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    S.joy.x = dx / R; S.joy.y = dy / R;
+    e.preventDefault?.();
+  };
+  const end = () => { S.joy.active = false; S.joy.x = 0; S.joy.y = 0; knob.style.transform = ''; };
+  pad.addEventListener('touchstart', start, { passive: false });
+  pad.addEventListener('touchmove', move, { passive: false });
+  pad.addEventListener('touchend', end);
+  pad.addEventListener('mousedown', start);
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', end);
+
+  const atk = $('#btn-atk');
+  const holdAtk = () => { S.keys.j = true; };
+  const relAtk = () => { S.keys.j = false; };
+  atk.addEventListener('touchstart', e => { e.preventDefault(); holdAtk(); });
+  atk.addEventListener('touchend', e => { e.preventDefault(); relAtk(); });
+  atk.addEventListener('mousedown', holdAtk);
+  atk.addEventListener('mouseup', relAtk);
+  const dash = $('#btn-dash');
+  dash.addEventListener('touchstart', e => { e.preventDefault(); S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
+  dash.addEventListener('click', () => { S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
+}
+
+// ---------------- 卡牌界面 ----------------
+function renderCard(snap) {
+  const sig = JSON.stringify([
+    snap.phase, snap.turn, snap.pending?.cardName || '', snap.pending?.target || '',
+    snap.players.map(p => [Math.round(p.hp), p.handCount, p.deckCount, p.shield, p.energy]),
+    snap.players.find(p => p.id === S.id)?.hand?.map(c => c.uid).join(','),
+    (snap.events || []).filter(e => e.type === 'log').length,
+  ]);
+  if (sig === S.cardSig) return;
+  S.cardSig = sig;
+  const me = snap.players.find(p => p.id === S.id);
+  const foe = snap.players.find(p => p.id !== S.id);
+  if (!me || !foe) return;
+  const myTurn = snap.players[snap.turn]?.id === S.id && snap.phase === 'play';
+  const reacting = snap.phase === 'react' && snap.pending?.target === S.id;
+
+  const hpBar = (p, cls) => `
+    <div class="cp ${cls}">
+      <div class="cp-top"><b>${p.name}</b><span>${fmt(p.hp)}/${fmt(p.maxHp)}</span></div>
+      <div class="bar"><div style="width:${Math.max(0, p.hp / p.maxHp * 100)}%"></div></div>
+      <div class="cp-sub">手牌 ${p.handCount} · 牌库 ${p.deckCount} ${p.shield > 0 ? `· 护盾 ${fmt(p.shield)}` : ''}</div>
+    </div>`;
+
+  const hand = (me.hand || []).map((c, i) => {
+    const canPlay = reacting ? c.kind === 'dodge' : (myTurn && c.cost <= me.energy);
+    return `<button class="card ${c.kind} ${canPlay ? '' : 'dis'}" data-i="${i}">
+      <div class="card-name">${c.name}</div>
+      <div class="card-cost">${c.cost}</div>
+      <div class="card-desc">${c.desc || (c.kind === 'attack' ? '造成伤害，可被闪避' : c.kind === 'dodge' ? '响应：抵消一次攻击' : '回复生命')}</div>
+    </button>`;
+  }).join('');
+
+  $('#card-ui').innerHTML = `
+    <div class="card-top">${hpBar(foe, 'foe')}</div>
+    <div class="card-mid">
+      <div class="turn-badge ${myTurn ? 'me' : ''}">${snap.phase === 'over' ? '结束' : myTurn ? '你的回合' : '对方回合'}</div>
+      ${reacting ? `<div class="react">对方打出【${snap.pending.cardName}】！<br>用【闪】抵消，或直接承受</div>` : ''}
+      <div class="log">${(snap.events || []).filter(e => e.type === 'log').slice(-3).map(e => e.text).join('<br>')}</div>
+    </div>
+    <div class="card-me">
+      <div class="energy">能量 ${me.energy}</div>
+      <div class="hand">${hand}</div>
+      <div class="card-actions">
+        ${reacting ? `<button id="card-pass">不闪</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
+      </div>
+      ${hpBar(me, 'me')}
+    </div>`;
+
+  $$('.card', $('#card-ui')).forEach(b => {
+    b.onclick = () => { if (!b.classList.contains('dis')) send({ t: 'input', input: { type: 'play', idx: Number(b.dataset.i) } }); };
+  });
+  const end = $('#card-end');
+  if (end) end.onclick = () => send({ t: 'input', input: { type: 'end' } });
+  const pass = $('#card-pass');
+  if (pass) pass.onclick = () => send({ t: 'input', input: { type: 'end' } });
+}
+
+function showResult(m) {
+  const win = S.local ? m.winner === 'me'
+    : (m.winner === S.id || m.winner === 'team' + (S.snap?.players.find(p => p.id === S.id)?.team));
+  if (m.winner !== null) (win ? sfx.win : sfx.lose)();
+  if (S.local) {
+    const box = $('#result');
+    box.classList.add('on');
+    box.innerHTML = `<div class="res ${win ? 'win' : 'lose'}">
+      <h2>${m.winner === null ? '平局' : win ? '你赢了！' : '被打哭了'}</h2>
+      <p>单人练习 · 再来一局？</p>
+      <div class="res-btns">
+        <button id="res-again">再来一局</button>
+        <button id="res-home">回首页</button>
+      </div></div>`;
+    $('#res-again').onclick = () => {
+      box.classList.remove('on');
+      S.localDone = false;
+      startSolo(S.local.mode);
+    };
+    $('#res-home').onclick = () => {
+      box.classList.remove('on');
+      S.inGame = false; S.local = null; S.localDone = false;
+      showScreen('home');
+    };
+    return;
+  }
+  const box = $('#result');
+  box.classList.add('on');
+  box.innerHTML = `<div class="res ${win ? 'win' : 'lose'}">
+    <h2>${m.winner === null ? '平局' : win ? '胜利！' : '失败…'}</h2>
+    <p>${S.mode === 'arena' ? `比分 ${m.score?.[0]} : ${m.score?.[1]}` : ''}</p>
+    <button id="res-back">回房间</button></div>`;
+  $('#res-back').onclick = () => { S.inGame = false; box.classList.remove('on'); showScreen('lobby'); renderLobby(); };
+}
+
+// ---------------- 提示 ----------------
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
+}
+
+// ---------------- 事件绑定 ----------------
+function bind() {
+  addEventListener('pointerdown', unlockAudio, { once: true });
+  document.addEventListener('click', e => {
+    const t = e.target.closest('.btn, .mode-card, .chip, .skill-card, .card, .skbtn, .mini, .back');
+    if (t) sfx.ui();
+  }, true);
+  $('#c-photo-input').onchange = e => onPhoto(e.target.files[0]);
+  $('#c-chaos').oninput = e => {
+    S.build.chaos = Number(e.target.value);
+    if (S.photo?.src) {
+      const sp = makeSprites(S.photo.src, S.build.chaos / 100);
+      S.photo.sprite = sp.sprite; S.photo.avatar = sp.avatar;
+    }
+    renderCreator();
+  };
+  $('#c-name').oninput = () => { S.build.name = $('#c-name').value; updateBudget(); };
+  $('#c-save').onclick = saveChar;
+  $('#c-back').onclick = () => showScreen(S.room ? 'lobby' : 'home');
+  $('#c-random').onclick = () => recommendBuild();
+
+  $('#btn-create-char').onclick = () => { renderCreator(); showScreen('create'); };
+  $('#btn-host').onclick = () => {
+    if (PUBLIC_SITE) return toast('公网版没有服务器：点「服务器 改」填房主地址，或用 APK 连局域网');
+    send({ t: 'create', mode: S.mode, options: {} });
+  };
+  $('#btn-solo').onclick = () => startSolo(S.mode === 'card' ? 'fight' : S.mode);
+  $('#btn-join').onclick = () => {
+    const code = ($('#join-code').value || '').trim().toUpperCase();
+    if (code.length < 4) return toast('输入 4 位房间号');
+    if (PUBLIC_SITE) return toast('公网版连不了：先点「服务器 改」填房主地址');
+    send({ t: 'join', code });
+  };
+  $('#join-code').oninput = e => { e.target.value = e.target.value.toUpperCase(); };
+  $('#btn-ready').onclick = () => {
+    const me = S.room?.players.find(p => p.id === S.id);
+    send({ t: 'ready', value: !me?.ready });
+  };
+  $('#btn-start').onclick = () => send({ t: 'start' });
+  $('#btn-leave').onclick = () => {
+    send({ t: 'leave' });
+    S.inGame = false; S.room = null; S.local = null; S.localDone = false;
+    showScreen('home');
+  };
+  $('#lobby-code').onclick = () => {
+    navigator.clipboard?.writeText(location.origin + ' 房间号 ' + S.room?.code);
+    toast('已复制房间号');
+  };
+  bindTouch();
+  addEventListener('resize', () => S.renderer?.resize());
+}
+
+// 一键生成一个均衡角色（测试 / 懒人用）
+function autoChar() {
+  S.build.name = S.build.name || '菜鸡' + Math.floor(Math.random() * 90 + 10);
+  S.build.stats = { hp: 6, atk: 6, def: 6, spd: 6, crit: 5, energy: 5 };
+  recommendBuild();
+  if (!validateBuild({ ...S.build, name: S.build.name }).ok) {
+    S.build.skills = S.build.skills.slice(0, 3);
+  }
+  saveChar();
+}
+
+// ---------------- 启动 ----------------
+function boot() {
+  S.name = localStorage.getItem('cc_name') || '';
+  $('#nick').value = S.name;
+  $('#nick').oninput = e => { S.name = e.target.value; localStorage.setItem('cc_name', S.name); };
+  const saved = localStorage.getItem('cc_char');
+  if (saved) {
+    try {
+      const c = JSON.parse(saved);
+      S.char = compileCharacter(c);
+      S.build = { name: c.name, element: c.element, chaos: c.chaos ?? 65, stats: { ...c.stats }, skills: [...c.skills] };
+      S.photo = c.sprite ? { sprite: c.sprite, avatar: c.avatar, cutout: true } : null;
+    } catch {}
+  }
+  bind();
+  $('#srv-host').textContent = SERVER;
+  $('#btn-srv').onclick = () => {
+    const v = prompt('服务器地址（例如 http://192.168.1.5:8080）', SERVER);
+    if (!v) return;
+    localStorage.setItem('cc_server', v.trim());
+    location.search = '?server=' + encodeURIComponent(v.trim());
+  };
+  if (PUBLIC_SITE) {
+    setStatus(false);
+    $('#public-note').classList.add('on');
+    $('#apk-link').classList.add('on');
+    $('#btn-host').disabled = true;
+    $('#btn-join').disabled = true;
+  } else {
+    connect();
+  }
+  showScreen('home');
+
+  const qp = new URLSearchParams(location.search);
+  (async () => {
+    if (qp.get('photo')) {
+      try {
+        const b = await (await fetch(qp.get('photo'))).blob();
+        await onPhoto(new File([b], 'photo.jpg', { type: b.type || 'image/jpeg' }));
+      } catch { toast('测试图片加载失败'); }
+    }
+    if (qp.get('auto') === '1') autoChar();
+  })();
+  if (qp.get('screen') === 'create') { renderCreator(); showScreen('create'); }
+  if (qp.get('debug')) {
+    const d = document.createElement('pre');
+    d.style.cssText = 'position:fixed;left:0;top:0;z-index:999;background:#000c;color:#0f0;font-size:10px;padding:6px;max-width:100%';
+    const upd = () => {
+      const r = (sel) => { const e = document.querySelector(sel); if (!e) return sel + ':none'; const b = e.getBoundingClientRect(); return `${sel}:x${b.x | 0} w${b.width | 0}`; };
+      d.textContent = `iw=${innerWidth} ih=${innerHeight} dpr=${devicePixelRatio} sw=${document.documentElement.scrollWidth}\n`
+        + r('.card-box') + '\n' + r('.sec') + '\n' + r('.modes') + '\n' + r('.row') + '\n' + r('.logo');
+    };
+    document.body.appendChild(d);
+    setTimeout(upd, 600);
+  }
+  if (qp.get('code')) {
+    S.joinCode = qp.get('code').toUpperCase();
+    $('#join-code').value = S.joinCode;
+    const tryJoin = () => {
+      if (!S.ws || S.ws.readyState !== 1) return setTimeout(tryJoin, 300);
+      send({ t: 'join', code: S.joinCode });
+    };
+    tryJoin();
+  }
+}
+boot();

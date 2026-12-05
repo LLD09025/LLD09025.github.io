@@ -935,6 +935,7 @@ footer .flinks a:hover{color:var(--ink)}
 </style></noscript>
 <link rel="stylesheet" href="assets/desktop/desk.css">
 <script src="assets/desktop/desk.js" defer></script>
+<script src="assets/fun/egg.js" defer></script>
 </head>
 <body>
 
@@ -2063,21 +2064,8 @@ if (statusEl) {
   }, 3600);
 }
 
-/* ---------- 彩蛋：点头像 ---------- */
-const ava = document.querySelector('.ava');
-if (ava) {
-  let hits = 0, hitTimer;
-  const LINES = ['别戳了，我在偷懒。', '头像是画的，不是我。', '再点就把你写进 README。', '这个按钮没有功能，纯好玩。', '好吧，你赢了。这是我第 ' + 5 + ' 次被戳。'];
-  ava.addEventListener('click', () => {
-    ava.classList.remove('wobble');
-    void ava.offsetWidth;
-    ava.classList.add('wobble');
-    hits = Math.min(hits + 1, LINES.length);
-    clearTimeout(hitTimer);
-    hitTimer = setTimeout(() => { hits = 0; }, 3000);
-    showToast(LINES[hits - 1]);
-  });
-}
+/* ---------- 彩蛋：点头像（实现搬到了 assets/fun/egg.js，这里只留个索引） ---------- */
+/* 想改彩蛋文案、连击、里程碑、音效，去改那一个文件，别在这里加。 */
 
 /* ---------- 收藏区：随便去一个 + 光晕跟随 ---------- */
 const randomBtn = document.getElementById('random-link');

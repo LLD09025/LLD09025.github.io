@@ -221,14 +221,17 @@ export function setInput(state, pid, input) {
   const p = state.players.find(x => x.id === pid);
   if (!p) return;
   if (state.mode === 'card') return cardInput(state, p, input);
+  const prev = p.input;
+  const inc = Array.isArray(input.skills) ? input.skills.filter(i => typeof i === 'number' && i >= 0 && i < 4) : [];
   p.input = {
     mx: clamp(Number(input.mx) || 0, -1, 1),
     my: clamp(Number(input.my) || 0, -1, 1),
     atk: input.atk ? 1 : 0,
     heavy: input.heavy ? 1 : 0,
     recall: input.recall ? 1 : 0,
-    skills: Array.isArray(input.skills) ? input.skills.slice(0, 4) : [],
-    dash: input.dash ? 1 : 0,
+    // 追加：同一帧内多次按键不丢
+    skills: [...(prev?.skills || []), ...inc].slice(0, 6),
+    dashQueued: (prev?.dashQueued || 0) + (input.dash ? 1 : 0),
   };
 }
 
@@ -323,7 +326,7 @@ export function tick(state) {
         heavyAttack(state, p);
       }
       // 冲刺（通用闪避）
-      if (p.input.dash && state.t >= (p.cds.dash || 0)) {
+      if (p.input.dashQueued > 0 && state.t >= (p.cds.dash || 0)) {
         p.cds.dash = state.t + 1.5;
         doDash(p, p.input.mx || p.face, p.input.my || 0, 240, 0.15);
         p.invulnUntil = state.t + 0.13;
@@ -337,7 +340,8 @@ export function tick(state) {
     } else if (p.input.atk || p.input.heavy) {
       // 被控时按键无效
     }
-    p.input.atk = 0; p.input.heavy = 0; p.input.skills = []; p.input.dash = 0;
+    p.input.atk = 0; p.input.heavy = 0; p.input.skills = [];
+    p.input.dashQueued = 0;
   }
 
   updateProjectiles(state);
@@ -387,9 +391,9 @@ function buffMul(p, key) {
 }
 
 const COMBO_STEPS = [
-  { range: 92, arc: 1.15, mul: 0.85, knock: 90, stun: 0.10, cd: 0.30 },
-  { range: 98, arc: 1.5, mul: 0.95, knock: 130, stun: 0.12, cd: 0.32 },
-  { range: 108, arc: 2.0, mul: 1.45, knock: 330, stun: 0.26, cd: 0.46 },
+  { range: 112, arc: 1.35, mul: 0.85, knock: 90, stun: 0.10, cd: 0.30 },
+  { range: 120, arc: 1.7, mul: 0.95, knock: 130, stun: 0.12, cd: 0.32 },
+  { range: 132, arc: 2.2, mul: 1.45, knock: 330, stun: 0.26, cd: 0.46 },
 ];
 
 function unitsInRange(state, p, range) {
@@ -405,7 +409,7 @@ function swingHits(state, p, { range, arc }, onHit) {
   let hit = false;
   for (const e of enemies(state, p)) {
     if (e.dead) continue;
-    if (dist(p, e) > range + 22) continue;
+    if (dist(p, e) > range + 34) continue;
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
     const facing = p.face > 0 ? 0 : Math.PI;
     const diff = Math.abs(((ang - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
@@ -449,7 +453,7 @@ function heavyAttack(state, p) {
   p.lockUntil = state.t + 0.22;
   p.swingAnim = 0.3;
   pushFx(state, { type: 'swing', x: p.x, y: p.y, owner: p.id, face: p.face, step: 3, heavy: true });
-  const hit = swingHits(state, p, { range: 118, arc: 2.4 }, (e) => {
+  const hit = swingHits(state, p, { range: 146, arc: 2.6 }, (e) => {
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
     applyDamage(state, p, e, p.char.atk * 2.1, {
       type: 'heavy', knock: 520, stun: 0.42, dir: ang, guardBreak: true,
@@ -1071,7 +1075,8 @@ function cardInput(state, p, input) {
 }
 
 function fail(state, msg) {
-  state.events.push({ type: 'log', text: msg });
+  state.events.push({ type: 'fail', text: msg });
+  state.card.lastFail = { text: msg, t: state.t };
   cardLog(state.card, msg);
 }
 
@@ -1165,6 +1170,9 @@ export function snapshot(state, viewerId = null) {
         range: attackRange(p), dist: state.players.length > 1 ? cardDistance(state, p, state.players.find(x => x.id !== p.id)) : 1,
       })),
       deckCount: c.deck?.length || 0,
+      shaUsed: c.shaUsed || 0,
+      maxSha: state.players.some(p => p.equip?.weapon?.id === 'crossbow') ? 99 : 1,
+      lastFail: c.lastFail || null,
       log: (c.log || []).slice(-8),
       events: state.events,
     };

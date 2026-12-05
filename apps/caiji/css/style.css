@@ -268,7 +268,7 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
 .dead.on{display:block}
 
 /* 触屏 */
-#touch{position:absolute;inset:0;display:none}
+#touch{position:absolute;inset:0;display:none;pointer-events:none}
 #touch.on{display:block}
 .joy{position:absolute;left:20px;bottom:calc(env(safe-area-inset-bottom) + 92px);
   width:114px;height:114px;border-radius:50%;background:radial-gradient(circle,#ffffff0f,#ffffff05);
@@ -811,3 +811,4 @@ html,body{background:#0c0906}
 .dlg-btns{display:flex;gap:9px}
 .dlg-btns .btn{flex:1}
 .ver{color:var(--dim2);font-size:9.5px;margin-left:4px}
+.tip-line{font-size:11px;color:var(--gold);font-family:var(--serif);text-align:center;letter-spacing:1px}

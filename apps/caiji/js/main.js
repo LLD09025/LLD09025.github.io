@@ -885,7 +885,7 @@ function updateHud(snap) {
       return `<button class="skbtn" data-i="${i}" style="--c:${ELEMENTS[sk.element]?.color || '#fff'}">
         <b>${sk.name}</b><small>${i + 1}</small><span class="cd"></span></button>`;
     }).join('');
-    $$('.skbtn', box).forEach(b => b.onclick = () => S.pendingSkills.push(Number(b.dataset.i)));
+    $$('.skbtn', box).forEach(b => b.onclick = () => act('skill', Number(b.dataset.i)));
   }
   $$('.skbtn', box).forEach((b, i) => {
     const sk = SKILL_MAP[skills[i]];
@@ -958,6 +958,23 @@ function playEvents(snap) {
 }
 
 // ---------------- 输入 ----------------
+// 离散动作：本地模式直接写入模拟，联机模式排队等下一次上报
+function act(kind, value) {
+  if (S.local) {
+    const p = S.local.players.find(x => x.id === S.localId);
+    if (!p) return;
+    if (kind === 'skill') { p.input.skills.push(value); return; }
+    if (kind === 'atk') { p.input.atk = 1; return; }
+    if (kind === 'heavy') { p.input.heavy = 1; return; }
+    if (kind === 'dash') p.input.dashQueued = (p.input.dashQueued || 0) + 1;
+    return;
+  }
+  if (kind === 'skill') S.pendingSkills.push(value);
+  else if (kind === 'atk') S.pendingAtk = 1;
+  else if (kind === 'heavy') S.pendingHeavy = 1;
+  else if (kind === 'dash') S.pendingDash = 1;
+}
+
 function startInputLoop() {
   if (S.inputTimer) clearInterval(S.inputTimer);
   S.inputTimer = setInterval(() => {
@@ -968,14 +985,23 @@ function startInputLoop() {
     if (S.keys.d || S.keys.arrowright) mx += 1;
     if (S.keys.w || S.keys.arrowup) my -= 1;
     if (S.keys.s || S.keys.arrowdown) my += 1;
-    const atk = S.keys.j || S.keys[' '] ? 1 : 0;
-    const heavy = S.keys.l || S.keys.u ? 1 : 0;
+    const atk = S.local ? 0 : (S.keys.j || S.keys[' '] ? 1 : 0);
+    const heavy = S.local ? 0 : (S.keys.l || S.keys.u ? 1 : 0);
     const recall = S.recallHeld ? 1 : 0;
-    const dash = S.keys.k || S.keys.shift ? 1 : 0;
-    const input = { mx, my, atk, heavy, recall, dash, skills: S.pendingSkills };
-    if (S.local) simSetInput(S.local, S.localId, input);
-    else send({ t: 'input', input });
+    const dash = S.local ? 0 : (S.keys.k || S.keys.shift ? 1 : 0);
+    if (S.local) {
+      // 本地：只更新方向与回城，攻击/技能由 act() 直接写入，避免采样覆盖
+      const p = S.local.players.find(x => x.id === S.localId);
+      if (p) { p.input.mx = mx; p.input.my = my; p.input.recall = recall ? 1 : 0; }
+    } else {
+      const input = {
+        mx, my, atk: atk || S.pendingAtk ? 1 : 0, heavy: heavy || S.pendingHeavy ? 1 : 0,
+        recall, dash: dash || S.pendingDash ? 1 : 0, skills: S.pendingSkills,
+      };
+      send({ t: 'input', input });
+    }
     S.pendingSkills = [];
+    S.pendingAtk = 0; S.pendingHeavy = 0; S.pendingDash = 0;
   }, 33);
 }
 
@@ -987,7 +1013,7 @@ addEventListener('keydown', e => {
     const i = Number(k) - 1;
     const snap = S.local ? S.snapLocal : S.snap;
     const me = snap?.players.find(p => p.id === myId());
-    if (me?.skills?.[i]) S.pendingSkills.push(i);
+    if (me?.skills?.[i]) act('skill', i);
   }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
@@ -1028,8 +1054,8 @@ function bindTouch() {
   atk.addEventListener('mousedown', holdAtk);
   atk.addEventListener('mouseup', relAtk);
   const dash = $('#btn-dash');
-  dash.addEventListener('touchstart', e => { e.preventDefault(); S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
-  dash.addEventListener('click', () => { S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
+  dash.addEventListener('touchstart', e => { e.preventDefault(); S.keys.k = true; act('dash'); setTimeout(() => S.keys.k = false, 120); });
+  dash.addEventListener('click', () => { S.keys.k = true; act('dash'); setTimeout(() => S.keys.k = false, 120); });
   const recallBtn = $('#btn-recall');
   if (recallBtn) recallBtn.onclick = () => {
     S.recallHeld = !S.recallHeld;
@@ -1037,7 +1063,7 @@ function bindTouch() {
     toast(S.recallHeld ? '回城读条中，别动' : '取消回城');
   };
   const heavyBtn = $('#btn-heavy');
-  const tapKey = (key) => { S.keys[key] = true; setTimeout(() => { S.keys[key] = false; }, 90); };
+  const tapKey = (key) => { S.keys[key] = true; act('heavy'); setTimeout(() => { S.keys[key] = false; }, 120); };
   heavyBtn.addEventListener('touchstart', e => { e.preventDefault(); tapKey('l'); });
   heavyBtn.addEventListener('click', () => tapKey('l'));
 }
@@ -1132,7 +1158,10 @@ function renderCard(snap) {
     let dis = false;
     if (reacting) dis = !((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
     else if (!myTurn) dis = true;
-    else if (c.id === 'sha') dis = me.dist > me.range;
+    else if (c.id === 'sha') {
+      const crossbow = me.equip?.weapon?.id === 'crossbow';
+      dis = me.dist > me.range || (!crossbow && (snap.shaUsed || 0) >= 1);
+    }
     else if (c.id === 'tao') dis = me.hp >= me.maxHp;
     const isResp = reacting && ((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
     return `<button class="sgs-card t-${c.type}${dis && !isResp ? ' dis' : ''}${isResp ? ' resp' : ''}${S.cardFirst ? ' deal' : ''}"
@@ -1142,6 +1171,8 @@ function renderCard(snap) {
   }).join('');
   S.cardFirst = false;
 
+  const shaTip = (!reacting && myTurn && (snap.shaUsed || 0) >= 1 && me.equip?.weapon?.id !== 'crossbow')
+    ? '本回合已出过【伐】，装秦弩才能连出' : '';
   const pendingText = reacting
     ? (reacting.kind === 'duel' ? '【决斗】：你需要出【伐】'
       : `对方对你使用【${reacting.kind === 'wanjian' ? '弩阵齐射' : reacting.kind === 'nanman' ? '合纵攻秦' : '伐'}】，需要【${reacting.need === 'shan' ? '避' : '伐'}】`)
@@ -1152,7 +1183,7 @@ function renderCard(snap) {
     <div class="sgs-table">
       <button class="sgs-help" id="sgs-help">?</button>
       <div class="sgs-banner" id="sgs-banner">${snap.phase === 'over' ? '对局结束' : myTurn ? '你的出牌阶段' : '等待对方'}</div>
-      ${pendingText ? `<div class="react">${pendingText}</div>` : ''}
+      ${pendingText ? `<div class="react">${pendingText}</div>` : (shaTip ? `<div class="tip-line">${shaTip}</div>` : '')}
       <div class="sgs-center">
         <div class="sgs-log">${(snap.log || []).slice(-3).map(l => `<div>${l}</div>`).join('')}</div>
         <div class="sgs-piles">
@@ -1177,7 +1208,11 @@ function renderCard(snap) {
   };
   $$('.sgs-card', $('#card-ui')).forEach(b => {
     b.onclick = () => {
-      if (b.classList.contains('dis') && !b.classList.contains('resp')) return;
+      if (b.classList.contains('dis') && !b.classList.contains('resp')) {
+        toast(b.dataset.reason || '这张牌现在不能出');
+        sfx.whiff();
+        return;
+      }
       sfx.play();
       b.classList.add('fly');
       cardInput({ type: 'play', idx: Number(b.dataset.i) });
@@ -1212,6 +1247,8 @@ function cardFxFromEvents(snap) {
       floatNumber(ev.amount, ev.target === myId() ? 'mine' : 'foe', ev.crit);
     } else if (ev.type === 'die') {
       sfx.death();
+    } else if (ev.type === 'fail') {
+      toast(ev.text);
     } else if (ev.type === 'judge') {
       showJudge(ev);
       sfx.deal();
@@ -1490,7 +1527,7 @@ function boot() {
     };
     tryJoin();
   }
-  window.__cc = { S, send, startSolo, simSetInput, simSnapshot, showResult, sealResult };   // 调试钩子
+  window.__cc = { S, send, startSolo, simSetInput, simSnapshot, showResult, sealResult, act };   // 调试钩子
   addEventListener('error', e => { window.__ccErr = String(e.message); });
   addEventListener('unhandledrejection', e => { window.__ccErr = 'rej:' + String(e.reason); });
 }

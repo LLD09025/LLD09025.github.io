@@ -49,8 +49,15 @@ export class BattleRenderer {
     addEventListener('resize', () => this.resize());
   }
 
+  setQuality(low) {
+    this.lowQ = low;
+    this.resize();
+    this.bgKey = null;
+  }
+
   resize() {
-    const dpr = Math.min(1.6, devicePixelRatio || 1);
+    const cap = this.lowQ ? 1.0 : 1.4;
+    const dpr = Math.min(cap, devicePixelRatio || 1);
     const r = this.canvas.getBoundingClientRect();
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * dpr));
@@ -300,17 +307,21 @@ export class BattleRenderer {
     this.drawRings(ctx);
     this.drawNumbers(ctx);
     this.drawCastTexts(ctx);
-    this.drawVignette(ctx, world);
     if (snap.mode === 'moba') this.drawMinimap(ctx, snap, myId, W, H);
 
     // 受伤：屏幕边缘泛红
     if (this.hurtFx > 0) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const hg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.30, W / 2, H / 2, Math.max(W, H) * 0.62);
-      hg.addColorStop(0, 'rgba(200,40,30,0)');
-      hg.addColorStop(1, `rgba(200,40,30,${0.42 * Math.min(1, this.hurtFx)})`);
+      if (!this.hurtGrad) {
+        this.hurtGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.30, W / 2, H / 2, Math.max(W, H) * 0.62);
+        this.hurtGrad.addColorStop(0, 'rgba(200,40,30,0)');
+        this.hurtGrad.addColorStop(1, 'rgba(200,40,30,1)');
+      }
+      const hg = this.hurtGrad;
+      ctx.globalAlpha = 0.42 * Math.min(1, this.hurtFx);
       ctx.fillStyle = hg;
       ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
       this.hurtFx = Math.max(0, this.hurtFx - dt * 2.2);
     }
 
@@ -413,6 +424,27 @@ export class BattleRenderer {
     ctx.strokeRect(8, 8, W - 16, H - 16);
 
     if (snap.mode === 'moba') this.drawMobaLane(ctx, world, snap);
+
+    // 暗角直接画进缓存，省掉每帧的径向渐变
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.52)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 四角灯笼光晕也画进缓存（用径向渐变一次）
+    for (const [cx, cy] of [[90, 90], [W - 90, 90], [90, H - 90], [W - 90, H - 90]]) {
+      const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 130);
+      fg.addColorStop(0, 'rgba(255,190,110,0.16)');
+      fg.addColorStop(1, 'rgba(255,150,60,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(cx - 130, cy - 130, 260, 260);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,206,140,0.75)';
+      ctx.fill();
+    }
+
     if (snap.mode === 'fight') {
       ctx.save();
       ctx.translate(W / 2, H / 2);
@@ -429,27 +461,25 @@ export class BattleRenderer {
 
   paintDynamicFloor(ctx, world, snap) {
     const W = world.w, H = world.h;
-    // 光斑（减少数量，保留两处）
+    // 只有两个脉动光斑
     for (let i = 0; i < 2; i++) {
       const spot = this.lightSpots[i];
       if (!spot) continue;
-      const g2 = ctx.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, spot.r);
-      g2.addColorStop(0, hexA(spot.c, 0.10 + Math.sin(this.time * spot.s + spot.p) * 0.03));
-      g2.addColorStop(1, hexA(spot.c, 0));
-      ctx.fillStyle = g2;
-      ctx.fillRect(spot.x - spot.r, spot.y - spot.r, spot.r * 2, spot.r * 2);
+      const p = 0.09 + Math.sin(this.time * spot.s + spot.p) * 0.03;
+      if (p <= 0.02) continue;
+      ctx.globalAlpha = p / 0.12;
+      ctx.fillStyle = spot.grad || (spot.grad = (() => {
+        const g = this.ctx.createRadialGradient(0, 0, 0, 0, 0, spot.r);
+        g.addColorStop(0, spot.c);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        return g;
+      })());
+      ctx.save();
+      ctx.translate(spot.x, spot.y);
+      ctx.fillRect(-spot.r, -spot.r, spot.r * 2, spot.r * 2);
+      ctx.restore();
+      ctx.globalAlpha = 1;
     }
-    // 四角火把
-    const corners = [[90, 90], [W - 90, 90], [90, H - 90], [W - 90, H - 90]];
-    for (const [cx, cy] of corners) {
-      const flick = 0.8 + Math.sin(this.time * 9 + cx * 0.01) * 0.2;
-      const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 120 * flick);
-      fg.addColorStop(0, 'rgba(255,190,110,0.18)');
-      fg.addColorStop(1, 'rgba(255,150,60,0)');
-      ctx.fillStyle = fg;
-      ctx.fillRect(cx - 120, cy - 120, 240, 240);
-    }
-    // 中央法阵（只在上方画）
     if (snap.mode === 'fight') {
       ctx.save();
       ctx.translate(W / 2, H / 2);
@@ -473,15 +503,6 @@ export class BattleRenderer {
       ctx.fillText(snap.score?.[0] ?? 0, W / 2 - 190, H / 2 + 55);
       ctx.fillText(snap.score?.[1] ?? 0, W / 2 + 190, H / 2 + 55);
     }
-  }
-
-  drawVignette(ctx, world) {
-    const vg = ctx.createRadialGradient(world.w / 2, world.h / 2, world.h * 0.35,
-      world.w / 2, world.h / 2, Math.max(world.w, world.h) * 0.72);
-    vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, world.w, world.h);
   }
 
   drawMobaLane(ctx, world, snap) {
@@ -804,8 +825,11 @@ export class BattleRenderer {
     ctx.scale((p.face < 0 ? -1 : 1) * squashX, squashY);
 
     const el = ELEMENT_COLORS[p.element] || '#ffffff';
-    ctx.shadowColor = hexA(el, 0.55 + prof.chaos * 0.4);
-    ctx.shadowBlur = 10 + prof.chaos * 16;
+    const useBlur = this.images.size <= 4;
+    if (useBlur) {
+      ctx.shadowColor = hexA(el, 0.55 + prof.chaos * 0.4);
+      ctx.shadowBlur = 10 + prof.chaos * 16;
+    }
 
     if (prof.strips > 1) {
       const n = prof.strips;
@@ -1112,9 +1136,10 @@ export class BattleRenderer {
   }
 
   drawParticles(ctx) {
+    if (this.lowQ && this.particles.length > 40) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const useGlow = this.particles.length < 70;
+    const useGlow = !this.lowQ && this.particles.length < 70;
     for (const p of this.particles) {
       const k = 1 - p.age / p.ttl;
       ctx.globalAlpha = Math.max(0, k);

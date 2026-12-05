@@ -139,6 +139,10 @@ export const STATES = {
   燕: { color: '#8fd3ff', desc: '苦寒之地' },
 };
 
+// 战国七雄克制链：秦→楚→齐→赵→魏→韩→燕→秦
+export const COUNTERS = { 秦: '楚', 楚: '齐', 齐: '赵', 赵: '魏', 魏: '韩', 韩: '燕', 燕: '秦' };
+export function countersOf(a, b) { return COUNTERS[a] === b; }
+
 export const HEROES = [
   { id: 'baiqi', name: '白起', state: '秦', title: '杀神', element: 'earth',
     stats: { hp: 7, atk: 9, def: 5, spd: 5, crit: 5, energy: 4 },

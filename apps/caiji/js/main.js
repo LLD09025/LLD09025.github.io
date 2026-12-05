@@ -1,7 +1,7 @@
 // 《菜鸡耻辱》主程序：界面、角色创建、联机、战斗循环
 import {
   STATS, SKILLS, SKILL_MAP, ELEMENTS, BUDGET, STAT_MIN, STAT_MAX, MAX_ACTIVE, MAX_PASSIVE,
-  HEROES, STATES, heroToChar,
+  HEROES, STATES, heroToChar, COUNTERS, countersOf,
   validateBuild, skillCost, statCost, suggestElement, compileCharacter,
 } from '../shared/data.js';
 import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver } from '../shared/sim.js';
@@ -13,6 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
+const VERSION = 'v2.4';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -393,6 +394,7 @@ function bindRetouch() {
   $('#sel-back').onclick = () => showScreen('home');
   $('#sel-reroll').onclick = () => { SEL.foe = HEROES[Math.floor(Math.random() * HEROES.length)]; sfx.ui(); renderSelect(); };
   $('#sel-start').onclick = () => { sfx.win(); startSoloCard(); };
+  $('#help-close').onclick = () => $('#help').classList.remove('on');
   $('#heroes-close').onclick = () => $('#heroes').classList.remove('on');
   addEventListener('resize', () => { if ($('#retouch').classList.contains('on')) resizeRetouch(); });
 }
@@ -704,14 +706,17 @@ function aiCardAct() {
 function stepCardLocal(dt) {
   S.cardAcc = (S.cardAcc || 0) + dt;
   let guard = 0;
+  const fx = [];
   while (S.cardAcc >= 1 / 30 && guard++ < 8) {
     S.cardAcc -= 1 / 30;
     aiCardAct();
-    simTick(S.local);
+    const evs = simTick(S.local);
+    if (evs) fx.push(...evs);
     if (S.local.card?.phase === 'over') break;
   }
   if (S.cardAcc > 1) S.cardAcc = 1;
   const snap = simSnapshot(S.local, 'me');
+  snap.events = fx;
   S.snapLocal = snap;
   if (snap.phase === 'over') {
     S.localDone = true;
@@ -829,6 +834,14 @@ function loop(ts) {
   if (!S.inGame) return;
   const dt = Math.min(0.05, (ts - (S.lastTs || ts)) / 1000);
   S.lastTs = ts;
+  // 自适应画质：连续慢帧就降分辨率
+  if (dt > 0.055) S.slowFrames = (S.slowFrames || 0) + 1;
+  else S.slowFrames = Math.max(0, (S.slowFrames || 0) - 1);
+  if (S.slowFrames > 20 && !S.lowQ) {
+    S.lowQ = true;
+    S.renderer?.setQuality(true);
+    toast('帧率偏低，已自动降低画质');
+  }
   if (S.local && !S.localDone) {
     if (S.local.mode === 'card') stepCardLocal(dt);
     else stepLocal(dt);
@@ -1099,7 +1112,13 @@ function renderCard(snap) {
       <div class="sgs-portrait">${portraitHTML(p, mine)}</div>
       <div class="sgs-info">
         <div class="sgs-head">
-          <b>${p.name}${p.title ? `<em class="sgs-title">${p.title}</em>` : ''}${p.state ? `<i class="sgs-state">${p.state}</i>` : ''}</b>
+          <b>${p.name}${p.title ? `<em class="sgs-title">${p.title}</em>` : ''}${p.state ? `<i class="sgs-state">${p.state}</i>` : ''}${(() => {
+            const other = p.id === meId ? foe : me;
+            if (!p.state || !other.state) return '';
+            if (countersOf(p.state, other.state)) return '<i class="sgs-counter">克制</i>';
+            if (countersOf(other.state, p.state)) return '<i class="sgs-counter down">被克</i>';
+            return '';
+          })()}</b>
           <span class="sgs-meta">手牌 ${p.handCount}${p.armor ? ` · 护甲 ${p.armor}` : ''} · 距离 ${p.dist} / 范围 ${p.range}</span>
         </div>
         ${hpDots(p)}
@@ -1131,6 +1150,7 @@ function renderCard(snap) {
   $('#card-ui').innerHTML = `
     <div class="sgs-top">${panel(foe, false)}</div>
     <div class="sgs-table">
+      <button class="sgs-help" id="sgs-help">?</button>
       <div class="sgs-banner" id="sgs-banner">${snap.phase === 'over' ? '对局结束' : myTurn ? '你的出牌阶段' : '等待对方'}</div>
       ${pendingText ? `<div class="react">${pendingText}</div>` : ''}
       <div class="sgs-center">
@@ -1170,6 +1190,8 @@ function renderCard(snap) {
   if (end) end.onclick = () => { sfx.ui(); cardInput({ type: 'end' }); };
   const pass = $('#card-pass');
   if (pass) pass.onclick = () => { sfx.ui(); cardInput({ type: 'end' }); };
+  const help = $('#sgs-help');
+  if (help) help.onclick = () => { sfx.ui(); $('#help').classList.add('on'); };
 }
 
 // ---------- 卡牌动画与音效 ----------
@@ -1291,6 +1313,19 @@ function showResult(m) {
 }
 
 // ---------------- 提示 ----------------
+// 自绘确认框：不依赖系统 confirm（APK WebView 里 confirm 需要原生支持，容易失效）
+function askConfirm(text, title = '确认') {
+  return new Promise(resolve => {
+    const dlg = $('#dialog');
+    $('#dlg-title').textContent = title;
+    $('#dlg-text').textContent = text;
+    dlg.classList.add('on');
+    const done = (v) => { dlg.classList.remove('on'); $('#dlg-ok').onclick = null; $('#dlg-cancel').onclick = null; resolve(v); };
+    $('#dlg-ok').onclick = () => done(true);
+    $('#dlg-cancel').onclick = () => done(false);
+  });
+}
+
 let toastTimer;
 function toast(msg) {
   const el = $('#toast');
@@ -1347,6 +1382,17 @@ function bind() {
     send({ t: 'ready', value: !me?.ready });
   };
   $('#btn-start').onclick = () => send({ t: 'start' });
+  $('#btn-quit').onclick = async () => {
+    const yes = await askConfirm('退出这局？进度不会保存。', '退出对局');
+    if (!yes) return;
+    try { send({ t: 'leave' }); } catch {}
+    S.inGame = false;
+    S.local = null; S.localDone = false;
+    S.room = null; S.snap = null; S.snapLocal = null;
+    S.cardSig = null;
+    $('#result').classList.remove('on');
+    showScreen('home');
+  };
   $('#btn-leave').onclick = () => {
     send({ t: 'leave' });
     S.inGame = false; S.room = null; S.local = null; S.localDone = false;
@@ -1390,6 +1436,7 @@ function boot() {
   }
   bind();
   $('#srv-host').textContent = SERVER;
+  $('#ver').textContent = VERSION;
   if (ON_SITE) {
     const back = $('#back-home');
     back.classList.add('on');

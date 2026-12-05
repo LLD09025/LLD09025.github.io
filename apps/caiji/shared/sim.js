@@ -10,6 +10,8 @@ const WORLD = {
   moba: { w: 2000, h: 1000 },
 };
 
+const COUNTERS = { 秦: '楚', 楚: '齐', 齐: '赵', 赵: '魏', 魏: '韩', 韩: '燕', 燕: '秦' };
+
 function mulberry32(a) {
   return function () {
     a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -954,6 +956,10 @@ function cardInput(state, p, input) {
     state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
     c.shaUsed++;
     let dmg = 1 + (c.jiuBuff ? 1 : 0);
+    if (p.char.state && foe.char.state && COUNTERS[p.char.state] === foe.char.state) {
+      dmg += 1;
+      cardLog(c, `${p.name} 势力克制 ${foe.name}，伤害 +1`);
+    }
     if (p.lock?.hawk && state.rng() < 0.3) { dmg += 1; cardLog(c, `${p.name} 鹰视：伤害 +1`); }
     c.jiuBuff = false;
     cardLog(c, `${p.name} 对 ${foe.name} 使用【伐】`);

@@ -71,7 +71,8 @@
       </div>
     </div>
     <p class="tip"><svg class="ic"><use href="#i-wifi"/></svg> 同一个 WiFi 下，朋友用浏览器打开这个网址就能一起玩</p>
-    <p class="srv-line">服务器 <b id="srv-host">-</b> <button id="btn-srv" class="mini">改</button></p>
+    <p class="srv-line">服务器 <b id="srv-host">-</b> <button id="btn-srv" class="mini">改</button>
+      <span class="ver">版本 <b id="ver">-</b></span></p>
 
     <div class="steps">
       <div class="step"><b>01</b><span>上传朋友全身照，自动抠图 + 抽象滤镜</span></div>
@@ -79,7 +80,7 @@
       <div class="step"><b>03</b><span>建房 → 朋友扫码进房 → 开打</span></div>
     </div>
     <a id="apk-link" class="apk-link"
-       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-2.3/caiji-2.3.apk">
+       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-2.4/caiji-2.4.apk">
       下载 Android 版 · 125 KB · 离线也能玩
     </a>
   </section>
@@ -190,6 +191,7 @@
         </div>
       </div>
 
+      <button id="btn-quit" class="quit">✕</button>
       <div id="card-ui"></div>
       <div id="sgs-fx" class="sgs-fx"></div>
       <div id="result"></div>
@@ -214,11 +216,39 @@
     </div>
   </div>
 
+  <div id="help" class="help">
+    <div class="help-panel">
+      <div class="heroes-head"><b>战国杀 · 规则</b><span>一分钟看懂</span></div>
+      <div class="help-body">
+        <p><b>目标</b>　把对方体力打到 0。手牌是你的兵力和计谋。</p>
+        <p><b>回合流程</b>　判定 → 摸 2 张 → 出牌 → 弃牌到体力上限。</p>
+        <p><b>每回合只能出 1 张【伐】</b>（装备秦弩后可连发）。够不到距离不能伐。</p>
+        <p><b>伐</b> 造成 1 点伤害，对方可出【避】抵消。<b>避</b> 只能用来响应。<b>药</b> 回 1 点体力，濒死时可自救。<b>誓师酒</b> 让下一张伐 +1。</p>
+        <p><b>锦囊</b>　毛遂自荐摸 2、鸡鸣狗盗拿对方一张、断粮道弃对方一张、叫阵互相出伐、合纵攻秦／弩阵齐射、歃血为盟回血、反间计／绝粮／火牛阵是判定牌。</p>
+        <p><b>装备</b>　武器给攻击范围，秦弩不限伐次数；鱼鳞阵判定红色当避；犀甲挡黑伐；驷马让别人算你 +1 距离，追风让你算别人 −1。</p>
+        <p><b>锁定技</b>　铁卫、谋略、韬略、鹰视、嗜血、回春、坚韧，自动触发，不用手动放。</p>
+        <p><b>势力克制</b>　秦→楚→齐→赵→魏→韩→燕→秦，克制方出【伐】伤害 +1。</p>
+      </div>
+      <button id="help-close" class="btn primary wide">知道了</button>
+    </div>
+  </div>
+
   <div id="heroes" class="heroes">
     <div class="heroes-panel">
       <div class="heroes-head"><b>战国武将</b><span>直接用名将出阵，也可以再调</span></div>
       <div id="heroes-grid" class="heroes-grid"></div>
       <button id="heroes-close" class="btn">关闭</button>
+    </div>
+  </div>
+
+  <div id="dialog" class="dialog">
+    <div class="dlg-box">
+      <div class="dlg-title" id="dlg-title">确认</div>
+      <div class="dlg-text" id="dlg-text"></div>
+      <div class="dlg-btns">
+        <button id="dlg-cancel" class="btn">取消</button>
+        <button id="dlg-ok" class="btn primary">确定</button>
+      </div>
     </div>
   </div>
 

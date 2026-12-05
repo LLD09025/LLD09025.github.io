@@ -93,6 +93,31 @@
   .ft{margin-top:38px;padding-top:16px;border-top:1px solid var(--line-soft);
     font-size:11.5px;color:var(--faint);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
+  /* 本机 AI */
+  .ai-field{margin-top:2px}
+  .ai-toggle{display:flex;align-items:center;gap:11px;font-size:13.5px;color:var(--muted);
+    cursor:pointer;user-select:none;width:max-content}
+  .ai-toggle input{appearance:none;-webkit-appearance:none;width:40px;height:22px;flex:none;
+    border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);
+    position:relative;transition:.25s;cursor:pointer;margin:0}
+  .ai-toggle input::after{content:"";position:absolute;left:3px;top:2px;width:16px;height:16px;
+    border-radius:50%;background:rgba(255,255,255,.5);transition:.25s}
+  .ai-toggle input:checked{background:rgba(139,124,255,.34);border-color:rgba(139,124,255,.6)}
+  .ai-toggle input:checked::after{transform:translateX(17px);background:#e2ddff}
+  .ai-toggle em{font-style:normal;font-size:10px;letter-spacing:.12em;color:var(--violet);
+    border:1px solid rgba(139,124,255,.4);border-radius:999px;padding:1px 6px}
+  .ai-note{margin:10px 0 0;font-size:12px;line-height:1.7;color:var(--amber);
+    border-left:2px solid rgba(255,181,107,.5);padding-left:10px}
+  .ai-status{margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;
+    background:rgba(139,124,255,.06)}
+  .ai-status p{margin:0;font-size:12px;color:var(--muted);line-height:1.6}
+  .ai-bar{margin-top:9px;height:3px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
+  .ai-bar i{display:block;height:100%;width:0;border-radius:2px;
+    background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+  .ai-bar i.run{animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.55}}
+  .btn:disabled{opacity:.55;cursor:default;transform:none}
+
   .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,14px);z-index:9;
     background:rgba(18,18,24,.94);border:1px solid var(--line);color:var(--ink);
     font-size:12.5px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;
@@ -111,7 +136,7 @@
     <h1>句<i>匣</i></h1>
     <span>· 文案生成器</span>
   </header>
-  <p class="sub">两半：一半是猎奇和 emo 伤感句子，一半是「你说需求，它来写」。纯本地，不联网。</p>
+  <p class="sub">一半是猎奇和 emo 伤感句子，一半是「你说需求，它来写」；还能开本机 AI，在手机里现场生成。</p>
 
   <nav class="tabs" role="tablist">
     <button type="button" id="tab-hunt" aria-pressed="true">猎奇库</button>
@@ -176,6 +201,18 @@
       </div>
     </div>
 
+    <div class="field ai-field">
+      <label class="ai-toggle">
+        <input type="checkbox" id="ai-on" />
+        <span>用本机 AI 写 <em>实验</em></span>
+      </label>
+      <p class="ai-note" id="ai-note" hidden></p>
+      <div class="ai-status" id="ai-status" hidden>
+        <p id="ai-status-text">正在准备…</p>
+        <div class="ai-bar"><i id="ai-bar-fill"></i></div>
+      </div>
+    </div>
+
     <div class="row">
       <button class="btn primary grow" type="button" id="gen">写三句</button>
       <button class="btn" type="button" id="again" title="用同样的设定再写三句">换一批</button>
@@ -186,7 +223,7 @@
   </section>
 
   <footer class="ft">
-    <span>句匣 v1.1 · 爱偷懒的端</span>
+    <span>句匣 v2.0 · 爱偷懒的端</span>
     <span>纯本地运行 · 不上传 · 不联网</span>
   </footer>
 </div>
@@ -573,13 +610,198 @@ $('scenes').addEventListener('click', e => {
   $('make-hint').textContent = SCENE_HINT[make.scene] + ' 不填主题也能写，它会自己挑一个。';
 });
 
-$('gen').addEventListener('click', generate);
+$('gen').addEventListener('click', () => { AI.on ? aiGenerate() : generate(); });
 $('again').addEventListener('click', () => {
-  if ($('out').hidden) { toast('先写三句'); return; }
-  generate();
+  if ($('out').hidden) { toast(AI.on ? '先写一句' : '先写三句'); return; }
+  AI.on ? aiGenerate() : generate();
 });
 $('topic').addEventListener('keydown', e => {
   if (e.key === 'Enter') generate();
+});
+
+/* ---------- 按需写：本机 AI（实验，WebGPU） ---------- */
+const AI_MODEL_ID = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+const AI = {
+  on: false, engine: null, loading: null,
+  lib: 'https://lld09025.github.io/assets/ai/web-llm.js',
+  wasm: 'https://lld09025.github.io/assets/ai/qwen2-0.5b-q4f16_1-cs1k-webgpu.wasm',
+  model: 'https://modelscope.cn/models/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC/resolve/master/',
+  modelAlt: 'https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC/resolve/main/'
+};
+
+const EMO_LABEL = { cold:'冷', numb:'丧', sarc:'讽', mad:'疯', soft:'温柔', burn:'燃', emo:'伤感' };
+const SCENE_LABEL = { moments:'朋友圈', video:'短视频口播', ad:'开业海报', bye:'告别', self:'自嘲', title:'标题', night:'深夜' };
+
+const AI_SYS = '你叫「句匣」，是个中文短文案写手。规则：只输出一句文案；不超过四十个字；不加引号、不解释、不寒暄、不列选项；风格冷、暗、怪，有反转，写具体的物件，别堆形容词。';
+const AI_SHOTS = [
+  ['旧书店关门', '伤感', '朋友圈', '书店关门那天，我才知道书比人走得早。'],
+  ['加班', '清醒', '自嘲', '我不是在加班，是在替明天的自己值夜班。'],
+  ['相亲', '冷', '短视频口播', '相亲就像面试，只是岗位写的是「以后」。']
+];
+
+function aiBlockedWhy(){
+  if (location.protocol === 'file:') return '本机 AI 要用网址打开（网页版），下载到本地的文件跑不起来。';
+  let origin = '';
+  try { origin = window.origin; } catch (e) {}
+  if (origin === 'null') return '这里是预览框，模型存不下。点上面「打开就用」，在新页面里用。';
+  if (!navigator.gpu) return '这个浏览器没有 WebGPU，跑不了本机 AI。模板文案照样能用。';
+  return '';
+}
+
+function aiNote(text){
+  const el = $('ai-note');
+  if (!text) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false;
+  el.textContent = text;
+}
+
+function aiStatus(text, pct){
+  $('ai-status').hidden = false;
+  $('ai-status-text').textContent = text;
+  const fill = $('ai-bar-fill');
+  fill.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  fill.classList.toggle('run', (pct || 0) < 100);
+}
+
+function aiStatusHide(){ $('ai-status').hidden = true; }
+
+function aiBtnBusy(busy){
+  $('gen').disabled = busy;
+  $('again').disabled = busy;
+}
+
+function aiGenLabel(){
+  if (!AI.on) return '写三句';
+  if (AI.engine) return '写一句 · 本机 AI';
+  return '下载并写一句';
+}
+
+function aiSyncLabel(){ $('gen').textContent = aiGenLabel(); }
+
+async function aiLoad(){
+  if (AI.engine) return AI.engine;
+  if (AI.loading) return AI.loading;
+  AI.loading = (async () => {
+    const mod = await import(AI.lib);
+    const cfg = base => ({
+      model_list: [{
+        model_id: AI_MODEL_ID,
+        model: base,
+        model_lib: AI.wasm,
+        low_resource_required: true,
+        vram_required_MB: 900,
+        overrides: { context_window_size: 2048 }
+      }]
+    });
+    const onProgress = rep => {
+      const p = Math.round((rep.progress || 0) * 100);
+      aiStatus((rep.text || '正在下载模型').slice(0, 120), p);
+    };
+    try {
+      AI.engine = await mod.CreateMLCEngine(AI_MODEL_ID, { appConfig: cfg(AI.model), initProgressCallback: onProgress });
+    } catch (e1) {
+      aiStatus('国内源不通，换备用源再试…', 0);
+      AI.engine = await mod.CreateMLCEngine(AI_MODEL_ID, { appConfig: cfg(AI.modelAlt), initProgressCallback: onProgress });
+    }
+    aiStatus('模型就绪 · 全在你手机上跑', 100);
+    return AI.engine;
+  })();
+  try { return await AI.loading; }
+  finally { AI.loading = null; }
+}
+
+function aiClean(text){
+  const lines = String(text || '').split('\n').map(x => x.trim()).filter(Boolean);
+  let s = lines[0] || '';
+  s = s.replace(/^(文案|答案|输出|句子)[:：]\s*/, '');
+  s = s.replace(/^[「『"“']+/, '').replace(/[」』"”']+$/, '');
+  s = s.replace(/^[-*·]\s*/, '');
+  if (s.length > 60) s = s.slice(0, 60);
+  return s;
+}
+
+async function aiGenerate(){
+  const raw = $('topic').value.trim().replace(/[。！？，、,.!?；;：:]+$/, '');
+  const topic = raw || pick(FALLBACK_TOPICS);
+  aiBtnBusy(true);
+  aiStatus('正在准备模型…', 0);
+  try {
+    const engine = await aiLoad();
+    aiStatus('模型就绪 · 正在写', 100);
+    $('gen').textContent = '正在写…';
+    const messages = [
+      { role: 'system', content: AI_SYS }
+    ];
+    AI_SHOTS.forEach(([t, e, sc, a]) => {
+      messages.push({ role: 'user', content: '主题：' + t + '。情绪：' + e + '。场景：' + sc + '。' });
+      messages.push({ role: 'assistant', content: a });
+    });
+    messages.push({ role: 'user', content: '主题：' + topic + '。情绪：' + (EMO_LABEL[make.emo] || '冷') + '。场景：' + (SCENE_LABEL[make.scene] || '朋友圈') + '。' });
+
+    const r = await engine.chat.completions.create({
+      messages,
+      temperature: 0.9,
+      top_p: 0.95,
+      max_tokens: 64
+    });
+    const text = aiClean(r && r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content);
+    if (!text) throw new Error('模型没写出内容');
+    const out = $('out');
+    out.innerHTML = '<li><p>' + escapeHTML(text) + '</p><button class="cp" type="button">复制</button></li>';
+    out.hidden = false;
+    out.querySelector('.cp').addEventListener('click', e => copyText(text, e.currentTarget));
+    $('make-hint').textContent = '本机 AI 写的 · 主题：' + topic + '。「换一批」= 再写一句。';
+  } catch (err) {
+    console.error(err);
+    const msg = String((err && err.message) || err).slice(0, 90);
+    aiStatus('没跑起来：' + msg, 0);
+    aiNote('跑不起来就先关掉「本机 AI」，模板文案一样能用。常见原因：浏览器不支持 WebGPU、内存不够，或者第一次下载被网络打断。');
+    toast('本机 AI 没跑起来');
+  } finally {
+    aiBtnBusy(false);
+    aiSyncLabel();
+  }
+}
+
+$('ai-on').addEventListener('change', async e => {
+  const on = e.target.checked;
+  if (!on) {
+    AI.on = false;
+    aiNote('');
+    aiStatusHide();
+    aiSyncLabel();
+    return;
+  }
+  const why = aiBlockedWhy();
+  if (why) {
+    e.target.checked = false;
+    aiNote(why);
+    toast(why);
+    return;
+  }
+  aiNote('正在检查显卡…');
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+      e.target.checked = false;
+      aiNote('有 WebGPU 接口，但没拿到显卡（可能被浏览器降级、或开了省电模式）。模板文案照样能用。');
+      toast('显卡不可用');
+      return;
+    }
+  } catch (err) {
+    e.target.checked = false;
+    aiNote('WebGPU 初始化失败：' + String((err && err.message) || err).slice(0, 80));
+    return;
+  }
+  if (!e.target.checked) return;
+  AI.on = true;
+  if (AI.engine) {
+    aiNote('');
+    aiStatus('模型已就绪，可以直接写。', 100);
+  } else {
+    aiNote('首次要下载约 290 MB 的模型，建议连 WiFi。下载完存在你手机里，之后断网也能写，写的内容不上传。');
+  }
+  aiSyncLabel();
 });
 
 /* ---------- 切换 ---------- */

@@ -32,6 +32,7 @@ WATCH = [
     "support.html",
     "404.html",
     "downloads/wenan.html",
+    "assets/ai/web-llm.js",
     "downloads/moyu-timer.html",
     "downloads/word-count.html",
     "downloads/goutoujunshi.html",

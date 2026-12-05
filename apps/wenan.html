@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>句匣 · 文案生成器 · 爱偷懒的端</title>
-<meta name="description" content="一个纯本地的中文文案生成器：一半是猎奇句子库，一半是「你说需求，它来写」。101 句、6 类情绪文案、7 种场景，一键复制；不联网、不上传、不用登录。" />
+<meta name="description" content="一个纯本地的中文文案生成器：101 句猎奇/emo 库，加上「你说需求，它来写」，还可以开本机 AI 在手机浏览器里现场生成（WebGPU，290 MB）。不联网、不上传、不用登录。" />
 <meta name="theme-color" content="#08080b" />
 <meta property="og:title" content="句匣 · 文案生成器 · 爱偷懒的端" />
 <meta property="og:description" content="一半是猎奇句子，一半是你说需求它来写。纯本地，不联网。" />
@@ -47,7 +47,7 @@
       <span class="eyebrow">软件 · 网页小工具</span>
       <h1>句匣</h1>
       <div class="meta">
-        <span>v1.1</span><span>Web</span><span>28 KB</span><span>2026-12-05 更新</span>
+        <span>v2.0</span><span>Web</span><span>38 KB</span><span>2026-12-05 更新</span>
       </div>
     </div>
   </div>
@@ -91,7 +91,7 @@
       <li><i></i>按需写：填一个主题（「旧书店关门」「相亲」「周一」都行）</li>
       <li><i></i>7 种情绪 × 7 种场景（多一个「深夜」），一次给三句，不满意就「换一批」</li>
       <li><i></i>每句都能一键复制，手机上复制完直接去发</li>
-      <li><i></i>纯单文件、零依赖、断网也能用，界面里没有任何别的东西</li>
+      <li><i></i>可选「本机 AI」：模型跑在你手机里，现场现编，内容不上传（需要 WebGPU，首次约 290 MB）</li>
     </ul>
   </section>
 
@@ -120,7 +120,29 @@
   </section>
 
   <section>
-    <h2><span class="n">05</span>怎么用</h2>
+    <h2><span class="n">05</span>本机 AI（实验）</h2>
+    <p>
+      模板拼多了会腻，所以我给它加了一个可选的选项：<strong>把一个小模型下载到你手机里，在浏览器里现写</strong>。
+      用的是 WebGPU，模型是 Qwen2.5-0.5B，量化后约 290 MB。
+    </p>
+    <p>
+      用法：切到「按需写」→ 打开「用本机 AI 写」→ 第一次点「下载并写一句」，等进度条走完。
+      之后模型存在浏览器缓存里，<strong>断网也能写，写的东西不上传</strong>。
+    </p>
+    <ul class="feats">
+      <li><i></i>第一次要下 290 MB，建议连 WiFi；下完就不再下</li>
+      <li><i></i>需要 WebGPU：安卓 Chrome 121 以上、电脑 Chrome / Edge 新版；iPhone 目前多数不行</li>
+      <li><i></i>手机慢的话一句要几秒，跑不动或太费电就关掉开关，回到模板</li>
+      <li><i></i>0.5B 的水平是「能给你递个话头」，会翻车，当灵感用别当成品</li>
+    </ul>
+    <div class="notice">
+      <b>为什么不用云端大模型：</b>网站没有后端，也不想让你填 Key、等接口、按次付费。
+      小模型放在你手机里，虽然笨一点，但不联网、不留记录、也没有额度。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>怎么用</h2>
     <ol class="steps">
       <li><b>1</b><span>想不出话，就开「猎奇库」，按「换一句」直到有一句戳到你，复制走。</span></li>
       <li><b>2</b><span>有主题了，切到「按需写」：填主题 → 选情绪和场景 → 点「写三句」。</span></li>
@@ -133,8 +155,9 @@
   </section>
 
   <section>
-    <h2><span class="n">06</span>更新记录</h2>
+    <h2><span class="n">07</span>更新记录</h2>
     <ul class="log">
+      <li><time>12-05</time><span>v2.0 加了「本机 AI」实验模式：Qwen2.5-0.5B 在浏览器里跑（WebGPU），首次下载约 290 MB，之后断网可用</span></li>
       <li><time>12-05</time><span>v1.1 加了一类 emo 伤感句 26 条（深夜 / 遗憾 / 孤独 / 放下），按需写多一个「深夜」场景和 emo 情绪</span></li>
       <li><time>12-05</time><span>v1.0 第一版：75 句猎奇库（五类）+ 按需写（6 情绪 × 6 场景）</span></li>
     </ul>

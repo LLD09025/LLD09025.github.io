@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-05 23:10
+> 最后更新：2026-12-05 23:55
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v32`（`picbox/public/sw.js`）· APK `versionCode 23 / versionName 0.1.32`
+**当前版本**：web `CACHE_VERSION = picbox-v33`（`picbox/public/sw.js`）· APK `versionCode 24 / versionName 0.1.33`
 
 ---
 
@@ -132,7 +132,28 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 
 ---
 
-## 五、0.1.32 接手后修了什么（2026-12-05 晚）
+## 五、0.1.33：前后置切换专项（2026-12-05 深夜）
+
+用户反馈「还是有一些 BUG，特别是前后置摄像头切换的时候」。查出来并修了：
+
+1. **渲染循环会叠加**：主循环用 `requestVideoFrameCallback` 自我续期，`stopStream()` 只
+   `cancelAnimationFrame`（那条链是 rVFC，停不掉）。每切一次镜头就多一个循环同时跑，
+   切几次后帧率虚高、重复渲染、越用越卡。→ 加了 `loopGen` 代号，每次重开 +1，旧循环看到
+   代号变了立刻退出。
+   ⚠️ 注意：代号必须在 `stopStream()` **之后**领（stopStream 自己也会 +1），否则新循环一启动就自杀。
+2. **每帧都在 setShot**：循环闭包里的 `shot` 是旧值（`openCamera` 的依赖里有 shot），
+   判断永远成立，等于渲染循环每秒 setState 20–60 次 → 整页重渲染。→ 改成 `shotDimsRef`
+   记录上次尺寸，只在真变化时 setState。
+3. **连点竞态**：切换期间再点，`setFacing` 已经改了、`openCamera` 却被 `busyOpen` 拒掉，
+   结果是「按钮显示后置、画面还是前置」。→ 加 `switching` 锁（按钮显示「切换中…」并禁用），
+   失败自动切回上一个镜头并提示。
+4. **切换失败就黑屏**：现在失败会 `openCamera(prev)` 回滚，不用用户再点一次。
+5. **释放摄像头时间不够**：切换前等待 180ms → 320ms，重试 2 轮 → 3 轮（500/900ms 退避）。
+6. **GPU 上下文丢失后每帧重建**：上下文一掉，`pipeline()` 每帧建一个，几秒就把配额耗光。
+   → 失败后退避 3 秒、最多重试 5 次，之后老实走降级；循环里发现上下文丢了先 dispose。
+7. 新增 `switch-camera` 诊断事件（from / to / ok / 耗时 ms），真机导出日志能直接看到切换有没有成功。
+
+## 五之二、0.1.32 接手后修了什么（2026-12-05 晚）
 
 > 这一版最关键的是一条**存在了很久但一直没被发现**的 bug。
 
@@ -171,7 +192,8 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 | --- | --- | --- | --- |
 | 1 | 原生相机 `NativeCamera.java` **从未在真机验证**（这个环境装不了 APK） | 高 | 只能编译通过 |
 | 2 | 真机帧率、抠图发丝质量未知 | 高 | 让用户导出 `📄 诊断日志`，看 `fps`(含 mode/mask)、`mask-tick`、`render-fail` |
-| 3 | 无头 Chromium 里 WebGL 上下文会秒掉（SwiftShader 环境问题，最小复现脚本也会掉），**GL+蒙版的像素结果没法在这里验**，只能验编译/上屏/无异常 | 中 | 真机验证：相机页脚注应显示 `GPU`，顶栏不应出现「降级」 |
+| 3 | 无头 Chromium 里 WebGL 上下文会秒掉（SwiftShader 环境问题，最小复现脚本也会掉；某些轮次甚至起不来，`pipe-fail: 浏览器没开 WebGL`），**GL+蒙版的像素结果没法在这里验**，只能验编译/上屏/无异常 | 中 | 真机验证：相机页脚注应显示 `GPU`，顶栏不应出现「降级」 |
+| 6 | 前后置切换的具体现象（黑屏一下？镜像不对？比例跳？）用户还没描述清楚；已加 `switch-camera` 日志，等真机日志 | 中 | 相机页切几次 → 📄 诊断日志 → 看 `switch-camera` 的 ok/ms，以及 `camera-error` |
 | 4 | 降级模式没有主体分离（只有全局风格 + HDR + LUT）；降级录像无自定义 3D LUT（CSS 做不了） | 低 | 已知限制 |
 | 5 | 原生相机只有 4 档徕卡，没接自定义 LUT | 低 | 要在 Java 端写一套 GPU 管线 |
 

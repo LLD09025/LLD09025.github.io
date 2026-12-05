@@ -66,6 +66,36 @@
   function rand(lo, hi) { return lo + Math.random() * (hi - lo); }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
   function laneX(lane) { return CONFIG.roadLeft + CONFIG.laneWidth * (lane + 0.5); }
+  function hexToRgb(hex) {
+    var v = parseInt(hex.replace('#', ''), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+  function mixColor(a, b, t) {
+    var ca = hexToRgb(a);
+    var cb = hexToRgb(b);
+    return 'rgb(' + Math.round(lerp(ca[0], cb[0], t)) + ',' + Math.round(lerp(ca[1], cb[1], t)) + ',' + Math.round(lerp(ca[2], cb[2], t)) + ')';
+  }
+  // 昼夜配色：白天 → 黄昏 → 夜晚 → 清晨，按距离循环
+  var SKIES = [
+    { bg: '#101720', road: '#242c3a', wallA: '#1d2634', wallB: '#232f40', lamp: 0.0, name: '白天' },
+    { bg: '#2a1a24', road: '#2a2530', wallA: '#2c2230', wallB: '#3a2a33', lamp: 0.6, name: '黄昏' },
+    { bg: '#070a12', road: '#161b24', wallA: '#11161f', wallB: '#1a2029', lamp: 1.0, name: '夜里' },
+    { bg: '#1a2430', road: '#202a36', wallA: '#1b2531', wallB: '#243040', lamp: 0.3, name: '清晨' },
+  ];
+  function skyAt(distance) {
+    var cycle = 3400;
+    var t = ((distance % cycle) / cycle) * SKIES.length;
+    var i = Math.floor(t) % SKIES.length;
+    var j = (i + 1) % SKIES.length;
+    var k = t - Math.floor(t);
+    return {
+      bg: mixColor(SKIES[i].bg, SKIES[j].bg, k),
+      road: mixColor(SKIES[i].road, SKIES[j].road, k),
+      wallA: mixColor(SKIES[i].wallA, SKIES[j].wallA, k),
+      wallB: mixColor(SKIES[i].wallB, SKIES[j].wallB, k),
+      lamp: lerp(SKIES[i].lamp, SKIES[j].lamp, k),
+    };
+  }
 
   // --------------------------------------------------------------- sound
   function createSound(kind) {
@@ -283,6 +313,8 @@
       plays: persist.plays || 0,
       muted: persist.muted === true,
       bestCombo: persist.bestCombo || 0,
+      playerName: persist.playerName || ('小车手' + Math.floor(1000 + Math.random() * 9000)),
+      scores: Array.isArray(persist.scores) ? persist.scores.slice(0, 50) : [],
     };
     sound.setMuted(save.muted);
     function saveNow() { platform.storage.set(CONFIG.storageKey, save); }
@@ -300,6 +332,8 @@
       coins: [],
       powerups: [],
       particles: [],
+      texts: [],
+      paused: false,
       nextSpawn: 0,
       toast: null,
       toastAt: 0,
@@ -310,6 +344,8 @@
       adBusy: false,
       buttons: [],
       hudButtons: [],
+      boardPage: 0,
+      lastRank: 0,
     };
 
     // ------------------------------------------------------------- run setup
@@ -322,13 +358,25 @@
       game.hero.lane = 1;
       game.hero.x = laneX(1);
       game.hero.tilt = 0;
-      game.run = { coins: 0, bonus: 0, combo: 0, comboTimer: 0, maxCombo: 0, reviveUsed: false, invuln: 0.8, nitro: 0, magnet: 0, shield: false };
+      game.run = {
+        coins: 0, bonus: 0, combo: 0, comboTimer: 0, maxCombo: 0,
+        reviveUsed: false, invuln: 0.8, nitro: 0, magnet: 0, shield: false,
+        nextMilestone: 800, tutorial: !save.tutorialSeen,
+        tasks: [
+          { id: 'coins', label: '收集 15 金币', target: 15, progress: 0, done: false },
+          { id: 'combo', label: '连击到 10', target: 10, progress: 0, done: false },
+          { id: 'distance', label: '跑 800 米', target: 800, progress: 0, done: false },
+        ],
+      };
       game.obstacles = [];
       game.coins = [];
       game.powerups = [];
       game.particles = [];
+      game.texts = [];
+      game.paused = false;
       game.nextSpawn = 560;
       game.toast = null;
+      game.lastRank = 0;
       game.flash = 0;
       game.shake = 0;
       game.ad = null;
@@ -338,6 +386,13 @@
     function toast(text, seconds) {
       game.toast = text;
       game.toastAt = game.time + (seconds || 1.4);
+    }
+
+    function floatText(x, y, text, color, size) {
+      // 同时出现多条时错开，别叠在一起
+      var offset = game.texts.length * 20;
+      game.texts.push({ x: x, y: y - offset, text: text, color: color || '#ffffff', size: size || 30, age: 0, life: 1.0 });
+      if (game.texts.length > 24) game.texts.splice(0, game.texts.length - 24);
     }
 
     function burst(x, y, color, count, speed) {
@@ -366,16 +421,17 @@
       var free = lanes.slice(blockCount);
       var colors = ['#ff6b6b', '#ffd166', '#4ecdc4', '#c7b8ff', '#ff9f68', '#9ad0ff'];
       for (var b = 0; b < blocked.length; b++) {
+        var roll = Math.random();
+        var kind = roll < 0.72 ? 'car' : roll < 0.9 ? 'van' : 'truck';
         game.obstacles.push({
-          kind: 'car',
+          kind: kind,
           lane: blocked[b],
           x: laneX(blocked[b]),
-          y: -rand(140, 320),
-          own: rand(120, 300),
-          color: pick(colors),
+          y: -rand(140, 320) - (kind === 'truck' ? 60 : 0),
+          own: kind === 'truck' ? rand(60, 130) : kind === 'van' ? rand(90, 190) : rand(120, 300),
+          color: kind === 'truck' ? '#5b6472' : pick(colors),
           passed: false,
-          w: 52,
-          h: 86,
+          scale: kind === 'truck' ? 1.3 : kind === 'van' ? 1.14 : 1,
         });
       }
       // 金币串
@@ -409,6 +465,12 @@
       game.flash = Math.max(0, game.flash - dt * 2.2);
       game.shake = Math.max(0, game.shake - dt * 3);
       updateParticles(dt);
+      for (var ti = game.texts.length - 1; ti >= 0; ti--) {
+        var tx = game.texts[ti];
+        tx.age += dt;
+        tx.y -= 44 * dt;
+        if (tx.age >= tx.life) game.texts.splice(ti, 1);
+      }
       if (game.state === 'playing') updatePlaying(dt);
       else if (game.state === 'ad') updateAd(dt);
     }
@@ -504,7 +566,51 @@
         }
       }
 
+      updateTasks();
+      checkMilestone();
       checkCrash();
+    }
+
+    function updateTasks() {
+      var run = game.run;
+      var tasks = run.tasks;
+      var values = {
+        coins: run.coins,
+        combo: run.maxCombo,
+        distance: Math.floor(game.distance / 10),
+      };
+      for (var i = 0; i < tasks.length; i++) {
+        var task = tasks[i];
+        if (task.done) continue;
+        task.progress = values[task.id] || 0;
+        if (task.progress < task.target) continue;
+        task.done = true;
+        run.coins += 2;
+        floatText(game.hero.x, game.hero.y - 120, '任务完成 +2', '#4ecdc4', 30);
+        sound.play('goal');
+        var doneCount = 0;
+        for (var k = 0; k < tasks.length; k++) if (tasks[k].done) doneCount += 1;
+        if (doneCount === tasks.length) {
+          run.coins += 10;
+          floatText(game.hero.x, game.hero.y - 170, '三任务全成 +10', '#ffd54a', 34);
+          burst(game.hero.x, game.hero.y - 60, '#ffd54a', 22, 260);
+          toast('三个任务全完成！额外 +10 金币', 2.2);
+        } else {
+          toast(task.label + ' 完成', 1.4);
+        }
+      }
+    }
+
+    function checkMilestone() {
+      var run = game.run;
+      var meters = Math.floor(game.distance / 10);
+      if (meters < run.nextMilestone) return;
+      run.nextMilestone += 800;
+      run.coins += 5;
+      floatText(game.hero.x, game.hero.y - 140, meters + 'm +5', '#9fe8ff', 32);
+      burst(game.hero.x, game.hero.y - 80, '#9fe8ff', 16, 220);
+      sound.play('goal');
+      toast(meters + ' 米里程碑，+5 金币', 1.8);
     }
 
     function applyPowerup(type) {
@@ -560,6 +666,42 @@
       platform.vibrate && platform.vibrate([20, 60, 20]);
     }
 
+    function editName() {
+      var current = save.playerName;
+      var pending = platform.editName ? platform.editName(current) : Promise.resolve(null);
+      Promise.resolve(pending).then(function (name) {
+        if (typeof name === 'string' && name.trim() !== '') {
+          save.playerName = name.trim().slice(0, 10);
+          saveNow();
+          toast('昵称改成 ' + save.playerName, 1.6);
+        }
+      }).catch(function () {});
+    }
+
+    function fmtDay(ts) {
+      var now = new Date();
+      var d = new Date(ts || now.getTime());
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return '今天';
+      var mm = ('0' + (d.getMonth() + 1)).slice(-2);
+      var dd = ('0' + d.getDate()).slice(-2);
+      return mm + '-' + dd;
+    }
+
+    function recordScore() {
+      var entry = {
+        name: save.playerName,
+        score: score(),
+        coins: game.run.coins,
+        combo: game.run.maxCombo,
+        at: Date.now(),
+      };
+      if (entry.score <= 0) return;
+      save.scores.push(entry);
+      save.scores.sort(function (a, b) { return b.score - a.score || a.at - b.at; });
+      save.scores = save.scores.slice(0, 50);
+      game.lastRank = save.scores.indexOf(entry) + 1;
+    }
+
     function score() {
       return Math.floor(game.distance / 10) + game.run.coins * 10 + game.run.bonus;
     }
@@ -574,6 +716,7 @@
       save.plays += 1;
       if (game.run.maxCombo > save.bestCombo) save.bestCombo = game.run.maxCombo;
       if (score() > save.bestScore) save.bestScore = score();
+      recordScore();
       saveNow();
     }
 
@@ -639,6 +782,7 @@
     // -------------------------------------------------------------- controls
     function laneLeft() {
       if (game.state !== 'playing') return;
+      if (game.run.tutorial) { game.run.tutorial = false; save.tutorialSeen = true; saveNow(); }
       if (game.hero.lane > 0) {
         game.hero.lane -= 1;
         sound.play('button');
@@ -648,11 +792,24 @@
 
     function laneRight() {
       if (game.state !== 'playing') return;
+      if (game.run.tutorial) { game.run.tutorial = false; save.tutorialSeen = true; saveNow(); }
       if (game.hero.lane < CONFIG.laneCount - 1) {
         game.hero.lane += 1;
         sound.play('button');
         burst(game.hero.x + 30, game.hero.y + 30, '#9ad0ff', 5, 90);
       }
+    }
+
+    function pauseRun() {
+      if (game.state !== 'playing') return;
+      game.state = 'paused';
+      sound.play('button');
+    }
+
+    function resumeRun() {
+      if (game.state !== 'paused') return;
+      game.state = 'playing';
+      sound.play('button');
     }
 
     function hitButton(x, y) {
@@ -727,24 +884,63 @@
       drawPowerups();
       drawHero();
       drawParticles();
+      drawTexts();
+      ctx.restore();
+      drawNight();
+    }
+
+    function drawTexts() {
+      for (var i = 0; i < game.texts.length; i++) {
+        var t = game.texts[i];
+        var k = 1 - t.age / t.life;
+        ctx.globalAlpha = Math.max(0, Math.min(1, k * 1.6));
+        renderer.text(t.text, t.x, t.y, t.size, t.color, 'center');
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawNight() {
+      var sky = skyAt(game.distance);
+      if (sky.lamp < 0.03) return;
+      ctx.save();
+      ctx.fillStyle = 'rgba(4,8,16,' + (sky.lamp * 0.4) + ')';
+      ctx.fillRect(-240, -240, DESIGN_W + 480, DESIGN_H + 480);
+      // 车灯
+      var h = game.hero;
+      var lampAlpha = 0.03 + sky.lamp * 0.06;
+      ctx.fillStyle = 'rgba(255,246,200,' + lampAlpha + ')';
+      ctx.beginPath();
+      ctx.moveTo(h.x - 16, h.y - 60);
+      ctx.lineTo(h.x - 70, -200);
+      ctx.lineTo(h.x + 70, -200);
+      ctx.lineTo(h.x + 16, h.y - 60);
+      ctx.closePath();
+      ctx.fill();
+      // 主角辉光
+      ctx.globalAlpha = 0.5 + sky.lamp * 0.3;
+      ctx.fillStyle = 'rgba(120,200,255,0.10)';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 90, 0, 6.284);
+      ctx.fill();
       ctx.restore();
     }
 
     function drawRoad() {
+      var sky = skyAt(game.distance);
       // 背景
-      ctx.fillStyle = '#101720';
+      ctx.fillStyle = sky.bg;
       ctx.fillRect(-240, -240, DESIGN_W + 480, DESIGN_H + 480);
       // 两侧城市（滚动重复）
       var unit = 240;
       var off = game.scroll % unit;
       for (var i = -2; i < 9; i++) {
         var y = i * unit - off;
-        drawSideBlock(0, y, 90, unit - 16, i);
-        drawSideBlock(DESIGN_W - 90, y, 90, unit - 16, i + 3);
+        drawSideBlock(0, y, 90, unit - 16, i, sky);
+        drawSideBlock(DESIGN_W - 90, y, 90, unit - 16, i + 3, sky);
       }
       // 路面
       var road = { x: CONFIG.roadLeft, w: CONFIG.laneWidth * CONFIG.laneCount };
-      ctx.fillStyle = '#242c3a';
+      ctx.fillStyle = sky.road;
       ctx.fillRect(road.x, -240, road.w, DESIGN_H + 480);
       // 路肩
       ctx.fillStyle = '#e8ecf1';
@@ -766,6 +962,8 @@
         ctx.stroke();
       }
       ctx.setLineDash([]);
+      // 广告牌 + 天桥
+      drawRoadside(sky);
       // 速度线
       if (game.speed > 620) {
         ctx.strokeStyle = 'rgba(180,220,255,' + Math.min(0.35, (game.speed - 620) / 1200) + ')';
@@ -781,8 +979,58 @@
       }
     }
 
-    function drawSideBlock(x, y, w, h, seed) {
-      var colors = ['#1d2634', '#232f40', '#1a2230', '#27354a'];
+    function drawRoadside(sky) {
+      // 广告牌（两侧交替）
+      var boardTexts = ['极速', '小车神', 'GO!', '金币', 'NO.1', '冲'];
+      var boardColors = ['#ff6b9d', '#4ecdc4', '#ffd54a', '#7b5cff', '#9ad0ff'];
+      var unit = 520;
+      var off = game.scroll % unit;
+      for (var i = -1; i < 4; i++) {
+        var y = i * unit - off;
+        var text = boardTexts[Math.abs(i) % boardTexts.length];
+        var color = boardColors[Math.abs(i + 1) % boardColors.length];
+        drawBoard(6, y + 30, text, color, sky);
+        drawBoard(DESIGN_W - 82, y + 250, boardTexts[(Math.abs(i) + 2) % boardTexts.length], boardColors[(Math.abs(i) + 2) % boardColors.length], sky);
+      }
+      // 天桥（每 1800 设计像素一座）
+      var span = 1800;
+      var base = game.scroll % span;
+      for (var k = 0; k <= 2; k++) {
+        var by = k * span - base;
+        if (by < -260 || by > DESIGN_H + 120) continue;
+        ctx.fillStyle = 'rgba(80,92,110,0.96)';
+        ctx.fillRect(-40, by, DESIGN_W + 80, 96);
+        ctx.fillStyle = 'rgba(140,158,182,0.9)';
+        ctx.fillRect(-40, by + 8, DESIGN_W + 80, 10);
+        ctx.fillStyle = '#3d4655';
+        ctx.fillRect(-40, by + 96, 52, 140);
+        ctx.fillRect(DESIGN_W - 12, by + 96, 52, 140);
+        ctx.fillStyle = 'rgba(255,214,90,' + (0.35 + sky.lamp * 0.4) + ')';
+        for (var lamp = 0; lamp < 5; lamp++) {
+          ctx.beginPath();
+          ctx.arc(90 + lamp * 135, by + 78, 7, 0, 6.284);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawBoard(x, y, text, color, sky) {
+      ctx.fillStyle = 'rgba(60,70,86,0.95)';
+      ctx.fillRect(x + 26, y + 96, 8, 60);
+      ctx.fillStyle = 'rgba(14,20,28,0.92)';
+      renderer.roundRect(x, y, 80, 92, 10);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      renderer.roundRect(x + 5, y + 5, 70, 82, 8);
+      ctx.stroke();
+      ctx.globalAlpha = 0.55 + sky.lamp * 0.4;
+      renderer.text(text, x + 40, y + 47, 24, color, 'center');
+      ctx.globalAlpha = 1;
+    }
+
+    function drawSideBlock(x, y, w, h, seed, sky) {
+      var colors = [sky.wallA, sky.wallB, sky.wallA, sky.wallB];
       ctx.fillStyle = colors[Math.abs(seed) % colors.length];
       ctx.fillRect(x + 6, y + 6, w - 12, h);
       ctx.fillStyle = 'rgba(255,214,90,' + (Math.abs(seed) % 3 === 0 ? 0.5 : 0.18) + ')';
@@ -877,7 +1125,20 @@
     function drawObstacles() {
       for (var i = 0; i < game.obstacles.length; i++) {
         var ob = game.obstacles[i];
-        drawCarShape(ob.x, ob.y, ob.color, null, false, 0, 1);
+        var scale = ob.scale || 1;
+        drawCarShape(ob.x, ob.y, ob.color, null, false, 0, scale);
+        if (ob.kind === 'truck') {
+          ctx.fillStyle = 'rgba(200,214,230,0.85)';
+          renderer.roundRect(ob.x - 26, ob.y - 34, 52, 52, 10);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(30,40,52,0.35)';
+          renderer.roundRect(ob.x - 20, ob.y - 28, 40, 40, 6);
+          ctx.fill();
+        } else if (ob.kind === 'van') {
+          ctx.fillStyle = 'rgba(255,255,255,0.18)';
+          renderer.roundRect(ob.x - 30, ob.y - 44, 60, 20, 8);
+          ctx.fill();
+        }
       }
     }
 
@@ -937,7 +1198,7 @@
     }
 
     function drawHud() {
-      if (game.state === 'menu' || game.state === 'garage') { game.hudButtons = []; return; }
+      if (game.state === 'menu' || game.state === 'garage' || !game.run.tasks) { game.hudButtons = []; return; }
       var top = 118;
       // 分数
       ctx.fillStyle = 'rgba(10,16,24,0.62)';
@@ -957,47 +1218,58 @@
       renderer.roundRect(DESIGN_W - 174, top, 150, 64, 18);
       ctx.fill();
       renderer.text(Math.round(game.speed / 10) + ' km/h', DESIGN_W - 99, top + 33, 22, '#9fe8ff', 'center', 'bold');
+      // 任务进度
+      var done = 0;
+      for (var i = 0; i < game.run.tasks.length; i++) if (game.run.tasks[i].done) done += 1;
+      ctx.fillStyle = 'rgba(10,16,24,0.62)';
+      renderer.roundRect(24, top + 78, 176, 44, 14);
+      ctx.fill();
+      renderer.text('任务 ' + done + '/3', 40, top + 101, 20, done === 3 ? '#4ecdc4' : '#dfe6f0', 'left');
       // 连击
       if (game.run.combo >= 2) {
-        renderer.text('连击 x' + game.run.combo, DESIGN_W / 2, top + 118, 26, '#ffd54a', 'center');
+        renderer.text('连击 x' + game.run.combo, DESIGN_W / 2, top + 116, 26, '#ffd54a', 'center');
       }
-      // 道具计时
+      // 道具计时（居中一排）
       var effects = [];
       if (game.run.nitro > 0) effects.push(['氮气 ' + game.run.nitro.toFixed(1) + 's', '#4ecdc4']);
       if (game.run.magnet > 0) effects.push(['磁铁 ' + game.run.magnet.toFixed(1) + 's', '#ffd54a']);
       if (game.run.shield) effects.push(['护盾', '#7b5cff']);
-      for (var i = 0; i < effects.length; i++) {
-        var w = 150;
-        var x = 24 + i * (w + 12);
-        ctx.fillStyle = 'rgba(10,16,24,0.62)';
-        renderer.roundRect(x, top + 78, w, 40, 14);
-        ctx.fill();
-        renderer.text(effects[i][0], x + w / 2, top + 99, 18, effects[i][1], 'center');
+      if (effects.length > 0) {
+        var chipW = 150;
+        var total = effects.length * chipW + (effects.length - 1) * 10;
+        var startX = (DESIGN_W - total) / 2;
+        for (var e = 0; e < effects.length; e++) {
+          var ex = startX + e * (chipW + 10);
+          ctx.fillStyle = 'rgba(10,16,24,0.62)';
+          renderer.roundRect(ex, top + 148, chipW, 38, 13);
+          ctx.fill();
+          renderer.text(effects[e][0], ex + chipW / 2, top + 168, 18, effects[e][1], 'center');
+        }
       }
       // 静音
       game.hudButtons = [];
-      var mb = { x: DESIGN_W - 84, y: top + 78, w: 60, h: 44 };
+      var mb = { x: DESIGN_W - 84, y: top + 76, w: 60, h: 46 };
       ctx.fillStyle = 'rgba(10,16,24,0.62)';
       renderer.roundRect(mb.x, mb.y, mb.w, mb.h, 12);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(mb.x + 14, mb.y + 16);
-      ctx.lineTo(mb.x + 22, mb.y + 16);
-      ctx.lineTo(mb.x + 32, mb.y + 8);
-      ctx.lineTo(mb.x + 32, mb.y + 36);
-      ctx.lineTo(mb.x + 22, mb.y + 28);
-      ctx.lineTo(mb.x + 14, mb.y + 28);
+      ctx.moveTo(mb.x + 14, mb.y + 17);
+      ctx.lineTo(mb.x + 22, mb.y + 17);
+      ctx.lineTo(mb.x + 32, mb.y + 9);
+      ctx.lineTo(mb.x + 32, mb.y + 37);
+      ctx.lineTo(mb.x + 22, mb.y + 29);
+      ctx.lineTo(mb.x + 14, mb.y + 29);
       ctx.closePath();
       ctx.fill();
       if (save.muted) {
         ctx.strokeStyle = '#ff6b6b';
         ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(mb.x + 38, mb.y + 14); ctx.lineTo(mb.x + 50, mb.y + 30); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(mb.x + 38, mb.y + 15); ctx.lineTo(mb.x + 50, mb.y + 31); ctx.stroke();
       } else {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(mb.x + 34, mb.y + 22, 8, -0.9, 0.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(mb.x + 34, mb.y + 23, 8, -0.9, 0.9); ctx.stroke();
       }
       game.hudButtons.push({
         x: mb.x, y: mb.y, w: mb.w, h: mb.h,
@@ -1008,6 +1280,26 @@
           toast(save.muted ? '已静音' : '已开声音', 1);
         },
       });
+      // 暂停（左上第二排，任务条下面）
+      var pb = { x: 24, y: top + 132, w: 56, h: 44 };
+      ctx.fillStyle = 'rgba(10,16,24,0.78)';
+      renderer.roundRect(pb.x, pb.y, pb.w, pb.h, 14);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(pb.x + 19, pb.y + 12, 6, 20);
+      ctx.fillRect(pb.x + 31, pb.y + 12, 6, 20);
+      game.hudButtons.push({ x: pb.x, y: pb.y, w: pb.w, h: pb.h, action: pauseRun });
+
+      // 新手提示
+      if (game.run.tutorial) {
+        var alpha = 0.65 + Math.sin(game.time * 5) * 0.2;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = 'rgba(10,16,24,0.78)';
+        renderer.roundRect(DESIGN_W / 2 - 250, 640, 500, 70, 20);
+        ctx.fill();
+        renderer.text('点左 / 右边切道躲车', DESIGN_W / 2, 676, 26, '#ffffff', 'center');
+        ctx.globalAlpha = 1;
+      }
     }
 
     function drawToast() {
@@ -1059,12 +1351,12 @@
         drawCarShape(0, 0, carOf(save.equipped).body, carOf(save.equipped).cape, true, 0, 1.15);
         ctx.restore();
         button('开始游戏', 140, 540, DESIGN_W - 280, 92, startRun, '#2f7bff');
-        button('车房', 140, 660, (DESIGN_W - 280 - 24) / 2, 76, function () { game.state = 'garage'; }, '#12b886');
-        button('最高分 ' + save.bestScore, 140 + (DESIGN_W - 280 - 24) / 2 + 24, 660, (DESIGN_W - 280 - 24) / 2, 76, function () {
-          toast('总金币 ' + save.totalCoins + ' · 已跑 ' + save.plays + ' 局 · 最好连击 x' + save.bestCombo, 2);
-        }, '#7b5cff');
-        renderer.text('左右点屏幕切道 · 躲车流拿金币 · 擦身而过加连击', DESIGN_W / 2, 800, 19, '#8b95a5', 'center', 'normal');
-        renderer.text('撞车后可看广告复活一次', DESIGN_W / 2, 836, 19, '#8b95a5', 'center', 'normal');
+        var halfW = (DESIGN_W - 280 - 24) / 2;
+        button('车房', 140, 660, halfW, 76, function () { game.state = 'garage'; }, '#12b886');
+        button('排行榜', 164 + halfW, 660, halfW, 76, function () { game.boardPage = 0; game.state = 'board'; }, '#7b5cff');
+        renderer.text('最高分 ' + save.bestScore + ' · 总金币 ' + save.totalCoins, DESIGN_W / 2, 776, 22, '#5a6472', 'center');
+        renderer.text('左右点屏幕切道 · 躲车流拿金币 · 擦身而过加连击', DESIGN_W / 2, 816, 18, '#8b95a5', 'center', 'normal');
+        renderer.text('撞车后可看广告复活一次', DESIGN_W / 2, 848, 18, '#8b95a5', 'center', 'normal');
       }
 
       if (game.state === 'garage') {
@@ -1115,13 +1407,56 @@
         }
       }
 
+      if (game.state === 'board') {
+        panel('排行榜', '本机前 50 名 · 成绩存在这台设备上', 150, 1000);
+        renderer.text('玩家：' + save.playerName, DESIGN_W / 2, 336, 24, '#5a6472', 'center', 'normal');
+        var perPage = 10;
+        var rows = save.scores;
+        var pages = Math.max(1, Math.ceil(rows.length / perPage));
+        var page = Math.min(game.boardPage, pages - 1);
+        if (rows.length === 0) {
+          renderer.text('还没有成绩，先去跑一局吧', DESIGN_W / 2, 660, 26, '#8b95a5', 'center', 'normal');
+        } else {
+          for (var i = 0; i < perPage; i++) {
+            var idx = page * perPage + i;
+            var row = rows[idx];
+            if (!row) break;
+            var ry = 388 + i * 56;
+            ctx.fillStyle = idx === 0 ? '#fff3cc' : idx < 3 ? '#fff6dc' : '#eef2f7';
+            renderer.roundRect(96, ry - 24, DESIGN_W - 192, 48, 12);
+            ctx.fill();
+            renderer.text('#' + (idx + 1), 124, ry, 22, idx < 3 ? '#b07d00' : '#8b95a5', 'left');
+            renderer.text(String(row.name).slice(0, 10), 196, ry, 23, '#1b2230', 'left');
+            renderer.text(String(row.score) + ' 分', DESIGN_W - 220, ry, 23, '#2f7bff', 'right');
+            renderer.text(fmtDay(row.at), DESIGN_W - 124, ry, 17, '#8b95a5', 'right', 'normal');
+          }
+          renderer.text((page + 1) + ' / ' + pages, DESIGN_W / 2, 964, 22, '#8b95a5', 'center', 'normal');
+          if (page > 0) button('上一页', 96, 988, 150, 62, function () { game.boardPage = page - 1; }, '#5a6472');
+          if (page < pages - 1) button('下一页', DESIGN_W - 246, 988, 150, 62, function () { game.boardPage = page + 1; }, '#5a6472');
+        }
+        button('改昵称', 96, 1072, 200, 62, editName, '#12b886');
+        button('返回', DESIGN_W - 296, 1072, 200, 62, function () { game.state = 'menu'; }, '#5a6472');
+      }
+
+      if (game.state === 'paused') {
+        panel('已暂停', '休息一下，回来接着跑', 380, 440);
+        renderer.text('分数 ' + score() + ' · 距离 ' + Math.floor(game.distance / 10) + ' m', DESIGN_W / 2, 546, 22, '#5a6472', 'center', 'normal');
+        button('继续', 140, 590, DESIGN_W - 280, 84, resumeRun, '#2f7bff');
+        button('结束这一局', 140, 694, DESIGN_W - 280, 74, endRun, '#5a6472');
+      }
+
       if (game.state === 'over') {
-        panel('本局结束', '极速追逐', 210, 740);
-        renderer.text('分数 ' + score(), DESIGN_W / 2, 410, 54, '#ffb300', 'center');
-        renderer.text('距离 ' + Math.floor(game.distance / 10) + ' m · 金币 ' + game.run.coins + ' · 最长连击 x' + game.run.maxCombo, DESIGN_W / 2, 470, 22, '#5a6472', 'center', 'normal');
-        renderer.text('最高分 ' + save.bestScore + ' · 总金币 ' + save.totalCoins, DESIGN_W / 2, 508, 20, '#8b95a5', 'center', 'normal');
-        button('再来一局', 140, 560, DESIGN_W - 280, 90, startRun, '#2f7bff');
-        button('返回大厅', 140, 672, DESIGN_W - 280, 74, function () { game.state = 'menu'; }, '#5a6472');
+        panel('本局结束', '极速追逐', 210, 760);
+        renderer.text('分数 ' + score(), DESIGN_W / 2, 404, 54, '#ffb300', 'center');
+        renderer.text('距离 ' + Math.floor(game.distance / 10) + ' m · 金币 ' + game.run.coins + ' · 最长连击 x' + game.run.maxCombo, DESIGN_W / 2, 462, 22, '#5a6472', 'center', 'normal');
+        var doneTasks = 0;
+        for (var ti = 0; ti < game.run.tasks.length; ti++) if (game.run.tasks[ti].done) doneTasks += 1;
+        renderer.text('任务 ' + doneTasks + '/3 完成' + (doneTasks === 3 ? '　三个全成' : ''), DESIGN_W / 2, 498, 22, doneTasks === 3 ? '#12b886' : '#8b95a5', 'center');
+        renderer.text('最高分 ' + save.bestScore + ' · 总金币 ' + save.totalCoins, DESIGN_W / 2, 530, 20, '#8b95a5', 'center', 'normal');
+        if (game.lastRank > 0) renderer.text('本机榜第 ' + game.lastRank + ' 名', DESIGN_W / 2, 562, 22, '#7b5cff', 'center');
+        button('再来一局', 140, 596, DESIGN_W - 280, 86, startRun, '#2f7bff');
+        button('排行榜', 140, 694, (DESIGN_W - 280 - 24) / 2, 70, function () { game.boardPage = 0; game.state = 'board'; }, '#7b5cff');
+        button('返回大厅', 164 + (DESIGN_W - 280 - 24) / 2, 694, (DESIGN_W - 280 - 24) / 2, 70, function () { game.state = 'menu'; }, '#5a6472');
       }
     }
 
@@ -1211,6 +1546,12 @@
       hasRewarded: function () { return false; },
       showRewarded: function () { return Promise.resolve(false); },
       vibrate: function (ms) { if (navigator.vibrate) navigator.vibrate(ms); },
+      editName: function (current) {
+        try {
+          var name = window.prompt('给自己起个名字（最多 10 个字）', current);
+          return Promise.resolve(name);
+        } catch (e) { return Promise.resolve(null); }
+      },
       onTouch: function (down, move, up) {
         canvas.addEventListener('pointerdown', function (e) { var p = toDesign(e.clientX, e.clientY); down(p.x, p.y); });
         canvas.addEventListener('pointermove', function (e) {
@@ -1293,6 +1634,20 @@
         });
       },
       vibrate: function () { try { wx.vibrateShort({ type: 'light' }); } catch (e) {} },
+      editName: function (current) {
+        return new Promise(function (resolve) {
+          try {
+            wx.showModal({
+              title: '起个名字',
+              editable: true,
+              placeholderText: '最多 10 个字',
+              content: current,
+              success: function (res) { resolve(res.confirm ? (res.content || '') : null); },
+              fail: function () { resolve(null); },
+            });
+          } catch (e) { resolve(null); }
+        });
+      },
       onTouch: function (down, move, up) {
         function convert(touch) {
           return {

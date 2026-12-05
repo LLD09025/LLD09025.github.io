@@ -30,6 +30,7 @@ export class BattleRenderer {
     this.rings = [];
     this.numbers = [];
     this.castTexts = [];
+    this.impacts = [];
     this.hurtFx = 0;
     this.trails = new Map();
     this.slashes = [];
@@ -133,7 +134,14 @@ export class BattleRenderer {
           });
         }
         this.rings.push({ x: ev.x, y: ev.y, r0: 10, r1: crit ? 130 : 78, ttl: crit ? 0.42 : 0.3, age: 0, color: crit ? '#ffd166' : '#ffe9c9', w: crit ? 5 : 3.5 });
-        this.numbers.push({ x: ev.x, y: ev.y, text: String(ev.amount), crit, age: 0, ttl: 0.85 });
+        // 冲击帧
+        this.impacts.push({
+          x: ev.x, y: ev.y, age: 0, ttl: crit ? 0.30 : 0.20,
+          strong: crit, dir: ev.dir ?? rnd(0, Math.PI * 2),
+          lines: crit ? 10 : 6,
+        });
+        if (this.numbers.length >= 5) this.numbers.shift();
+        this.numbers.push({ x: ev.x + rnd(-26, 26), y: ev.y + rnd(-14, 14), text: String(ev.amount), crit, age: 0, ttl: 0.85 });
         if (crit) this.flash = { a: 0.16, color: '#fff3c9' };
         break;
       }
@@ -153,7 +161,8 @@ export class BattleRenderer {
         const c = ev.color || el || '#fff';
         const sk = SKILL_MAP[ev.skill];
         if (sk) {
-          this.castTexts.push({ x: ev.x, y: ev.y - 150, text: sk.name, color: c, age: 0, ttl: 0.75 });
+          if (this.castTexts.length >= 3) this.castTexts.shift();
+          this.castTexts.push({ x: ev.x + rnd(-14, 14), y: ev.y - 200 + rnd(-16, 8), text: sk.name, color: c, age: 0, ttl: 0.75 });
         }
         this.flash = { a: 0.05, color: c };
         // 施法者脚下的术法阵
@@ -249,7 +258,7 @@ export class BattleRenderer {
     // 视野：竖屏按高度铺满，镜头跟着自己
     const me = snap.players.find(p => p.id === myId) || snap.players[0];
     const meD = me ? this.disp.get(me.id) || me : { x: world.w / 2, y: world.h / 2 };
-    const viewH = Math.min(world.h, snap.mode === 'moba' ? 1180 : 780);
+    const viewH = Math.min(world.h, snap.mode === 'moba' ? 1180 : 940);
     const scale = (H / viewH) * this.zoom;
     const viewW = W / scale;
     let target = meD;
@@ -296,11 +305,13 @@ export class BattleRenderer {
     this.drawMinions(ctx, snap);
     this.drawZones(ctx, snap);
     const players = [...snap.players].sort((a, b) => (this.disp.get(a.id)?.y || a.y) - (this.disp.get(b.id)?.y || b.y));
+    this.labelOffsets = this.resolveLabels(players, myId);
     for (const p of players) this.drawShadow(ctx, p);
     for (const p of players) this.drawPlayer(ctx, p, snap, myId);
     this.drawTrails(ctx);
     this.drawProjectiles(ctx, snap);
     this.drawOffscreenMarkers(ctx, snap, myId, { camX, camY, scale, W, H });
+    this.drawImpacts(ctx);
     this.drawBeams(ctx);
     this.drawSlashes(ctx);
     this.drawParticles(ctx);
@@ -371,91 +382,115 @@ export class BattleRenderer {
 
   paintStaticFloor(ctx, world, snap) {
     const W = world.w, H = world.h;
-    const g = ctx.createRadialGradient(W / 2, H * 0.55, 40, W / 2, H * 0.55, Math.max(W, H) * 0.75);
-    g.addColorStop(0, '#2a1e14');
-    g.addColorStop(0.55, '#181109');
-    g.addColorStop(1, '#0b0705');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
 
-    // 地砖
-    const tile = 140;
-    for (let ty = 0; ty < H; ty += tile) {
-      for (let tx = 0; tx < W; tx += tile) {
-        if (((tx / tile) + (ty / tile)) % 2 === 0) {
-          ctx.fillStyle = 'rgba(214,178,110,0.026)';
-          ctx.fillRect(tx, ty, tile, tile);
-        }
+    // ---- 天空 / 远景 ----
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.42);
+    sky.addColorStop(0, '#0a0705');
+    sky.addColorStop(0.55, '#231810');
+    sky.addColorStop(1, '#3a2818');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H * 0.42);
+
+    // 远处山脊
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    for (let k = 0; k < 3; k++) {
+      const base = H * (0.30 + k * 0.035);
+      const amp = 60 - k * 14;
+      ctx.beginPath();
+      ctx.moveTo(-40, base);
+      for (let x = -40; x <= W + 40; x += 90) {
+        const n = Math.sin((x + k * 200) / 190) * amp + Math.sin((x + k * 90) / 61) * amp * 0.4;
+        ctx.lineTo(x, base - Math.abs(n));
       }
+      ctx.lineTo(W + 40, base);
+      ctx.closePath();
+      ctx.fillStyle = ['#181008', '#221609', '#2c1d11'][k];
+      ctx.fill();
     }
+    ctx.restore();
+
+    // 地面
+    const ground = ctx.createLinearGradient(0, H * 0.36, 0, H);
+    ground.addColorStop(0, '#150f09');
+    ground.addColorStop(0.35, '#20160d');
+    ground.addColorStop(1, '#0c0805');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, H * 0.36, W, H * 0.64);
+
+    // ---- 透视地面网格 ----
+    const vx = W / 2, vy = H * 0.34;              // 灭点
+    const floorTop = H * 0.40;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(198,162,98,0.10)';
+    ctx.lineWidth = 1.4;
+    // 纵向线（向灭点收敛）
+    for (let i = -10; i <= 10; i++) {
+      const xb = vx + i * (W * 0.13);
+      ctx.beginPath();
+      ctx.moveTo(vx, vy);
+      ctx.lineTo(xb, H);
+      ctx.stroke();
+    }
+    // 横向线（越远越密）
     ctx.strokeStyle = 'rgba(198,162,98,0.085)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= W; x += tile) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y <= H; y += tile) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-
-    // 墨迹
-    for (let i = 0; i < 5; i++) {
-      const cx = (i * 431 + 210) % W, cy = (i * 277 + 160) % H;
-      const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240 + i * 40);
-      rg.addColorStop(0, 'rgba(214,178,110,0.028)');
-      rg.addColorStop(1, 'rgba(214,178,110,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(cx - 300, cy - 300, 600, 600);
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 9;
+      const y = floorTop + (H - floorTop) * (t * t);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
     }
+    ctx.restore();
 
-    // 队伍区
-    if (snap.mode === 'arena' || snap.mode === 'moba') {
-      for (const [team, x] of [[0, 0], [1, W - 340]]) {
-        const c = team === 0 ? '159,176,138' : '200,68,46';
-        const grd = ctx.createLinearGradient(x, 0, x + 340, 0);
-        grd.addColorStop(team === 0 ? 0 : 1, `rgba(${c},0.16)`);
-        grd.addColorStop(team === 0 ? 1 : 0, `rgba(${c},0)`);
-        ctx.fillStyle = grd;
-        ctx.fillRect(x, 0, 340, H);
-      }
-    }
+    // ---- 兵线（推塔）----
+    if (snap.mode === 'moba') this.drawMobaLane(ctx, world, snap);
 
-    // 边框
-    ctx.strokeStyle = 'rgba(198,162,98,0.38)';
+    // ---- 场地边框 ----
+    ctx.strokeStyle = 'rgba(198,162,98,0.30)';
     ctx.lineWidth = 3;
     ctx.strokeRect(3, 3, W - 6, H - 6);
-    ctx.strokeStyle = 'rgba(200,68,46,0.14)';
+    ctx.strokeStyle = 'rgba(200,68,46,0.13)';
     ctx.lineWidth = 10;
     ctx.strokeRect(8, 8, W - 16, H - 16);
 
-    if (snap.mode === 'moba') this.drawMobaLane(ctx, world, snap);
+    // ---- 队伍区 ----
+    if (snap.mode === 'arena' || snap.mode === 'moba') {
+      for (const [team, x] of [[0, 0], [1, W - 320]]) {
+        const c = team === 0 ? '159,176,138' : '200,68,46';
+        const grd = ctx.createLinearGradient(x, 0, x + 320, 0);
+        grd.addColorStop(team === 0 ? 0 : 1, `rgba(${c},0.14)`);
+        grd.addColorStop(team === 0 ? 1 : 0, `rgba(${c},0)`);
+        ctx.fillStyle = grd;
+        ctx.fillRect(x, 0, 320, H);
+      }
+    }
 
-    // 暗角直接画进缓存，省掉每帧的径向渐变
-    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, Math.max(W, H) * 0.72);
+    // ---- 暗角（缓存）----
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, Math.max(W, H) * 0.74);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.52)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.5)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
 
-    // 四角灯笼光晕也画进缓存（用径向渐变一次）
-    for (const [cx, cy] of [[90, 90], [W - 90, 90], [90, H - 90], [W - 90, H - 90]]) {
-      const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 130);
-      fg.addColorStop(0, 'rgba(255,190,110,0.16)');
+    // ---- 四角灯笼（缓存）----
+    const glowAt = [[70, H * 0.2], [W - 70, H * 0.2], [70, H * 0.8], [W - 70, H * 0.8]];
+    for (const [cx, cy] of glowAt) {
+      const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 140);
+      fg.addColorStop(0, 'rgba(255,190,110,0.15)');
       fg.addColorStop(1, 'rgba(255,150,60,0)');
       ctx.fillStyle = fg;
-      ctx.fillRect(cx - 130, cy - 130, 260, 260);
+      ctx.fillRect(cx - 140, cy - 140, 280, 280);
       ctx.beginPath();
-      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,206,140,0.75)';
+      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,206,140,0.7)';
       ctx.fill();
-    }
-
-    if (snap.mode === 'fight') {
-      ctx.save();
-      ctx.translate(W / 2, H / 2);
-      for (let i = 0; i < 2; i++) {
-        ctx.beginPath();
-        ctx.arc(0, 0, 150 + i * 46, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(198,162,98,${0.07 - i * 0.03})`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(200,68,46,0.5)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
   }
 
@@ -700,17 +735,49 @@ export class BattleRenderer {
   drawShadow(ctx, p) {
     if (p.dead) return;
     const d = this.disp.get(p.id) || p;
+    const dz = this.depthScale(d.y);
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(d.x, d.y + 4, 34, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(d.x, d.y + 4, 34 * dz, 12 * dz, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fill();
     ctx.restore();
   }
 
+  // 名牌互相重叠时错开
+  resolveLabels(players, myId) {
+    const off = new Map();
+    const items = players.filter(p => !p.dead).map(p => {
+      const d = this.disp.get(p.id) || p;
+      return { id: p.id, x: d.x, y: d.y - SPRITE_H - 30, mine: p.id === myId, dx: 0, dy: 0 };
+    });
+    for (let pass = 0; pass < 5; pass++) {
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i], b = items[j];
+          const gx = Math.abs((a.x + a.dx) - (b.x + b.dx));
+          const gy = Math.abs((a.y + a.dy) - (b.y + b.dy));
+          if (gx < 100 && gy < 44) {
+            const dir = a.mine ? 1 : b.mine ? -1 : (a.x < b.x ? -1 : 1);
+            if (dir > 0) b.dx += 62; else a.dx -= 62;
+            if (gy < 22) { a.dy -= 24; b.dy += 24; }
+          }
+        }
+      }
+    }
+    for (const it of items) off.set(it.id, { x: it.dx, y: it.dy });
+    return off;
+  }
+
+  depthScale(y) {
+    const t = Math.max(0, Math.min(1, y / 720));
+    return 0.78 + t * 0.34;
+  }
+
   drawPlayer(ctx, p, snap, myId) {
     const img = this.images.get(p.id);
     const d = this.disp.get(p.id) || p;
+    const dz = this.depthScale(d.y);
     const prof = this.profile(p.id, p.chaos ?? 0.65);
     const teamColor = (snap.mode === 'arena' || snap.mode === 'moba')
       ? (p.team === 0 ? '#9fb08a' : '#c8442e')
@@ -718,6 +785,9 @@ export class BattleRenderer {
     const t = this.time;
 
     ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.scale(dz, dz);
+    ctx.translate(-d.x, -d.y);
     if (p.dead) {
       ctx.globalAlpha = 0.22;
       ctx.translate(d.x, d.y); ctx.rotate(Math.PI / 2); ctx.translate(-d.x, -d.y);
@@ -749,18 +819,19 @@ export class BattleRenderer {
     }
 
     // 名字 + 血条 + 能量
-    const bw = 82, by = d.y - SPRITE_H - 30;
+    const lo = this.labelOffsets?.get(p.id) || { x: 0, y: 0 };
+    const lbx = d.x + lo.x, bw = 82, by = d.y - SPRITE_H - 30 + lo.y;
     ctx.textAlign = 'center';
     ctx.font = '700 14px system-ui';
-    const nameW = Math.min(120, ctx.measureText(p.name).width + 20);
-    ctx.fillStyle = 'rgba(5,9,16,0.72)';
-    roundRect(ctx, d.x - nameW / 2, by - 26, nameW, 20, 8);
+    const nameW = Math.min(150, ctx.measureText(p.name).width + 26);
+    ctx.fillStyle = 'rgba(5,9,16,0.78)';
+    roundRect(ctx, lbx - nameW / 2, by - 26, nameW, 20, 8);
     ctx.fill();
     ctx.fillStyle = p.id === myId ? '#8bffe0' : '#dbe6f8';
-    ctx.fillText(p.name, d.x, by - 11.5);
+    ctx.fillText(p.name, lbx, by - 11.5);
 
     ctx.fillStyle = 'rgba(4,7,13,0.85)';
-    roundRect(ctx, d.x - bw / 2 - 1, by - 1, bw + 2, 12, 6);
+    roundRect(ctx, lbx - bw / 2 - 1, by - 1, bw + 2, 12, 6);
     ctx.fill();
     const hpR = Math.max(0, p.hp / p.maxHp);
     const hpGrad = ctx.createLinearGradient(d.x - bw / 2, by, d.x + bw / 2, by);
@@ -768,24 +839,24 @@ export class BattleRenderer {
     else if (snap.mode === 'arena' || snap.mode === 'moba') { hpGrad.addColorStop(0, teamColor); hpGrad.addColorStop(1, '#ffffff77'); }
     else { hpGrad.addColorStop(0, '#8a2a1e'); hpGrad.addColorStop(1, '#d4684a'); }
     ctx.fillStyle = hpGrad;
-    roundRect(ctx, d.x - bw / 2, by, Math.max(0, bw * hpR), 10, 5);
+    roundRect(ctx, lbx - bw / 2, by, Math.max(0, bw * hpR), 10, 5);
     ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.35)';
     ctx.lineWidth = 1;
     for (let i = 1; i < 4; i++) {
-      const x = d.x - bw / 2 + (bw / 4) * i;
+      const x = lbx - bw / 2 + (bw / 4) * i;
       ctx.beginPath(); ctx.moveTo(x, by + 1); ctx.lineTo(x, by + 9); ctx.stroke();
     }
     if (p.shield > 0) {
       ctx.fillStyle = 'rgba(190,225,255,0.85)';
-      roundRect(ctx, d.x - bw / 2, by + 12, bw * Math.min(1, p.shield / p.maxHp), 3.5, 2);
+      roundRect(ctx, lbx - bw / 2, by + 12, bw * Math.min(1, p.shield / p.maxHp), 3.5, 2);
       ctx.fill();
     }
     ctx.fillStyle = 'rgba(4,7,13,0.75)';
-    roundRect(ctx, d.x - bw / 2, by + 17, bw, 4.5, 2.5);
+    roundRect(ctx, lbx - bw / 2, by + 17, bw, 4.5, 2.5);
     ctx.fill();
     ctx.fillStyle = '#d9b45e';
-    roundRect(ctx, d.x - bw / 2, by + 17, bw * Math.min(1, p.energy / p.maxEnergy), 4.5, 2.5);
+    roundRect(ctx, lbx - bw / 2, by + 17, bw * Math.min(1, p.energy / p.maxEnergy), 4.5, 2.5);
     ctx.fill();
 
     if (p.stun) {
@@ -1084,6 +1155,42 @@ export class BattleRenderer {
     }
   }
 
+  drawImpacts(ctx) {
+    for (const im of this.impacts) {
+      const k = im.age / im.ttl;
+      if (k >= 1) continue;
+      const fade = 1 - k;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // 白色爆闪
+      const burst = ctx.createRadialGradient(im.x, im.y, 0, im.x, im.y, (im.strong ? 88 : 54) * (0.5 + k));
+      burst.addColorStop(0, `rgba(255,255,255,${0.85 * fade})`);
+      burst.addColorStop(0.35, `rgba(255,225,170,${0.45 * fade})`);
+      burst.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = burst;
+      ctx.beginPath();
+      ctx.arc(im.x, im.y, (im.strong ? 88 : 54) * (0.5 + k), 0, Math.PI * 2);
+      ctx.fill();
+      // 放射速度线
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = im.strong ? '#fff0c0' : '#ffffff';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < im.lines; i++) {
+        const a = im.dir + (i / im.lines) * Math.PI * 2 + 0.15;
+        const r0 = 12 + k * 26;
+        const r1 = r0 + (im.strong ? 62 : 40) * (1 - k * 0.7);
+        ctx.lineWidth = (im.strong ? 4 : 2.5) * fade + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(im.x + Math.cos(a) * r0, im.y + Math.sin(a) * r0 * 0.75);
+        ctx.lineTo(im.x + Math.cos(a) * r1, im.y + Math.sin(a) * r1 * 0.75);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    for (const im of this.impacts) im.age += 1 / 60;
+    this.impacts = this.impacts.filter(im => im.age < im.ttl);
+  }
+
   drawBeams(ctx) {
     if (!this.beams || !this.beams.length) return;
     ctx.save();
@@ -1181,7 +1288,7 @@ export class BattleRenderer {
       ctx.translate(t.x, t.y - k * 34);
       ctx.scale(scale, scale);
       ctx.textAlign = 'center';
-      ctx.font = '900 20px "Noto Serif SC","Songti SC",serif';
+      ctx.font = '900 17px "Noto Serif SC","Songti SC",serif';
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(20,10,4,0.85)';
       ctx.strokeText(t.text, 0, 0);

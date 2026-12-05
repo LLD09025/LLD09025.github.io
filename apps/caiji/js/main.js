@@ -179,7 +179,7 @@ function renderSkillGrid() {
   const used = S.build.skills;
   const activeCount = used.filter(id => SKILL_MAP[id]?.type !== 'passive').length;
   const passiveCount = used.filter(id => SKILL_MAP[id]?.type === 'passive').length;
-  $('#c-skill-count').textContent = `主动 ${activeCount}/${MAX_ACTIVE} · 被动 ${passiveCount}/${MAX_PASSIVE}`;
+  $('#c-skill-count').textContent = `主动 ${activeCount}/${MAX_ACTIVE} · 锁定技 ${passiveCount}/${MAX_PASSIVE}`;
 
   for (const sk of SKILLS) {
     const on = used.includes(sk.id);
@@ -193,13 +193,14 @@ function renderSkillGrid() {
       : activeCount < MAX_ACTIVE);
     b.innerHTML = `
       <div class="sk-top"><span class="sk-el">${el?.name || ''}</span><b>${sk.name}</b>
+      ${sk.type === 'passive' ? '<span class="sk-lock">锁定</span>' : ''}
       <span class="sk-cost">${cost}点</span></div>
       <div class="sk-desc">${sk.desc}</div>
       <div class="sk-tags">${(sk.tags || []).map(t => `<i>${t}</i>`).join('')}</div>`;
     b.onclick = () => {
       if (on) S.build.skills = used.filter(id => id !== sk.id);
       else if (affordable) S.build.skills.push(sk.id);
-      else { toast(sk.type === 'passive' ? '被动最多 2 个' : '主动最多 4 个'); return; }
+      else { toast(sk.type === 'passive' ? '锁定技最多 2 个' : '主动最多 4 个'); return; }
       renderSkillGrid(); updateBudget();
     };
     box.appendChild(b);
@@ -396,7 +397,13 @@ function bindRetouch() {
 // ---------------- 战国武将 ----------------
 function openHeroes() {
   const grid = $('#heroes-grid');
-  grid.innerHTML = HEROES.map(h => {
+  const mine = S.photo ? `<button class="hero-tile mine" data-id="__mine" style="--c:#4dffc3">
+      <span class="ht-top"><i>我</i><em>照片角色</em></span>
+      <b>${S.build.name || '我朋友'}</b>
+      <small>用你上传的照片 + 自己配的主动技和锁定技</small>
+      <span class="ht-stats">体${S.build.stats.hp} 攻${S.build.stats.atk} 防${S.build.stats.def} 速${S.build.stats.spd}</span>
+    </button>` : '';
+  grid.innerHTML = mine + HEROES.map(h => {
     const st = STATES[h.state] || { color: '#8fa0c0' };
     return `<button class="hero-tile" data-id="${h.id}" style="--c:${st.color}">
       <span class="ht-top"><i>${h.state}</i><em>${h.title}</em></span>
@@ -407,6 +414,7 @@ function openHeroes() {
   }).join('');
   $$('.hero-tile', grid).forEach(b => {
     b.onclick = () => {
+      if (b.dataset.id === '__mine') { $('#heroes').classList.remove('on'); renderCreator(); return; }
       const hero = HEROES.find(h => h.id === b.dataset.id);
       if (!hero) return;
       S.hero = hero;
@@ -480,6 +488,14 @@ function recommendBuild() {
   }).sort((a, b) => b.sc - a.sc);
 
   S.build.skills = [];
+  // 先按体型挑两个锁定技
+  const lockPref = tr.tags.includes('生存') ? ['p_guard', 'p_tough', 'p_wall']
+    : tr.tags.includes('机动') ? ['p_swiftcard', 'p_swift', 'p_hawk']
+    : ['p_hawk', 'p_vamp', 'p_scheme'];
+  for (const id of lockPref) {
+    if (S.build.skills.filter(x => SKILL_MAP[x].type === 'passive').length >= MAX_PASSIVE) break;
+    if (SKILL_MAP[id] && !S.build.skills.includes(id)) S.build.skills.push(id);
+  }
   for (const { sk } of scored) {
     if (S.build.skills.length >= MAX_ACTIVE + MAX_PASSIVE) break;
     const nAct = S.build.skills.filter(id => SKILL_MAP[id].type !== 'passive').length;
@@ -943,6 +959,7 @@ function renderCard(snap) {
       ${hpDots(p)}
       ${equipRow(p)}
       ${judgeRow(p)}
+      ${(p.locks || []).length ? `<div class="lock-row">${p.locks.map(n => `<span class="lock-chip">${n}</span>`).join('')}</div>` : ''}
     </div>`;
   };
 

@@ -5,6 +5,7 @@ export const STAT_MIN = 1;
 export const STAT_MAX = 10;
 export const MAX_ACTIVE = 4;
 export const MAX_PASSIVE = 2;
+export const PASSIVE_LABEL = '锁定技';
 
 // 属性：权重用于计算花费，派生用于战斗数值
 export const STATS = [
@@ -109,7 +110,19 @@ export const SKILLS = [
   { id: 'p_regen', name: '回春', element: 'light', type: 'passive', cost: 6, tags: ['续航'],
     passive: { regen: 0.015 }, desc: '每秒回复 1.5% 生命。', card: { text: '被动：每回合回复生命' } },
   { id: 'p_tough', name: '坚韧', element: 'earth', type: 'passive', cost: 5, tags: ['生存'],
-    passive: { hp: 1.12 }, desc: '生命上限 +12%。', card: { text: '被动：生命上限 +12%' } },
+    passive: { hp: 1.12 }, desc: '生命上限 +12%。', card: { text: '锁定技：体力上限提高' } },
+  { id: 'p_guard', name: '铁卫', element: 'earth', type: 'passive', cost: 6, tags: ['生存'],
+    passive: { guard: 1 }, desc: '锁定技：每回合首次受到的伤害 -1。',
+    card: { text: '锁定技：每回合首次受到的伤害 -1' } },
+  { id: 'p_scheme', name: '谋略', element: 'light', type: 'passive', cost: 6, tags: ['谋略'],
+    passive: { scheme: 1 }, desc: '锁定技：使用锦囊牌后摸 1 张。',
+    card: { text: '锁定技：使用锦囊后摸 1 张' } },
+  { id: 'p_swiftcard', name: '韬略', element: 'wind', type: 'passive', cost: 6, tags: ['谋略'],
+    passive: { swiftcard: 1 }, desc: '锁定技：摸牌阶段多摸 1 张。',
+    card: { text: '锁定技：摸牌阶段多摸 1 张' } },
+  { id: 'p_hawk', name: '鹰视', element: 'thunder', type: 'passive', cost: 6, tags: ['爆发'],
+    passive: { hawk: 1 }, desc: '锁定技：出【伐】时有 30% 概率伤害 +1。',
+    card: { text: '锁定技：出【伐】30% 伤害 +1' } },
 ];
 
 export const SKILL_MAP = Object.fromEntries(SKILLS.map(s => [s.id, s]));

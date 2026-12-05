@@ -674,6 +674,8 @@ const CARD_DEFS = [
   { id: 'taoyuan', name: '歃血为盟', type: 'trick', color: 'red', n: 2, text: '诸侯会盟：回复 1 点体力' },
   { id: 'lebu', name: '反间计', type: 'trick', color: 'red', n: 2, text: '纵横之术：置于对方阵前，判定为黑则其跳过出牌阶段' },
   { id: 'bingliang', name: '绝粮', type: 'trick', color: 'black', n: 2, text: '围城断粮：置于对方阵前，判定为黑则其跳过摸牌阶段' },
+  { id: 'wanbi', name: '完璧归赵', type: 'trick', color: 'red', n: 2, text: '蔺相如：弃对方一张牌，自己摸一张' },
+  { id: 'changping', name: '长平之围', type: 'trick', color: 'black', n: 2, text: '围而不攻：对方跳过下个出牌阶段' },
   { id: 'shandian', name: '火牛阵', type: 'trick', color: 'black', n: 2, text: '田单火牛：置于自己阵前，判定为黑则受 3 点伤害，否则转给对方' },
   // 装备
   { id: 'crossbow', name: '秦弩', type: 'equip', slot: 'weapon', range: 1, color: 'black', n: 1, text: '攻击范围 1，本回合【伐】不限次数' },
@@ -717,7 +719,11 @@ function initCard(state, rng) {
     jiuBuff: false,
   };
   state.players.forEach((p, i) => {
-    p.maxHp = Math.max(2, Math.round(2 + (p.char.stats?.hp || 5) * 0.8));   // 3~10 点体力
+    p.lock = {};                                  // 锁定技开关
+    for (const sk of p.char.skills.filter(s => s.type === 'passive')) {
+      for (const k of Object.keys(sk.passive || {})) p.lock[k] = (p.lock[k] || 0) + sk.passive[k];
+    }
+    p.maxHp = Math.max(3, Math.min(10, Math.round((p.char.maxHp || 1000) / 140)));   // 3~10 点体力
     p.hp = p.maxHp;
     p.hand = [];
     p.equip = { weapon: null, armor: null, horse: null };
@@ -765,11 +771,23 @@ function beginTurn(state, p) {
   cardLog(c, `${p.name} 的回合`);
   judgePhase(state, p);
   if (state.card.phase === 'over') return;
-  if (!p.skipDraw) cardDraw(state, p, 2);
+  if (p.skipPlay) {
+    cardLog(c, `${p.name} 被围，跳过出牌阶段`);
+    p.skipPlay = false;
+    c.phase = 'play';
+    c.skillsUsed = c.skillsUsed || {};
+    c.skillsUsed[p.id] = [];
+    p.guardUsed = false;
+    state.events.push({ type: 'turn', player: p.id });
+    return;
+  }
+  if (!p.skipDraw) cardDraw(state, p, 2 + (p.lock?.swiftcard ? 1 : 0));
   p.skipDraw = false;
+  if (p.lock?.regen && p.hp < p.maxHp) { p.hp += 1; cardLog(c, `${p.name} 回春：回复 1 点体力`); }
   c.phase = 'play';
   c.skillsUsed = c.skillsUsed || {};
   c.skillsUsed[p.id] = [];
+  p.guardUsed = false;
   state.events.push({ type: 'turn', player: p.id });
 }
 
@@ -808,6 +826,12 @@ function judgeDraw(state, p) {
 
 function damageCard(state, target, amount, src) {
   const c = state.card;
+  if (target.lock?.guard && !target.guardUsed) {
+    target.guardUsed = true;
+    amount = Math.max(0, amount - 1);
+    cardLog(c, `${target.name} 铁卫：本次伤害 -1`);
+    if (amount === 0) return;
+  }
   if (target.armorTemp > 0) {
     target.armorTemp -= 1;
     cardLog(c, `${target.name} 的护甲挡下 1 点伤害`);
@@ -893,7 +917,8 @@ function cardInput(state, p, input) {
     if (cardDistance(state, p, foe) > attackRange(p)) return fail(state, '距离不够');
     p.hand.splice(input.idx, 1); c.discard.push(card);
     c.shaUsed++;
-    const dmg = 1 + (c.jiuBuff ? 1 : 0);
+    let dmg = 1 + (c.jiuBuff ? 1 : 0);
+    if (p.lock?.hawk && state.rng() < 0.3) { dmg += 1; cardLog(c, `${p.name} 鹰视：伤害 +1`); }
     c.jiuBuff = false;
     cardLog(c, `${p.name} 对 ${foe.name} 使用【伐】`);
     c.pending = { kind: 'sha', from: p.id, target: foe.id, need: 'shan', dmg, card };
@@ -924,6 +949,7 @@ function cardInput(state, p, input) {
   if (card.type === 'trick') {
     const foe = state.players.find(x => x.id !== p.id);
     p.hand.splice(input.idx, 1); c.discard.push(card);
+    if (p.lock?.scheme) { cardDraw(state, p, 1); cardLog(c, `${p.name} 谋略：摸 1 张牌`); }
     switch (card.id) {
       case 'wuzhong': cardDraw(state, p, 2); cardLog(c, `${p.name} 使用【无中生有】`); break;
       case 'taoyuan': p.hp = Math.min(p.maxHp, p.hp + 1); cardLog(c, `${p.name} 使用【桃园结义】`); break;
@@ -965,6 +991,22 @@ function cardInput(state, p, input) {
           c.phase = 'react';
           cardLog(c, `【万箭齐发】：${foe.name} 需要出【闪】`);
         } else { damageCard(state, foe, 1, p); cardLog(c, `【万箭齐发】命中 ${foe.name}`); }
+        break;
+      }
+      case 'wanbi': {
+        const pool = [...foe.hand.map((x, i) => ({ where: 'hand', i })), ...Object.values(foe.equip).filter(Boolean).map((x) => ({ where: 'equip', card: x }))];
+        if (pool.length) {
+          const pick = pool[Math.floor(state.rng() * pool.length)];
+          if (pick.where === 'hand') c.discard.push(foe.hand.splice(pick.i, 1)[0]);
+          else { c.discard.push(pick.card); foe.equip[pick.card.slot] = null; }
+        }
+        cardDraw(state, p, 1);
+        cardLog(c, `${p.name} 完璧归赵：弃对方一张，自己摸一张`);
+        break;
+      }
+      case 'changping': {
+        foe.skipPlay = true;
+        cardLog(c, `${p.name} 长平之围：${foe.name} 下回合无法出牌`);
         break;
       }
       case 'lebu': case 'bingliang': {
@@ -1021,6 +1063,10 @@ function resolvePending(state, dodged) {
   }
   damageCard(state, target, dmg, attacker);
   cardLog(c, `${target.name} 受到 ${dmg} 点伤害`);
+  if (attacker?.lock?.vamp && attacker.hp < attacker.maxHp) {
+    attacker.hp += 1;
+    cardLog(c, `${attacker.name} 嗜血：回复 1 点体力`);
+  }
   if (c.phase !== 'over' && pend.kind === 'duel') {
     // 决斗继续：轮到另一方出杀
     const other = state.players.find(x => x.id !== pend.target);
@@ -1068,6 +1114,7 @@ export function snapshot(state, viewerId = null) {
         equip: p.equip, judge: p.judge, skipPlay: p.skipPlay,
         avatar: p.avatar, element: p.char.element, state: p.char.state || null, title: p.char.title || null,
         skills: p.skills?.map(s => ({ id: s.id, name: s.name, desc: s.desc })),
+        locks: p.char.skills.filter(s => s.type === 'passive').map(s => s.name),
         hand: p.id === viewerId ? p.hand : null,
         range: attackRange(p), dist: state.players.length > 1 ? cardDistance(state, p, state.players.find(x => x.id !== p.id)) : 1,
       })),

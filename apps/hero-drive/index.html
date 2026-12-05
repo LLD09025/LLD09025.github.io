@@ -936,7 +936,7 @@
       var unit = 240;
       var off = game.scroll % unit;
       for (var i = -2; i < 9; i++) {
-        var y = i * unit - off;
+        var y = i * unit + off;
         drawSideBlock(0, y, 90, unit - 16, i, sky);
         drawSideBlock(DESIGN_W - 90, y, 90, unit - 16, i + 3, sky);
       }
@@ -959,7 +959,8 @@
       for (var lane = 1; lane < CONFIG.laneCount; lane++) {
         var x = CONFIG.roadLeft + CONFIG.laneWidth * lane;
         ctx.beginPath();
-        ctx.moveTo(x, -dashOff);
+        // 从负一段画起，保证 dashOff 增大时虚线是往下滚，而不是往上倒
+        ctx.moveTo(x, dashOff - span - span);
         ctx.lineTo(x, DESIGN_H);
         ctx.stroke();
       }
@@ -988,7 +989,7 @@
       var unit = 520;
       var off = game.scroll % unit;
       for (var i = -1; i < 4; i++) {
-        var y = i * unit - off;
+        var y = i * unit + off;
         var text = boardTexts[Math.abs(i) % boardTexts.length];
         var color = boardColors[Math.abs(i + 1) % boardColors.length];
         drawBoard(6, y + 30, text, color, sky);
@@ -997,8 +998,8 @@
       // 天桥（每 1800 设计像素一座）
       var span = 1800;
       var base = game.scroll % span;
-      for (var k = 0; k <= 2; k++) {
-        var by = k * span - base;
+      for (var k = -1; k <= 2; k++) {
+        var by = k * span + base;
         if (by < -260 || by > DESIGN_H + 120) continue;
         ctx.fillStyle = 'rgba(80,92,110,0.96)';
         ctx.fillRect(-40, by, DESIGN_W + 80, 96);

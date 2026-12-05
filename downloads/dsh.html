@@ -102,7 +102,7 @@ function showPage(id){document.querySelectorAll('.page').forEach(function(p){p.h
 var DSH_PAGES={interface:1,plugins:1,models:1,workspaces:1,'agent-team':1,schedules:1,phone:1,diagnostics:1,settings:1};
 function updateWorkbenchStatus(){var el=$('workbenchStatus');if(!el)return;el.textContent='网页版：聊天 + 本地 Key + 文件导入导出；完整能力请下载独立 App';el.classList.remove('ready')}
 function openDshGo(page){/* 不再跳转 独立 App：网页版只做自己的事，完整能力用独立 App */openAppDownload();return false}
-function openAppDownload(){try{window.open("https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.7.0/dsh-0.7.0.apk","_blank","noopener")}catch(e){location.href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.7.0/dsh-0.7.0.apk"}}
+function openAppDownload(){try{window.open("https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.8.0/dsh-0.8.0.apk","_blank","noopener")}catch(e){location.href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.8.0/dsh-0.8.0.apk"}}
 function isDshGoInstalled(){var n=native();try{if(n&&typeof n.isDshGoInstalled==='function')return !!n.isDshGoInstalled()}catch(e){}return null}
 function showPage(id){document.querySelectorAll('.page').forEach(function(p){var active=p.id===id;p.hidden=!active;p.classList.toggle('active',active)});document.querySelectorAll('.nav-btn[data-page]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-page')===id)});if(id==='sessionsPage')renderSessions()}
 function openGuide(){write(KEYS.welcomed,'1');$('welcomeModal').classList.add('on')}

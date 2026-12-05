@@ -1532,7 +1532,9 @@ footer .flinks a:hover{color:var(--ink)}
         <div class="socials">
           <a href="https://github.com/LLD09025" target="_blank" rel="noopener">GitHub</a>
           <a href="https://www.douyin.com/search/97110975680" target="_blank" rel="noopener">抖音</a>
+          <a href="https://wpa.qq.com/msgrd?v=3&amp;uin=3900178448&amp;site=qq&amp;menu=yes" target="_blank" rel="noopener">QQ</a>
           <button class="dy-copy" id="copy-douyin" type="button" title="点一下复制抖音号">抖音号 97110975680</button>
+          <button class="dy-copy" id="copy-qq" type="button" title="点一下复制 QQ 号">QQ 3900178448</button>
         </div>
       </div>
     </div>
@@ -2030,23 +2032,26 @@ document.getElementById('copy-mail').addEventListener('click', async () => {
   }
 });
 
-/* ---------- 抖音号：点一下复制 ---------- */
-(function douyin() {
-  const b = document.getElementById('copy-douyin');
-  if (!b) return;
-  const id = '97110975680';
-  b.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(id);
-      showToast('抖音号已复制：' + id);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = id; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); showToast('抖音号已复制：' + id); }
-      catch { showToast('复制失败，手动记一下：' + id); }
-      ta.remove();
-    }
+/* ---------- 社交号：点一下复制 ---------- */
+(function copyIds() {
+  [['copy-douyin', '97110975680', '抖音号'],
+   ['copy-qq', '3900178448', 'QQ 号']].forEach(([id, num, label]) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.addEventListener('click', async () => {
+      const done = () => showToast(label + '已复制：' + num);
+      try {
+        await navigator.clipboard.writeText(num);
+        done();
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = num; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); }
+        catch { showToast('复制失败，手动记一下：' + num); }
+        ta.remove();
+      }
+    });
   });
 })();
 

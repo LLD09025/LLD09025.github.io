@@ -526,30 +526,57 @@ function startSoloCard() {
 let aiCardAt = 0;
 function aiCardAct() {
   const sim = S.local;
-  if (!sim || sim.t < aiCardAt) return;
+  const c = sim?.card;
+  if (!c || sim.t < aiCardAt) return;
   const ai = sim.players.find(p => p.id === 'ai');
-  if (!ai) return;
-  if (sim.phase === 'react' && sim.pending?.target === 'ai') {
-    const dodge = ai.hand.findIndex(c => c.kind === 'dodge');
-    simSetInput(sim, 'ai', dodge >= 0 ? { type: 'play', idx: dodge } : { type: 'end' });
-    aiCardAt = sim.t + 0.6;
+  const me = sim.players.find(p => p.id === 'me');
+  if (!ai || !me) return;
+
+  if (c.phase === 'react' && c.pending?.target === 'ai') {
+    const need = c.pending.need;
+    const idx = ai.hand.findIndex(x => x.id === need);
+    simSetInput(sim, 'ai', idx >= 0 ? { type: 'play', idx } : { type: 'end' });
+    aiCardAt = sim.t + 0.7;
     return;
   }
-  if (sim.phase === 'play' && sim.players[sim.turn]?.id === 'ai') {
-    const playable = ai.hand.map((c, i) => ({ c, i })).filter(x => x.c.cost <= ai.energy);
-    playable.sort((a, b) => (b.c.dmg || 0) - (a.c.dmg || 0) || (b.c.heal || 0) - (a.c.heal || 0));
-    if (playable.length && Math.random() < 0.88) simSetInput(sim, 'ai', { type: 'play', idx: playable[0].i });
-    else simSetInput(sim, 'ai', { type: 'end' });
-    aiCardAt = sim.t + 0.7;
+  if (c.phase === 'play' && c.active === 'ai') {
+    const foe = me;
+    // 先看能不能杀人
+    const shaIdx = ai.hand.findIndex(x => x.id === 'sha');
+    const hpLow = ai.hp <= 2;
+    const taoIdx = ai.hand.findIndex(x => x.id === 'tao');
+    // 装备优先
+    const eqIdx = ai.hand.findIndex(x => x.type === 'equip' && !ai.equip[x.slot]);
+    const trickIdx = ai.hand.findIndex(x => x.type === 'trick');
+    const skillAvailable = (i) => !(c.skillsUsed?.['ai'] || []).includes(ai.skills?.[i]?.id);
+
+    const tryPlay = (idx) => { simSetInput(sim, 'ai', { type: 'play', idx }); aiCardAt = sim.t + 0.8; };
+    const trySkill = (i) => { simSetInput(sim, 'ai', { type: 'skill', idx: i }); aiCardAt = sim.t + 0.8; };
+
+    if (hpLow && taoIdx >= 0) return tryPlay(taoIdx);
+    if (eqIdx >= 0 && Math.random() < 0.7) return tryPlay(eqIdx);
+    // 技能：低血用治疗，否则用伤害类
+    const healSkill = (ai.skills || []).findIndex((sk, i) => sk.kind === 'heal' && skillAvailable(i));
+    if (hpLow && healSkill >= 0) return trySkill(healSkill);
+    const dmgSkill = (ai.skills || []).findIndex((sk, i) => !['heal', 'shield', 'buff', 'dash'].includes(sk.kind) && skillAvailable(i));
+    if (dmgSkill >= 0 && Math.random() < 0.6) return trySkill(dmgSkill);
+    if (shaIdx >= 0 && (c.shaUsed < 1 || ai.equip.weapon?.id === 'crossbow')) return tryPlay(shaIdx);
+    if (trickIdx >= 0 && Math.random() < 0.5) return tryPlay(trickIdx);
+    simSetInput(sim, 'ai', { type: 'end' });
+    aiCardAt = sim.t + 0.8;
   }
 }
 
 function stepCardLocal(dt) {
   S.cardAcc = (S.cardAcc || 0) + dt;
-  if (S.cardAcc < 0.3) return;
-  S.cardAcc = 0;
-  aiCardAct();
-  simTick(S.local);
+  let guard = 0;
+  while (S.cardAcc >= 1 / 30 && guard++ < 8) {
+    S.cardAcc -= 1 / 30;
+    aiCardAct();
+    simTick(S.local);
+    if (S.local.card?.phase === 'over') break;
+  }
+  if (S.cardAcc > 1) S.cardAcc = 1;
   const snap = simSnapshot(S.local, 'me');
   S.snapLocal = snap;
   if (snap.phase === 'over') {
@@ -820,61 +847,122 @@ function bindTouch() {
   heavyBtn.addEventListener('click', () => tapKey('l'));
 }
 
-// ---------------- 卡牌界面 ----------------
+// ---------------- 卡牌界面（三国杀式）----------------
+const CARD_TYPE_LABEL = { basic: '基本', trick: '锦囊', equip: '装备' };
+const CARD_COLOR_DOT = { red: '♥', black: '♠' };
+
+function hpDots(p) {
+  let out = '';
+  for (let i = 0; i < p.maxHp; i++) out += `<i class="${i < p.hp ? 'on' : ''}"></i>`;
+  return `<div class="hp-dots">${out}</div>`;
+}
+
+function equipRow(p) {
+  const eq = p.equip || {};
+  const items = [eq.weapon, eq.armor, eq.horse].filter(Boolean);
+  if (!items.length) return '<div class="equip-row empty">无装备</div>';
+  return `<div class="equip-row">${items.map(c => `<span class="equip-chip">${c.name}</span>`).join('')}</div>`;
+}
+
+function judgeRow(p) {
+  const j = (p.judge || []).map(c => `<span class="judge-chip">${c.name}</span>`).join('');
+  return j ? `<div class="judge-row">判定区 ${j}</div>` : '';
+}
+
+function cardEl(c, idx, dis, reacting) {
+  const isResp = reacting && ((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
+  const cls = `sgs-card t-${c.type}` + (dis && !isResp ? ' dis' : '') + (isResp ? ' resp' : '');
+  return `<button class="${cls}" data-i="${idx}">
+    <span class="sc-corner ${c.color}">${c.color === 'red' ? '♥' : '♠'}</span>
+    <b>${c.name}</b>
+    <small>${c.text || ''}</small>
+  </button>`;
+}
+
+function cardTypeShort(c) {
+  if (c.type === 'basic') return { sha: '杀', shan: '闪', tao: '桃', jiu: '酒' }[c.id] || '基';
+  if (c.type === 'equip') return c.slot === 'weapon' ? '武' : c.slot === 'armor' ? '防' : '马';
+  return '锦';
+}
+
 function renderCard(snap) {
-  const sig = JSON.stringify([
-    snap.phase, snap.turn, snap.pending?.cardName || '', snap.pending?.target || '',
-    snap.players.map(p => [Math.round(p.hp), p.handCount, p.deckCount, p.shield, p.energy]),
-    snap.players.find(p => p.id === myId())?.hand?.map(c => c.uid).join(','),
-    (snap.events || []).filter(e => e.type === 'log').length,
-  ]);
-  if (sig === S.cardSig) return;
-  S.cardSig = sig;
   const meId = myId();
   const me = snap.players.find(p => p.id === meId);
   const foe = snap.players.find(p => p.id !== meId);
   if (!me || !foe) return;
-  const myTurn = snap.players[snap.turn]?.id === meId && snap.phase === 'play';
-  const reacting = snap.phase === 'react' && snap.pending?.target === meId;
+  const sig = JSON.stringify([
+    snap.phase, snap.turn, snap.pending?.kind, snap.pending?.target, snap.log?.length,
+    snap.players.map(p => [p.hp, p.handCount, p.armor, p.skipPlay, (p.judge || []).length,
+      p.equip?.weapon?.id, p.equip?.armor?.id, p.equip?.horse?.id]),
+    me.hand?.map(c => c.uid).join(','),
+    (window.__cc?.S?.local ? window.__cc.S.local.card?.skillsUsed?.[meId]?.length : 0),
+  ]);
+  if (sig === S.cardSig) return;
+  S.cardSig = sig;
+  if (snap.phase === 'over') return;
 
-  const hpBar = (p, cls) => `
-    <div class="cp ${cls}">
-      <div class="cp-top"><b>${p.name}</b><span>${fmt(p.hp)}/${fmt(p.maxHp)}</span></div>
-      <div class="bar"><div style="width:${Math.max(0, p.hp / p.maxHp * 100)}%"></div></div>
-      <div class="cp-sub">手牌 ${p.handCount} · 牌库 ${p.deckCount} ${p.shield > 0 ? `· 护盾 ${fmt(p.shield)}` : ''}</div>
+  const myTurn = snap.active === meId && snap.phase === 'play';
+  const reacting = snap.phase === 'react' && snap.pending?.target === meId ? snap.pending : null;
+  const foeReacting = snap.phase === 'react' && snap.pending?.target === foe.id ? snap.pending : null;
+
+  const panel = (p, mine) => {
+    const eq = p.equip || {};
+    return `
+    <div class="sgs-panel ${mine ? 'mine' : 'foe'}">
+      <div class="sgs-head">
+        <b>${p.name}</b>
+        <span class="sgs-meta">手牌 ${p.handCount}${p.armor ? ` · 护甲 ${p.armor}` : ''} · 距离 ${p.dist} / 范围 ${p.range}</span>
+      </div>
+      ${hpDots(p)}
+      ${equipRow(p)}
+      ${judgeRow(p)}
     </div>`;
+  };
 
-  const hand = (me.hand || []).map((c, i) => {
-    const canPlay = reacting ? c.kind === 'dodge' : (myTurn && c.cost <= me.energy);
-    return `<button class="card ${c.kind} ${canPlay ? '' : 'dis'}" data-i="${i}">
-      <div class="card-name">${c.name}</div>
-      <div class="card-cost">${c.cost}</div>
-      <div class="card-desc">${c.desc || (c.kind === 'attack' ? '造成伤害，可被闪避' : c.kind === 'dodge' ? '响应：抵消一次攻击' : '回复生命')}</div>
-    </button>`;
+  const handCards = (me.hand || []).map((c, i) => {
+    let dis = false;
+    if (reacting) dis = !((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
+    else if (!myTurn) dis = true;
+    else if (c.id === 'sha') {
+      const shaLeft = snap.__shaUsed ?? 1;
+      dis = me.dist > me.range;
+    } else if (c.id === 'tao') dis = me.hp >= me.maxHp;
+    return cardEl(c, i, dis, reacting);
   }).join('');
 
+  const skills = (me.skills || []).map((sk, i) =>
+    `<button class="sgs-skill ${myTurn ? '' : 'dis'}" data-sk="${i}">${sk.name}</button>`).join('');
+
+  const pendingText = reacting
+    ? (reacting.kind === 'duel' ? '【决斗】：你需要出【杀】' : `对方对你使用【${reacting.kind === 'wanjian' ? '万箭齐发' : reacting.kind === 'nanman' ? '南蛮入侵' : '杀'}】，需要【${reacting.need === 'shan' ? '闪' : '杀'}】`)
+    : foeReacting ? `等待 ${foe.name} 响应…` : '';
+
   $('#card-ui').innerHTML = `
-    <div class="card-top">${hpBar(foe, 'foe')}</div>
-    <div class="card-mid">
-      <div class="turn-badge ${myTurn ? 'me' : ''}">${snap.phase === 'over' ? '结束' : myTurn ? '你的回合' : '对方回合'}</div>
-      ${reacting ? `<div class="react">对方打出【${snap.pending.cardName}】！<br>用【闪】抵消，或直接承受</div>` : ''}
-      <div class="log">${(snap.events || []).filter(e => e.type === 'log').slice(-3).map(e => e.text).join('<br>')}</div>
+    <div class="sgs-top">${panel(foe, false)}</div>
+    <div class="sgs-mid">
+      <div class="turn-badge ${myTurn ? 'me' : ''}">${snap.phase === 'over' ? '结束' : myTurn ? '你的出牌阶段' : '等待对方'}</div>
+      ${pendingText ? `<div class="react">${pendingText}</div>` : ''}
+      <div class="sgs-log">${(snap.log || []).slice(-3).map(l => `<div>${l}</div>`).join('')}</div>
+      <div class="sgs-deck">牌堆 ${snap.deckCount ?? '?'} 张</div>
     </div>
-    <div class="card-me">
-      <div class="energy">能量 ${me.energy}</div>
-      <div class="hand">${hand}</div>
+    <div class="sgs-bottom">
+      ${panel(me, true)}
+      ${skills ? `<div class="sgs-skills">${skills}</div>` : ''}
+      <div class="sgs-hand">${handCards}</div>
       <div class="card-actions">
-        ${reacting ? `<button id="card-pass">不闪</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
+        ${reacting ? `<button id="card-pass">不出</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
       </div>
-      ${hpBar(me, 'me')}
     </div>`;
 
   const cardInput = (input) => {
     if (S.local) simSetInput(S.local, S.localId, input);
     else send({ t: 'input', input });
   };
-  $$('.card', $('#card-ui')).forEach(b => {
-    b.onclick = () => { if (!b.classList.contains('dis')) cardInput({ type: 'play', idx: Number(b.dataset.i) }); };
+  $$('.sgs-card', $('#card-ui')).forEach(b => {
+    b.onclick = () => { if (b.classList.contains('resp') || !b.classList.contains('dis')) cardInput({ type: 'play', idx: Number(b.dataset.i) }); };
+  });
+  $$('.sgs-skill', $('#card-ui')).forEach(b => {
+    b.onclick = () => { if (!b.classList.contains('dis')) cardInput({ type: 'skill', idx: Number(b.dataset.sk) }); };
   });
   const end = $('#card-end');
   if (end) end.onclick = () => cardInput({ type: 'end' });

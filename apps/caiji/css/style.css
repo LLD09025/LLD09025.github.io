@@ -440,3 +440,53 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
   padding:0 10px;border-radius:11px;white-space:nowrap}
 .diff button.sel{background:rgba(77,255,195,.16);color:var(--mint)}
 .mode-card .m-ic svg{width:21px;height:21px}
+
+/* ---------- 三国杀式卡牌 ---------- */
+#card-ui{display:none;flex-direction:column;gap:8px}
+#card-ui.on{display:flex}
+.sgs-top,.sgs-bottom{flex:none}
+.sgs-bottom{margin-top:auto;display:flex;flex-direction:column;gap:7px}
+.sgs-panel{background:rgba(10,16,26,.86);border:1px solid var(--line);border-radius:14px;
+  padding:9px 12px;display:flex;flex-direction:column;gap:6px}
+.sgs-panel.foe{border-color:rgba(255,110,120,.28)}
+.sgs-panel.mine{border-color:rgba(77,255,195,.22)}
+.sgs-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sgs-head b{font-size:13.5px}
+.sgs-meta{font-size:9.5px;color:var(--dim2)}
+.hp-dots{display:flex;gap:4px;flex-wrap:wrap}
+.hp-dots i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.2)}
+.hp-dots i.on{background:linear-gradient(180deg,#ff7a8a,#e0402a);border-color:#ff9aa6;
+  box-shadow:0 0 8px #ff4d6d88}
+.sgs-panel.mine .hp-dots i.on{background:linear-gradient(180deg,#5dffc6,#12a97c);border-color:#8bffe0;
+  box-shadow:0 0 8px #4dffc366}
+.equip-row{display:flex;gap:5px;flex-wrap:wrap;font-size:9.5px;color:var(--dim2)}
+.equip-row.empty{opacity:.55}
+.equip-chip{background:rgba(255,200,96,.12);border:1px solid rgba(255,200,96,.3);
+  color:var(--gold);border-radius:7px;padding:2px 7px}
+.judge-row{font-size:9.5px;color:var(--hot);display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.judge-chip{background:rgba(255,95,126,.14);border:1px solid rgba(255,95,126,.4);
+  border-radius:7px;padding:2px 7px}
+.sgs-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0}
+.sgs-log{font-size:10px;color:var(--dim2);text-align:center;line-height:1.6;min-height:40px}
+.sgs-deck{font-size:9.5px;color:var(--dim2);opacity:.8}
+.sgs-skills{display:flex;gap:6px;flex-wrap:wrap}
+.sgs-skill{background:rgba(169,139,255,.12);border:1px solid rgba(169,139,255,.35);color:#cbb8ff;
+  border-radius:10px;padding:6px 10px;font-size:10.5px;font-weight:700}
+.sgs-skill.dis{opacity:.35}
+.sgs-hand{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+.sgs-hand::-webkit-scrollbar{display:none}
+.sgs-card{flex:0 0 84px;height:112px;border-radius:11px;border:1px solid var(--line);
+  background:linear-gradient(180deg,#182336,#0b1220);color:var(--txt);position:relative;
+  display:flex;flex-direction:column;gap:3px;padding:8px 7px;text-align:left;transition:.12s}
+.sgs-card.t-basic{border-color:rgba(255,107,74,.42)}
+.sgs-card.t-trick{background:linear-gradient(180deg,#241a3a,#120d1f);border-color:rgba(169,139,255,.45)}
+.sgs-card.t-equip{background:linear-gradient(180deg,#232a1a,#11160f);border-color:rgba(255,200,96,.4)}
+.sgs-card b{font-size:13px;letter-spacing:.5px}
+.sgs-card small{font-size:8.5px;color:var(--dim);line-height:1.35;flex:1}
+.sgs-card.dis{opacity:.34;filter:grayscale(.55)}
+.sgs-card.resp{border-color:var(--mint);box-shadow:0 0 0 1px var(--mint),0 0 18px #4dffc366;
+  transform:translateY(-3px)}
+.sc-corner{position:absolute;top:6px;right:8px;font-size:10px;font-weight:900;opacity:.85}
+.sc-corner.red{color:#ff7a8a}
+.sc-corner.black{color:#cfd8e8}

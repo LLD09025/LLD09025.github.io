@@ -303,14 +303,21 @@ export class BattleRenderer {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
+    // 地砖：两色棋盘 + 细缝
+    const tile = 140;
+    for (let ty = 0; ty < H; ty += tile) {
+      for (let tx = 0; tx < W; tx += tile) {
+        if (((tx / tile) + (ty / tile)) % 2 === 0) {
+          ctx.fillStyle = 'rgba(120,170,255,0.022)';
+          ctx.fillRect(tx, ty, tile, tile);
+        }
+      }
+    }
     ctx.save();
-    ctx.strokeStyle = 'rgba(96,150,255,0.075)';
+    ctx.strokeStyle = 'rgba(90,140,220,0.09)';
     ctx.lineWidth = 1;
-    const step = 96;
-    ctx.beginPath();
-    for (let x = -H; x < W + H; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x + H, H); }
-    for (let x = -H; x < W + H; x += step) { ctx.moveTo(x, H); ctx.lineTo(x + H, 0); }
-    ctx.stroke();
+    for (let x = 0; x <= W; x += tile) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += tile) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     ctx.restore();
 
     if (snap.mode === 'arena') {
@@ -466,6 +473,14 @@ export class BattleRenderer {
       ctx.fillRect(-st.r * 2.2, -st.r * 2.2, st.r * 4.4, st.r * 4.4);
 
       if (st.kind === 'tower') {
+        // 塔座
+        ctx.beginPath();
+        ctx.ellipse(0, 14, 34, 13, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(10,16,28,0.85)';
+        ctx.fill();
+        ctx.strokeStyle = hexA(teamColor, 0.5);
+        ctx.lineWidth = 2;
+        ctx.stroke();
         // 塔身
         ctx.beginPath();
         ctx.moveTo(-26, 12);
@@ -494,6 +509,27 @@ export class BattleRenderer {
         ctx.fill();
         ctx.shadowBlur = 0;
       } else {
+        // 基地法阵
+        for (let ring = 0; ring < 2; ring++) {
+          ctx.beginPath();
+          ctx.arc(0, -20, st.r * (1.35 + ring * 0.4), 0, Math.PI * 2);
+          ctx.strokeStyle = hexA(teamColor, 0.28 - ring * 0.1);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.save();
+        ctx.rotate(this.time * 0.2);
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const x = Math.cos(a) * st.r * 1.35, y = Math.sin(a) * st.r * 1.35 - 20;
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = hexA(teamColor, 0.22);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
         // 基地水晶
         const spin = this.time * 0.6;
         ctx.rotate(spin * 0.2);

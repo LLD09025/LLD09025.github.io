@@ -655,154 +655,423 @@ function updateZones(state) {
 
 function pushFx(state, ev) { state.events.push(ev); }
 
-// ---------------- 卡牌模式 ----------------
-const CARD_BASIC = [
-  { kind: 'attack', name: '攻', cost: 1, dmg: 1.0, color: '#ff6b4a' },
-  { kind: 'dodge', name: '闪', cost: 0, color: '#5fe0a0' },
-  { kind: 'peach', name: '桃', cost: 1, heal: 0.075, color: '#ff8fc7' },
+// ---------------- 卡牌模式（三国杀式 1v1）----------------
+// 阶段：判定 → 摸牌 → 出牌 → 结束（弃牌）
+// 牌：杀/闪/桃/酒、锦囊、装备；有距离、攻击范围、每回合「杀」次数
+const CARD_DEFS = [
+  // 基本牌
+  { id: 'sha', name: '杀', type: 'basic', color: 'black', n: 14, range: 1, text: '对距离内敌人造成 1 点伤害，可被【闪】抵消' },
+  { id: 'shan', name: '闪', type: 'basic', color: 'red', n: 10, text: '响应【杀】或【万箭齐发】' },
+  { id: 'tao', name: '桃', type: 'basic', color: 'red', n: 7, text: '回复 1 点体力，濒死时自救' },
+  { id: 'jiu', name: '酒', type: 'basic', color: 'black', n: 2, text: '本回合下一张【杀】伤害 +1' },
+  // 锦囊
+  { id: 'wuzhong', name: '无中生有', type: 'trick', color: 'red', n: 5, text: '摸 2 张牌' },
+  { id: 'juedou', name: '决斗', type: 'trick', color: 'black', n: 3, text: '对方与你轮流出【杀】，先不出者受 1 点伤害' },
+  { id: 'guohe', name: '过河拆桥', type: 'trick', color: 'black', n: 3, text: '弃掉对方一张牌' },
+  { id: 'shunshou', name: '顺手牵羊', type: 'trick', color: 'red', n: 2, text: '获得对方一张牌' },
+  { id: 'nanman', name: '南蛮入侵', type: 'trick', color: 'black', n: 2, text: '对方需出【杀】，否则受 1 点伤害' },
+  { id: 'wanjian', name: '万箭齐发', type: 'trick', color: 'red', n: 2, text: '对方需出【闪】，否则受 1 点伤害' },
+  { id: 'taoyuan', name: '桃园结义', type: 'trick', color: 'red', n: 2, text: '回复 1 点体力' },
+  { id: 'lebu', name: '乐不思蜀', type: 'trick', color: 'red', n: 2, text: '置于对方判定区：判定非红桃则跳过出牌阶段' },
+  { id: 'bingliang', name: '兵粮寸断', type: 'trick', color: 'black', n: 2, text: '置于对方判定区：判定非梅花则跳过摸牌阶段' },
+  { id: 'shandian', name: '闪电', type: 'trick', color: 'black', n: 2, text: '置于自己判定区：判定黑则受 3 点伤害，否则传给对方' },
+  // 装备
+  { id: 'crossbow', name: '诸葛连弩', type: 'equip', slot: 'weapon', range: 1, color: 'black', n: 1, text: '攻击范围 1，本回合【杀】不限次数' },
+  { id: 'qinggang', name: '青釭剑', type: 'equip', slot: 'weapon', range: 2, color: 'black', n: 1, text: '攻击范围 2，无视对方防具' },
+  { id: 'bagua', name: '八卦阵', type: 'equip', slot: 'armor', color: 'black', n: 2, text: '需要出【闪】时判定，红色视为打出【闪】' },
+  { id: 'renwang', name: '仁王盾', type: 'equip', slot: 'armor', color: 'black', n: 1, text: '黑色的【杀】对你无效' },
+  { id: 'dilu', name: '的卢', type: 'equip', slot: 'horse', color: 'black', n: 1, text: '别人算你的距离 +1' },
+  { id: 'chitu', name: '赤兔', type: 'equip', slot: 'horse', color: 'red', n: 1, text: '你算别人的距离 -1' },
 ];
 
-function initCard(state, rng) {
-  state.turn = 0;
-  state.round = 1;
-  state.log = [];
-  state.pending = null;
-  for (const p of state.players) {
-    const deck = [];
-    for (let i = 0; i < 6; i++) deck.push({ ...CARD_BASIC[0], uid: 'a' + i });
-    for (let i = 0; i < 4; i++) deck.push({ ...CARD_BASIC[1], uid: 'd' + i });
-    for (let i = 0; i < 3; i++) deck.push({ ...CARD_BASIC[2], uid: 'p' + i });
-    for (const sk of p.char.skills.filter(s => s.type !== 'passive')) {
+function shuffleArr(a, rng) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+function buildDeck(rng) {
+  const deck = [];
+  for (const def of CARD_DEFS) {
+    for (let i = 0; i < def.n; i++) {
       deck.push({
-        uid: 's' + sk.id, kind: 'skill', skillId: sk.id, name: sk.name, cost: sk.card?.cost ?? 1,
-        dmg: sk.card?.dmg || 0, heal: sk.card?.heal || 0, shield: sk.card?.shield || 0,
-        cc: sk.card?.cc || null, draw: sk.card?.draw || 0, color: sk.color || '#c9a0ff',
-        desc: sk.card?.text || sk.desc,
+        uid: def.id + '_' + i,
+        id: def.id, name: def.name, type: def.type, color: def.color,
+        slot: def.slot, range: def.range || 1, text: def.text,
       });
     }
-    shuffle(deck, rng);
-    p.deck = deck; p.hand = []; p.discard = [];
-    p.hp = p.maxHp; p.shield = 0; p.energy = 3; p.maxEnergy = 3;
-    for (let i = 0; i < 4; i++) drawCard(p, rng);
   }
-  beginTurn(state, state.players[0], rng);
+  return shuffleArr(deck, rng);
 }
 
-function shuffle(arr, rng) {
-  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
-}
-function drawCard(p, rng) {
-  if (!p.deck.length) { p.deck = p.discard; p.discard = []; shuffle(p.deck, rng); }
-  if (p.deck.length) p.hand.push(p.deck.pop());
+function initCard(state, rng) {
+  state.card = {
+    deck: buildDeck(rng),
+    discard: [],
+    turn: 0,
+    round: 1,
+    phase: 'play',
+    pending: null,
+    log: [],
+    winner: null,
+    shaUsed: 0,
+    jiuBuff: false,
+  };
+  state.players.forEach((p, i) => {
+    p.maxHp = Math.max(2, Math.round(2 + (p.char.stats?.hp || 5) * 0.8));   // 3~10 点体力
+    p.hp = p.maxHp;
+    p.hand = [];
+    p.equip = { weapon: null, armor: null, horse: null };
+    p.judge = [];
+    p.skipPlay = false;
+    p.skipDraw = false;
+    p.dead = false;
+    p.team = i;
+    p.skills = [];
+    for (const sk of p.char.skills.filter(s => s.type !== 'passive')) p.skills.push({ ...sk, kind: 'skill' });
+    for (let k = 0; k < 4; k++) cardDraw(state, p, 1);
+  });
+  beginTurn(state, state.players[0]);
 }
 
-function beginTurn(state, p, rng) {
-  p.energy = 3;
-  drawCard(p, rng); drawCard(p, rng);
-  if (p.char.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * p.char.regen * 4);
-  state.phase = 'play';
-  state.pending = null;
-  state.events.push({ type: 'turn', player: p.id, round: state.round });
+function cardDraw(state, p, n = 1) {
+  const c = state.card;
+  for (let i = 0; i < n; i++) {
+    if (!c.deck.length) { c.deck = shuffleArr(c.discard, state.rng); c.discard = []; }
+    if (!c.deck.length) return;
+    if (p.hand.length >= 12) { c.discard.push(c.deck.pop()); continue; }
+    p.hand.push(c.deck.pop());
+  }
+}
+
+const cardLog = (c, text) => { c.log.push(text); if (c.log.length > 40) c.log.shift(); c.logDirty = true; };
+
+function cardDistance(state, from, to) {
+  let d = 1;
+  if (to.equip.horse && to.equip.horse.id === 'dilu') d += 1;
+  if (from.equip.horse && from.equip.horse.id === 'chitu') d -= 1;
+  return Math.max(1, d);
+}
+function attackRange(p) {
+  return Math.max(1, p.equip.weapon?.range || 1);
+}
+
+function beginTurn(state, p) {
+  const c = state.card;
+  c.phase = 'judge';
+  c.pending = null;
+  c.shaUsed = 0;
+  c.jiuBuff = false;
+  c.active = p.id;
+  cardLog(c, `${p.name} 的回合`);
+  judgePhase(state, p);
+  if (state.card.phase === 'over') return;
+  if (!p.skipDraw) cardDraw(state, p, 2);
+  p.skipDraw = false;
+  c.phase = 'play';
+  c.skillsUsed = c.skillsUsed || {};
+  c.skillsUsed[p.id] = [];
+  state.events.push({ type: 'turn', player: p.id });
+}
+
+function judgePhase(state, p) {
+  const c = state.card;
+  for (const card of [...p.judge]) {
+    p.judge.splice(p.judge.indexOf(card), 1);
+    c.discard.push(card);
+    const judged = judgeDraw(state, p);
+    if (card.id === 'lebu') {
+      if (judged.color === 'red' && judged.id !== 'shan') {} // 简化：红色算过
+      if (judged.color === 'black') { p.skipPlay = true; cardLog(c, `${p.name} 乐不思蜀生效，跳过出牌`); }
+      else cardLog(c, `${p.name} 乐不思蜀判定通过`);
+    } else if (card.id === 'bingliang') {
+      if (judged.color === 'black') { p.skipDraw = true; cardLog(c, `${p.name} 兵粮寸断生效，跳过摸牌`); }
+      else cardLog(c, `${p.name} 兵粮寸断判定通过`);
+    } else if (card.id === 'shandian') {
+      if (judged.color === 'black') {
+        cardLog(c, `${p.name} 闪电命中，受 3 点伤害`);
+        damageCard(state, p, 3, null);
+      } else {
+        const foe = state.players.find(x => x.id !== p.id);
+        if (foe) { foe.judge.push(card); cardLog(c, `闪电传给 ${foe.name}`); }
+      }
+    }
+  }
+}
+
+function judgeDraw(state, p) {
+  const c = state.card;
+  if (!c.deck.length) { c.deck = shuffleArr(c.discard, state.rng); c.discard = []; }
+  const card = c.deck.pop() || { id: 'sha', color: 'black', name: '杀' };
+  c.discard.push(card);
+  return card;
+}
+
+function damageCard(state, target, amount, src) {
+  const c = state.card;
+  if (target.armorTemp > 0) {
+    target.armorTemp -= 1;
+    cardLog(c, `${target.name} 的护甲挡下 1 点伤害`);
+    return;
+  }
+  target.hp -= amount;
+  state.events.push({ type: 'hit', x: 0, y: 0, amount, target: target.id, owner: src?.id, crit: amount >= 2 });
+  if (target.hp <= 0) dying(state, target, src);
+}
+
+function dying(state, p, src) {
+  const c = state.card;
+  const tao = p.hand.findIndex(x => x.id === 'tao');
+  if (tao >= 0) {
+    const card = p.hand.splice(tao, 1)[0];
+    c.discard.push(card);
+    p.hp += 1;
+    cardLog(c, `${p.name} 使用【桃】自救`);
+    return;
+  }
+  p.hp = 0;
+  p.dead = true;
+  c.phase = 'over';
+  c.winner = src ? src.id : (state.players.find(x => x.id !== p.id)?.id || null);
+  state.phase = 'over';
+  state.winner = c.winner;
+  state.events.push({ type: 'over', winner: c.winner });
 }
 
 function cardInput(state, p, input) {
-  if (state.phase === 'over') return;
-  const active = state.players[state.turn];
+  const c = state.card;
+  if (!c || c.phase === 'over' || p.dead) return;
+  const active = state.players[c.turn];
+
   if (input.type === 'end') {
-    if (state.phase === 'react' && state.pending?.target === p.id) resolveReaction(state, false);
-    else if (state.phase === 'play' && active.id === p.id) endTurn(state);
+    if (c.phase === 'react' && c.pending?.target === p.id) resolvePending(state, false);
+    else if (c.phase === 'play' && active.id === p.id) endTurn(state);
+    return;
+  }
+  if (input.type === 'skill') {
+    const sk = (p.skills || [])[input.idx];
+    if (!sk || c.phase !== 'play' || active.id !== p.id) return;
+    const used = c.skillsUsed?.[p.id] || [];
+    if (used.includes(sk.id)) return fail(state, '这个技能本回合用过了');
+    const foe = state.players.find(x => x.id !== p.id);
+    used.push(sk.id);
+    c.skillsUsed[p.id] = used;
+    const kind = sk.kind;
+    if (kind === 'heal') { p.hp = Math.min(p.maxHp, p.hp + 1); cardLog(c, `${p.name} 发动【${sk.name}】，回复 1 点体力`); }
+    else if (kind === 'shield' || kind === 'buff') { p.armorTemp = (p.armorTemp || 0) + 1; cardLog(c, `${p.name} 发动【${sk.name}】，获得 1 点护甲`); }
+    else if (kind === 'dash') { cardDraw(state, p, 1); cardLog(c, `${p.name} 发动【${sk.name}】，摸 1 张牌`); }
+    else { damageCard(state, foe, 1, p); cardLog(c, `${p.name} 发动【${sk.name}】，造成 1 点伤害`); }
     return;
   }
   if (input.type !== 'play') return;
   const card = p.hand[input.idx];
   if (!card) return;
 
-  if (state.phase === 'react') {
-    if (state.pending?.target !== p.id) return;
-    if (card.kind === 'dodge') {
-      p.hand.splice(input.idx, 1); p.discard.push(card);
-      state.events.push({ type: 'log', text: `${p.name} 使用【闪】` });
-      resolveReaction(state, true);
+  // 响应阶段：只能出【闪】/【杀】
+  if (c.phase === 'react') {
+    if (c.pending?.target !== p.id) return;
+    const need = c.pending.need;
+    if (need === 'shan' && card.id === 'shan') {
+      p.hand.splice(input.idx, 1); c.discard.push(card);
+      cardLog(c, `${p.name} 打出【闪】`);
+      resolvePending(state, true);
+      return;
+    }
+    if (need === 'sha' && card.id === 'sha') {
+      p.hand.splice(input.idx, 1); c.discard.push(card);
+      cardLog(c, `${p.name} 打出【杀】`);
+      resolvePending(state, true);
+      return;
     }
     return;
   }
-  if (state.phase !== 'play' || active.id !== p.id) return;
-  if (card.cost > p.energy) return;
-  p.energy -= card.cost;
-  p.hand.splice(input.idx, 1); p.discard.push(card);
-  const foe = state.players.find(o => o.id !== p.id);
+  if (c.phase !== 'play' || active.id !== p.id) return;
 
-  if (card.kind === 'attack' || (card.kind === 'skill' && card.dmg > 0)) {
-    const dmg = (card.dmg || 0) * (40 + p.char.atk * 3.5);
-    state.pending = { attacker: p.id, target: foe.id, dmg, card, cardName: card.name, shield: card.shield || 0, cc: card.cc, heal: card.heal };
-    state.phase = 'react';
-    state.events.push({ type: 'log', text: `${p.name} 使用【${card.name}】` });
-  } else {
-    applyCardSelf(state, p, card);
+  // 出牌
+  if (card.id === 'sha') {
+    const foe = state.players.find(x => x.id !== p.id);
+    if (c.shaUsed >= 1 && p.equip.weapon?.id !== 'crossbow') return fail(state, '本回合【杀】已用完');
+    if (cardDistance(state, p, foe) > attackRange(p)) return fail(state, '距离不够');
+    p.hand.splice(input.idx, 1); c.discard.push(card);
+    c.shaUsed++;
+    const dmg = 1 + (c.jiuBuff ? 1 : 0);
+    c.jiuBuff = false;
+    cardLog(c, `${p.name} 对 ${foe.name} 使用【杀】`);
+    c.pending = { kind: 'sha', from: p.id, target: foe.id, need: 'shan', dmg, card };
+    c.phase = 'react';
+    return;
+  }
+  if (card.id === 'tao') {
+    if (p.hp >= p.maxHp) return fail(state, '体力已满');
+    p.hand.splice(input.idx, 1); c.discard.push(card);
+    p.hp = Math.min(p.maxHp, p.hp + 1);
+    cardLog(c, `${p.name} 使用【桃】`);
+    return;
+  }
+  if (card.id === 'jiu') {
+    p.hand.splice(input.idx, 1); c.discard.push(card);
+    c.jiuBuff = true;
+    cardLog(c, `${p.name} 使用【酒】，下一张【杀】伤害 +1`);
+    return;
+  }
+  if (card.type === 'equip') {
+    p.hand.splice(input.idx, 1);
+    const old = p.equip[card.slot];
+    if (old) c.discard.push(old);
+    p.equip[card.slot] = card;
+    cardLog(c, `${p.name} 装备【${card.name}】`);
+    return;
+  }
+  if (card.type === 'trick') {
+    const foe = state.players.find(x => x.id !== p.id);
+    p.hand.splice(input.idx, 1); c.discard.push(card);
+    switch (card.id) {
+      case 'wuzhong': cardDraw(state, p, 2); cardLog(c, `${p.name} 使用【无中生有】`); break;
+      case 'taoyuan': p.hp = Math.min(p.maxHp, p.hp + 1); cardLog(c, `${p.name} 使用【桃园结义】`); break;
+      case 'guohe': {
+        const pool = [...foe.hand.map((x, i) => ({ where: 'hand', i })), ...Object.values(foe.equip).filter(Boolean).map((x) => ({ where: 'equip', card: x }))];
+        if (!pool.length) { cardLog(c, `${foe.name} 没有牌`); break; }
+        const pick = pool[Math.floor(state.rng() * pool.length)];
+        if (pick.where === 'hand') c.discard.push(foe.hand.splice(pick.i, 1)[0]);
+        else { c.discard.push(pick.card); foe.equip[pick.card.slot] = null; }
+        cardLog(c, `${p.name} 过河拆桥，弃掉 ${foe.name} 一张牌`);
+        break;
+      }
+      case 'shunshou': {
+        const pool = [...foe.hand.map((x, i) => ({ where: 'hand', i })), ...Object.values(foe.equip).filter(Boolean).map((x) => ({ where: 'equip', card: x }))];
+        if (!pool.length) { cardLog(c, `${foe.name} 没有牌`); break; }
+        const pick = pool[Math.floor(state.rng() * pool.length)];
+        if (pick.where === 'hand') p.hand.push(foe.hand.splice(pick.i, 1)[0]);
+        else { p.hand.push(pick.card); foe.equip[pick.card.slot] = null; }
+        cardLog(c, `${p.name} 顺手牵羊，获得 ${foe.name} 一张牌`);
+        break;
+      }
+      case 'juedou': {
+        c.pending = { kind: 'duel', from: p.id, target: foe.id, need: 'sha', dmg: 1, turns: 0 };
+        c.phase = 'react';
+        cardLog(c, `${p.name} 向 ${foe.name} 发起【决斗】`);
+        break;
+      }
+      case 'nanman': {
+        if (foe.hand.some(x => x.id === 'sha')) {
+          c.pending = { kind: 'nanman', from: p.id, target: foe.id, need: 'sha', dmg: 1 };
+          c.phase = 'react';
+          cardLog(c, `【南蛮入侵】：${foe.name} 需要出【杀】`);
+        } else { damageCard(state, foe, 1, p); cardLog(c, `【南蛮入侵】命中 ${foe.name}`); }
+        break;
+      }
+      case 'wanjian': {
+        if (foe.hand.some(x => x.id === 'shan')) {
+          c.pending = { kind: 'wanjian', from: p.id, target: foe.id, need: 'shan', dmg: 1 };
+          c.phase = 'react';
+          cardLog(c, `【万箭齐发】：${foe.name} 需要出【闪】`);
+        } else { damageCard(state, foe, 1, p); cardLog(c, `【万箭齐发】命中 ${foe.name}`); }
+        break;
+      }
+      case 'lebu': case 'bingliang': {
+        foe.judge.push(card);
+        cardLog(c, `${p.name} 对 ${foe.name} 使用【${card.name}】`);
+        break;
+      }
+      case 'shandian': {
+        p.judge.push(card);
+        cardLog(c, `${p.name} 将【闪电】置于自己判定区`);
+        break;
+      }
+    }
+    return;
   }
 }
 
-function applyCardSelf(state, p, card) {
-  if (card.kind === 'peach') {
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.075);
-    state.events.push({ type: 'log', text: `${p.name} 回复生命` });
-  } else if (card.heal) p.hp = Math.min(p.maxHp, p.hp + card.heal * p.maxHp * 0.1);
-  if (card.shield) p.shield += card.shield * p.maxHp * 0.12;
-  if (card.draw) drawCard(p, state.rng);
-  state.events.push({ type: 'cardfx', player: p.id, card: card.name });
+function fail(state, msg) {
+  state.events.push({ type: 'log', text: msg });
+  cardLog(state.card, msg);
 }
 
-function resolveReaction(state, dodged) {
-  const pend = state.pending;
-  const atk = state.players.find(p => p.id === pend.attacker);
-  const tgt = state.players.find(p => p.id === pend.target);
-  if (!dodged) {
-    let dmg = pend.dmg;
-    if (tgt.shield > 0) { const a = Math.min(tgt.shield, dmg); tgt.shield -= a; dmg -= a; }
-    tgt.hp -= dmg;
-    if (pend.cc === 'stun') { tgt.cc = 'stun'; tgt.ccUntil = state.t + 1; }
-    state.events.push({ type: 'hit', x: tgt.x, y: tgt.y, amount: Math.round(dmg), target: tgt.id, owner: atk.id });
-    if (tgt.hp <= 0) {
-      tgt.hp = 0; tgt.dead = true;
-      state.phase = 'over'; state.winner = atk.id;
-      state.events.push({ type: 'over', winner: atk.id });
+function resolvePending(state, dodged) {
+  const c = state.card;
+  const pend = c.pending;
+  c.pending = null;
+  c.phase = 'play';
+  if (!pend) return;
+  const attacker = state.players.find(x => x.id === pend.from);
+  const target = state.players.find(x => x.id === pend.target);
+
+  if (pend.kind === 'duel' && dodged) {
+    // 决斗：对方出了杀，轮到我出
+    const other = state.players.find(x => x.id !== pend.from);
+    c.pending = { ...pend, from: other.id, target: attacker.id, turns: (pend.turns || 0) + 1 };
+    c.phase = 'react';
+    return;
+  }
+  if (dodged) {
+    cardLog(c, `${target.name} 抵消了这次攻击`);
+    return;
+  }
+  // 防具
+  let dmg = pend.dmg || 1;
+  if (!dodged && target.equip.armor) {
+    if (target.equip.armor.id === 'bagua') {
+      const judged = judgeDraw(state, target);
+      if (judged.color === 'red') { cardLog(c, `${target.name} 八卦阵判定成功，视为出【闪】`); return; }
+    }
+    if (target.equip.armor.id === 'renwang' && pend.kind === 'sha' && pend.card?.color === 'black') {
+      cardLog(c, `仁王盾挡下黑色【杀】`);
       return;
     }
-  } else {
-    state.events.push({ type: 'log', text: `闪避成功` });
   }
-  state.pending = null;
-  state.phase = 'play';
+  damageCard(state, target, dmg, attacker);
+  cardLog(c, `${target.name} 受到 ${dmg} 点伤害`);
+  if (c.phase !== 'over' && pend.kind === 'duel') {
+    // 决斗继续：轮到另一方出杀
+    const other = state.players.find(x => x.id !== pend.target);
+    if (other && other.id === pend.from) return;
+  }
 }
 
 function endTurn(state) {
-  const cur = state.players[state.turn];
-  while (cur.hand.length > 6) { cur.discard.push(cur.hand.pop()); }
-  state.turn = (state.turn + 1) % state.players.length;
-  if (state.turn === 0) state.round++;
-  beginTurn(state, state.players[state.turn], state.rng);
+  const c = state.card;
+  const p = state.players[c.turn];
+  // 弃牌到体力上限
+  while (p.hand.length > p.maxHp) c.discard.push(p.hand.pop());
+  p.skipPlay = false;
+  c.turn = (c.turn + 1) % state.players.length;
+  if (c.turn === 0) c.round++;
+  beginTurn(state, state.players[c.turn]);
 }
 
 function cardTick(state) {
-  if (state.pending) {
-    state.pending.t = (state.pending.t || 0) + DT;
-    if (state.pending.t > 7) resolveReaction(state, false);
+  const c = state.card;
+  if (!c || c.phase === 'over') return;
+  if (c.pending) {
+    c.pending.t = (c.pending.t || 0) + DT;
+    if (c.pending.t > 8) {
+      const target = state.players.find(x => x.id === c.pending.target);
+      const need = c.pending.need;
+      // 超时自动用八卦阵/放弃
+      cardLog(c, `${target.name} 超时未响应`);
+      resolvePending(state, false);
+    }
   }
 }
 
 // ---------------- 快照 ----------------
 export function snapshot(state, viewerId = null) {
   if (state.mode === 'card') {
+    const c = state.card || {};
     return {
-      mode: 'card', phase: state.phase, t: state.t, turn: state.turn, round: state.round,
-      winner: state.winner, pending: state.pending,
+      mode: 'card', phase: c.phase === 'over' ? 'over' : c.phase, t: state.t,
+      turn: c.turn, round: c.round, active: c.active,
+      winner: c.winner, pending: c.pending ? { ...c.pending, card: undefined } : null,
       players: state.players.map(p => ({
-        id: p.id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp, energy: p.energy,
-        shield: p.shield, dead: p.dead, handCount: p.hand.length, deckCount: p.deck.length,
-        avatar: p.avatar, element: p.char.element,
+        id: p.id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp,
+        dead: p.dead, handCount: p.hand.length, armor: p.armorTemp || 0,
+        equip: p.equip, judge: p.judge, skipPlay: p.skipPlay,
+        avatar: p.avatar, element: p.char.element, skills: p.skills?.map(s => ({ id: s.id, name: s.name, desc: s.desc })),
         hand: p.id === viewerId ? p.hand : null,
+        range: attackRange(p), dist: state.players.length > 1 ? cardDistance(state, p, state.players.find(x => x.id !== p.id)) : 1,
       })),
-      log: state.log.slice(-6),
+      deckCount: c.deck?.length || 0,
+      log: (c.log || []).slice(-8),
       events: state.events,
     };
   }

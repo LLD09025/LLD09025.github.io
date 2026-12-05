@@ -25,17 +25,16 @@
 <a id="back-home" href="https://lld09025.github.io/" aria-label="返回主站">← 返回主站</a>
 <script>
 /*
- * 《超级小车神》—— 原创卡通城市开车收集小游戏（微信小游戏 / 网页双端）
+ * 《超级小车神 · 极速追逐》
+ * 三车道高速追逐小游戏（网页 / 微信小游戏双端），纯 Canvas 手写，无引擎无素材。
  *
- * 目标：一局 90 秒，在城市马路上开车收集金币；撞车可以看广告原地复活，
- * 结算可以看广告拿双倍金币，广告位没配置时自动跳过（直接给奖励）。
+ * 玩法：车自动加速，左右切道躲车流、捡金币、擦身而过拿连击；
+ *       撞车后可以看一段「抽象广告视频」原地复活（每局一次）。
  *
- * 这个文件不依赖任何引擎和库：
- *   - 微信小游戏：game.js 直接 require/内联本文件，平台层用 wx.createCanvas / wx.onTouchStart 等；
- *   - 网页：用 <canvas id="game"> 和 pointer 事件；
- *   - 无头测试：HeroDrive.createGame(platformStub) 后手动 step(dt)。
- *
- * 所有版权内容都是原创：没有超级英雄 IP，没有真实品牌。
+ * 广告：
+ *   - 网页版 / 没填 adUnitId 时：用程序生成的鬼畜广告片（4 个随机场景）代替，
+ *     看完才给复活，方便把流程完整跑通；
+ *   - 微信小游戏填了 CONFIG.adUnits.revive：走真的 wx.createRewardedVideoAd。
  */
 (function (global) {
   'use strict';
@@ -44,56 +43,33 @@
   var DESIGN_H = 1280;
 
   var CONFIG = {
-    world: { w: 2600, h: 2600 },
-    roads: { xs: [340, 1300, 2260], ys: [340, 1300, 2260], half: 112 },
-    hero: { accel: 1750, maxSpeed: 430, drag: 0.90, radius: 21, turn: 0.22 },
-    run: { seconds: 90, coins: 46, traffic: 9, crashSpeed: 150, mission: 15, missionBonus: 5 },
-    // 广告位：把微信公众平台「流量主 → 广告位」里创建的 adUnitId 填在这里。
-    // 留空 = 不展示广告，直接给奖励（调试和未开通流量主时用）。
-    adUnits: { revive: '', double: '', unlock: '', interstitial: '' },
-    // 每打几局弹一次插屏（结算页才弹，避免干扰操作）。
-    interstitialEvery: 2,
-    storageKey: 'hero-drive-v1',
+    laneCount: 3,
+    laneWidth: 180,
+    roadLeft: 90,
+    hero: { speedStart: 420, speedMax: 1000, accel: 7.5, laneEase: 13, y: 930, halfW: 30, halfH: 44 },
+    spawn: { gapStart: 640, gapEnd: 340, minGapDistance: 4000 },
+    run: { invulnAfterRevive: 2.2, nitroTime: 4.5, magnetTime: 6, shieldFlash: 1.2 },
+    adUnits: { revive: '' },
+    storageKey: 'hero-drive-v2',
   };
 
   var CARS = [
     { id: 'starter', name: '小蓝侠', body: '#2f7bff', cape: '#ff4d6d', price: 0 },
-    { id: 'mango', name: '芒果侠', body: '#ffb300', cape: '#00b894', price: 260 },
-    { id: 'mint', name: '薄荷侠', body: '#12c2a0', cape: '#7b5cff', price: 420 },
-    { id: 'plum', name: '梅子侠', body: '#a259ff', cape: '#ffd166', price: 620, adUnlock: true },
+    { id: 'mango', name: '芒果侠', body: '#ffb300', cape: '#00b894', price: 300 },
+    { id: 'mint', name: '薄荷侠', body: '#12c2a0', cape: '#7b5cff', price: 520 },
+    { id: 'plum', name: '梅子侠', body: '#a259ff', cape: '#ffd166', price: 760 },
   ];
 
   // ------------------------------------------------------------------ utils
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
-  function angleLerp(from, to, t) {
-    var d = ((to - from + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    return from + d * t;
-  }
-  function dist2(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
-  function mulberry32(seed) {
-    var a = seed >>> 0;
-    return function () {
-      a = (a + 0x6d2b79f5) >>> 0;
-      var t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function onRoad(x, y, pad) {
-    pad = pad || 0;
-    var r = CONFIG.roads;
-    for (var i = 0; i < r.xs.length; i++) if (Math.abs(x - r.xs[i]) < r.half + pad) return true;
-    for (var j = 0; j < r.ys.length; j++) if (Math.abs(y - r.ys[j]) < r.half + pad) return true;
-    return false;
-  }
+  function rand(lo, hi) { return lo + Math.random() * (hi - lo); }
+  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function laneX(lane) { return CONFIG.roadLeft + CONFIG.laneWidth * (lane + 0.5); }
 
   // --------------------------------------------------------------- sound
-  // 纯代码合成音效，不需要任何音频文件；没有 WebAudio 的环境自动静音。
   function createSound(kind) {
-    var audio = null
+    var audio = null;
     var muted = false;
     function ensure() {
       if (audio) return audio;
@@ -104,21 +80,20 @@
       } catch (e) { audio = null; }
       return audio;
     }
-    function beep(freq, dur, type, gainValue) {
+    function beep(freq, dur, type, gainValue, delay) {
       if (muted) return;
       var ac = ensure();
       if (!ac) return;
       try {
+        var at = ac.currentTime + (delay || 0);
         var osc = ac.createOscillator();
         var gain = ac.createGain();
         osc.type = type || 'sine';
-        osc.frequency.value = freq;
-        gain.gain.value = gainValue === undefined ? 0.07 : gainValue;
+        osc.frequency.setValueAtTime(freq, at);
+        gain.gain.setValueAtTime(gainValue === undefined ? 0.07 : gainValue, at);
+        gain.gain.exponentialRampToValueAtTime(0.0008, at + dur);
         osc.connect(gain);
         gain.connect(ac.destination);
-        var at = ac.currentTime;
-        gain.gain.setValueAtTime(gain.gain.value, at);
-        gain.gain.exponentialRampToValueAtTime(0.0008, at + dur);
         osc.start(at);
         osc.stop(at + dur + 0.03);
       } catch (e) {}
@@ -136,108 +111,123 @@
       },
       play: function (name) {
         if (muted) return;
-        if (name === 'coin') { beep(880, 0.08, 'square', 0.05); setTimeout(function () { beep(1320, 0.09, 'square', 0.04); }, 55); }
-        else if (name === 'combo') { beep(1046, 0.07, 'triangle', 0.06); setTimeout(function () { beep(1568, 0.13, 'triangle', 0.05); }, 70); }
-        else if (name === 'crash') { beep(120, 0.3, 'sawtooth', 0.11); }
-        else if (name === 'revive') { beep(523, 0.1, 'sine', 0.08); setTimeout(function () { beep(784, 0.18, 'sine', 0.07); }, 100); }
-        else if (name === 'over') { beep(440, 0.14, 'sine', 0.07); setTimeout(function () { beep(330, 0.22, 'sine', 0.06); }, 140); }
-        else if (name === 'button') { beep(660, 0.05, 'sine', 0.045); }
-        else if (name === 'goal') { beep(784, 0.09, 'triangle', 0.06); setTimeout(function () { beep(1046, 0.09, 'triangle', 0.06); }, 90); setTimeout(function () { beep(1318, 0.16, 'triangle', 0.05); }, 180); }
+        if (name === 'coin') { beep(980, 0.07, 'square', 0.05); beep(1420, 0.08, 'square', 0.04, 0.05); }
+        else if (name === 'combo') { beep(1100, 0.06, 'triangle', 0.06); beep(1600, 0.1, 'triangle', 0.05, 0.06); }
+        else if (name === 'crash') { beep(110, 0.34, 'sawtooth', 0.11); }
+        else if (name === 'revive') { beep(523, 0.1, 'sine', 0.08); beep(784, 0.16, 'sine', 0.07, 0.1); }
+        else if (name === 'over') { beep(420, 0.15, 'sine', 0.07); beep(320, 0.24, 'sine', 0.06, 0.15); }
+        else if (name === 'button') { beep(680, 0.05, 'sine', 0.045); }
+        else if (name === 'shield') { beep(300, 0.16, 'square', 0.05); beep(500, 0.18, 'square', 0.04, 0.1); }
+        else if (name === 'nitro') { beep(220, 0.3, 'sawtooth', 0.05); beep(660, 0.3, 'sawtooth', 0.04, 0.05); }
       },
     };
   }
 
-  // ------------------------------------------------------------ city builder
-  function buildCity(seed) {
-    var rnd = mulberry32(seed || 20251205);
-    var world = CONFIG.world;
-    var r = CONFIG.roads;
-    var city = { blocks: [], buildings: [], trees: [], lamps: [] };
-
-    function spans(lines) {
-      var half = r.half;
-      var out = [];
-      var cursor = 0;
-      for (var i = 0; i < lines.length; i++) {
-        var a = lines[i] - half, b = lines[i] + half;
-        if (a - cursor > 40) out.push([cursor, a]);
-        cursor = b;
-      }
-      if (world.w - cursor > 40) out.push([cursor, world.w]);
-      return out;
-    }
-    var xSpans = spans(r.xs);
-    var ySpans = spans(r.ys);
-    var palette = ['#d9e6f7', '#f7e3d9', '#e6d9f7', '#d9f7e6', '#f7f2d9', '#f0d9d9'];
-    var roofs = ['#a9b7cc', '#c7a9b7', '#b7a9cc', '#a9ccc0', '#ccbfa9', '#ccb3a9'];
-
-    for (var xi = 0; xi < xSpans.length; xi++) {
-      for (var yi = 0; yi < ySpans.length; yi++) {
-        var xs = xSpans[xi], ys = ySpans[yi];
-        var bw = xs[1] - xs[0], bh = ys[1] - ys[0];
-        city.blocks.push({ x: xs[0], y: ys[0], w: bw, h: bh });
-        if (bw < 220 || bh < 220) continue;
-        var cols = bw > 560 ? 2 : 1;
-        var rows = bh > 560 ? 2 : 1;
-        var gap = 46;
-        var cellW = (bw - gap * (cols + 1)) / cols;
-        var cellH = (bh - gap * (rows + 1)) / rows;
-        for (var cx = 0; cx < cols; cx++) {
-          for (var cy = 0; cy < rows; cy++) {
-            if (rnd() < 0.16) continue;
-            var pad = 18 + rnd() * 26;
-            var bx = xs[0] + gap + cx * (cellW + gap) + pad;
-            var by = ys[0] + gap + cy * (cellH + gap) + pad;
-            var w = cellW - pad * 2 * (0.5 + rnd() * 0.4);
-            var h = cellH - pad * 2 * (0.5 + rnd() * 0.4);
-            if (w < 90 || h < 90) continue;
-            var c = Math.floor(rnd() * palette.length);
-            city.buildings.push({
-              x: bx, y: by, w: w, h: h,
-              wall: palette[c], roof: roofs[c],
-              floors: 2 + Math.floor(rnd() * 3),
-            });
-          }
+  // ---------------------------------------------------------- abstract ads
+  // 4 个程序生成的鬼畜广告场景：不联网、不要素材，纯 Canvas 画。
+  var AD_SCENES = [
+    {
+      id: 'potato',
+      bg: '#5b2cff',
+      label: '土 豆 很 好',
+      draw: function (ctx, t, t2, r) {
+        ctx.fillStyle = t2 % 0.3 < 0.15 ? '#5b2cff' : '#12ff9c';
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        ctx.save();
+        ctx.translate(DESIGN_W / 2 + Math.sin(t * 6) * 60, DESIGN_H / 2 - 40 + Math.cos(t * 4) * 40);
+        ctx.rotate(t * 2.2);
+        ctx.fillStyle = '#f6d68a';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 150, 190, 0, 0, 6.284);
+        ctx.fill();
+        ctx.fillStyle = '#6b4a1f';
+        ctx.beginPath(); ctx.arc(-48, -40, 18, 0, 6.284); ctx.fill();
+        ctx.beginPath(); ctx.arc(52, 26, 14, 0, 6.284); ctx.fill();
+        ctx.beginPath(); ctx.arc(10, 96, 22, 0, 6.284); ctx.fill();
+        ctx.fillStyle = '#1b2230';
+        ctx.beginPath(); ctx.arc(-52, 30, 12, 0, 6.284); ctx.fill();
+        ctx.beginPath(); ctx.arc(40, -70, 12, 0, 6.284); ctx.fill();
+        ctx.restore();
+        r.text('土 豆 很 好', DESIGN_W / 2 + Math.sin(t * 9) * 14, 220, 62, '#10141c', 'center');
+        r.text('（它没让你走，是你自己点的）', DESIGN_W / 2, DESIGN_H - 220, 22, '#10141c', 'center', 'normal');
+      },
+    },
+    {
+      id: 'eyes',
+      bg: '#2b0f1a',
+      label: '别 走 啊',
+      draw: function (ctx, t, t2, r) {
+        ctx.fillStyle = t2 % 0.5 < 0.25 ? '#2b0f1a' : '#4a1420';
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        var cx = DESIGN_W / 2, cy = 640;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(cx, cy, 240, 170, 0, 0, 6.284); ctx.fill();
+        var look = Math.sin(t * 1.6) * 60;
+        ctx.fillStyle = '#3a7bff';
+        ctx.beginPath(); ctx.arc(cx + look, cy, 92, 0, 6.284); ctx.fill();
+        ctx.fillStyle = '#10141c';
+        ctx.beginPath(); ctx.arc(cx + look * 1.2, cy, 44, 0, 6.284); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath(); ctx.arc(cx + look * 1.2 + 18, cy - 22, 12, 0, 6.284); ctx.fill();
+        if (t2 % 2.2 < 0.12) { ctx.fillStyle = '#4a1420'; ctx.fillRect(0, cy - 170, DESIGN_W, 340); }
+        r.text('别 走 啊', cx, 220 + Math.sin(t * 5) * 12, 64, '#ffd2dc', 'center');
+        r.text('广告 · 看它看完你就能复活', cx, 980, 24, '#c99aa6', 'center', 'normal');
+      },
+    },
+    {
+      id: 'numbers',
+      bg: '#0a0f1a',
+      label: '点 击 领 取',
+      draw: function (ctx, t, t2, r) {
+        ctx.fillStyle = '#0a0f1a';
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        for (var i = 0; i < 26; i++) {
+          var x = (i * 137) % DESIGN_W;
+          var y = (i * 233 + t * (160 + (i % 5) * 40)) % DESIGN_H;
+          ctx.fillStyle = i % 3 === 0 ? '#ffd54a' : i % 3 === 1 ? '#4ecdc4' : '#ff6b9d';
+          ctx.globalAlpha = 0.5;
+          r.text(String(1000 + i * 37), x, y, 26 + (i % 4) * 8, ctx.fillStyle, 'center');
+          ctx.globalAlpha = 1;
         }
-        // trees along the block edge
-        var edgeCount = Math.floor((bw + bh) / 150);
-        for (var t = 0; t < edgeCount; t++) {
-          var side = Math.floor(rnd() * 4);
-          var tx, ty;
-          if (side === 0) { tx = xs[0] + rnd() * bw; ty = ys[0] + 16; }
-          else if (side === 1) { tx = xs[1] - 16; ty = ys[0] + rnd() * bh; }
-          else if (side === 2) { tx = xs[0] + rnd() * bw; ty = ys[1] - 16; }
-          else { tx = xs[0] + 16; ty = ys[0] + rnd() * bh; }
-          city.trees.push({ x: tx, y: ty, r: 16 + rnd() * 10 });
-        }
-      }
-    }
-    // street lamps on road edges
-    for (var k = 0; k < r.xs.length; k++) {
-      for (var yy = 180; yy < world.h; yy += 320) {
-        city.lamps.push({ x: r.xs[k] + r.half + 26, y: yy });
-        city.lamps.push({ x: r.xs[k] - r.half - 26, y: yy });
-      }
-    }
-    for (var m = 0; m < r.ys.length; m++) {
-      for (var xx = 180; xx < world.w; xx += 320) {
-        city.lamps.push({ x: xx, y: r.ys[m] + r.half + 26 });
-        city.lamps.push({ x: xx, y: r.ys[m] - r.half - 26 });
-      }
-    }
-    return city;
-  }
-
-  function buildingHit(city, x, y, radius) {
-    var list = city.buildings;
-    for (var i = 0; i < list.length; i++) {
-      var b = list[i];
-      var nx = clamp(x, b.x, b.x + b.w);
-      var ny = clamp(y, b.y, b.y + b.h);
-      if (dist2(x, y, nx, ny) < radius * radius) return b;
-    }
-    return null;
-  }
+        var scale = 1 + Math.sin(t * 8) * 0.12;
+        ctx.save();
+        ctx.translate(DESIGN_W / 2, 700);
+        ctx.scale(scale, scale);
+        r.text('9999', 0, 0, 150, '#ffd54a', 'center');
+        ctx.restore();
+        r.text('点 击 领 取', DESIGN_W / 2, 250, 66, '#ffffff', 'center');
+        r.text('（不能点，这是广告）', DESIGN_W / 2, 1010, 22, '#7f8ba0', 'center', 'normal');
+      },
+    },
+    {
+      id: 'dancer',
+      bg: '#190b2e',
+      label: '这 是 广 告',
+      draw: function (ctx, t, t2, r) {
+        ctx.fillStyle = t2 % 0.4 < 0.2 ? '#190b2e' : '#241043';
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        var bob = Math.abs(Math.sin(t * 4)) * 40;
+        var cx = DESIGN_W / 2 + Math.sin(t * 2) * 120;
+        var cy = 760 - bob;
+        ctx.fillStyle = '#4ecdc4';
+        ctx.fillRect(cx - 40, cy - 160, 80, 110);
+        ctx.fillStyle = '#ff6b9d';
+        ctx.fillRect(cx - 70, cy - 50, 140, 50);
+        ctx.fillStyle = '#ffd54a';
+        ctx.fillRect(cx - 90, cy, 40, 120);
+        ctx.fillRect(cx + 50, cy, 40, 120);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx - 18, cy - 130, 14, 0, 6.284); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 18, cy - 130, 14, 0, 6.284); ctx.fill();
+        ctx.fillStyle = '#10141c';
+        ctx.beginPath(); ctx.arc(cx - 18, cy - 130, 6, 0, 6.284); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 18, cy - 130, 6, 0, 6.284); ctx.fill();
+        r.text('这 是 广 告', DESIGN_W / 2, 240, 62, '#e8ddff', 'center');
+        r.text('它在跳，你也在等复活', DESIGN_W / 2, 1010, 24, '#9b8fc0', 'center', 'normal');
+      },
+    },
+  ];
+  var AD_SECONDS = 3.8;
 
   // --------------------------------------------------------------- renderer
   function createRenderer(platform) {
@@ -245,10 +235,14 @@
     function beginFrame() {
       var s = platform.size;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#10141c';
-      ctx.fillRect(0, 0, platform.cssW, platform.cssH);
-      var scale = s.scale * (platform.dpr || 1);
-      ctx.setTransform(scale, 0, 0, scale, s.ox * (platform.dpr || 1), s.oy * (platform.dpr || 1));
+      ctx.fillStyle = '#0b1018';
+      // 注意：canvas 缓冲区是设备像素，必须按 canvas.width/height 清屏，
+      // 否则高 dpr 手机上四周会残留上一帧的画面（广告页最明显）。
+      var clearW = platform.canvas ? platform.canvas.width : Math.round(platform.cssW * (platform.dpr || 1));
+      var clearH = platform.canvas ? platform.canvas.height : Math.round(platform.cssH * (platform.dpr || 1));
+      ctx.fillRect(0, 0, clearW, clearH);
+      var k = s.scale * (platform.dpr || 1);
+      ctx.setTransform(k, 0, 0, k, s.ox * (platform.dpr || 1), s.oy * (platform.dpr || 1));
     }
     function roundRect(x, y, w, h, r) {
       var rr = Math.min(r, w / 2, h / 2);
@@ -274,17 +268,15 @@
     return { ctx: ctx, beginFrame: beginFrame, roundRect: roundRect, text: text };
   }
 
-  // ------------------------------------------------------------------ game
+  // ------------------------------------------------------------------- game
   function createGame(platform) {
-    var rnd = mulberry32(20251205);
-    var city = buildCity(20251205);
     var renderer = createRenderer(platform);
     var ctx = renderer.ctx;
     var sound = createSound(platform.kind);
 
     var persist = platform.storage.get(CONFIG.storageKey, {}) || {};
     var save = {
-      best: persist.best || 0,
+      bestScore: persist.bestScore || 0,
       totalCoins: persist.totalCoins || 0,
       unlocked: persist.unlocked || ['starter'],
       equipped: persist.equipped || 'starter',
@@ -294,135 +286,131 @@
     };
     sound.setMuted(save.muted);
     function saveNow() { platform.storage.set(CONFIG.storageKey, save); }
+    function carOf(id) { for (var i = 0; i < CARS.length; i++) if (CARS[i].id === id) return CARS[i]; return CARS[0]; }
 
     var game = {
-      state: 'menu', // menu | playing | crash | over | garage
+      state: 'menu',
       time: 0,
-      frame: 0,
+      scroll: 0,
+      speed: 0,
+      distance: 0,
+      hero: { lane: 1, x: laneX(1), tilt: 0, y: CONFIG.hero.y },
+      run: { coins: 0, bonus: 0, combo: 0, comboTimer: 0, maxCombo: 0, reviveUsed: false, invuln: 0, nitro: 0, magnet: 0, shield: false },
+      obstacles: [],
+      coins: [],
+      powerups: [],
+      particles: [],
+      nextSpawn: 0,
       toast: null,
       toastAt: 0,
-      camera: { x: 1300, y: 1300 },
-      joystick: { active: false, ox: 0, oy: 0, kx: 0, ky: 0 },
-      hero: { x: 1300, y: 1300, angle: -Math.PI / 2, vx: 0, vy: 0, speed: 0, cape: 0 },
-      coins: [],
-      traffic: [],
-      run: { coins: 0, timer: CONFIG.run.seconds, reviveUsed: false, grace: 0, adBusy: false },
+      flash: 0,
+      shake: 0,
+      crashCause: '',
+      ad: null,
+      adBusy: false,
       buttons: [],
       hudButtons: [],
-      particles: [],
-      shake: 0,
-      adBusy: false,
-      flash: 0,
-      crashCause: '',
     };
 
     // ------------------------------------------------------------- run setup
     function startRun() {
       game.state = 'playing';
-      game.run = {
-        coins: 0, timer: CONFIG.run.seconds, reviveUsed: false, grace: 1.2, adBusy: false,
-        combo: 0, comboTimer: 0, maxCombo: 0, elapsed: 0, missionDone: false,
-      };
+      game.time = 0;
+      game.scroll = 0;
+      game.speed = CONFIG.hero.speedStart;
+      game.distance = 0;
+      game.hero.lane = 1;
+      game.hero.x = laneX(1);
+      game.hero.tilt = 0;
+      game.run = { coins: 0, bonus: 0, combo: 0, comboTimer: 0, maxCombo: 0, reviveUsed: false, invuln: 0.8, nitro: 0, magnet: 0, shield: false };
+      game.obstacles = [];
+      game.coins = [];
+      game.powerups = [];
       game.particles = [];
-      game.shake = 0;
-      game.hero.x = 1300;
-      game.hero.y = 1300;
-      game.hero.angle = -Math.PI / 2;
-      game.hero.vx = 0;
-      game.hero.vy = 0;
-      game.camera.x = 1300;
-      game.camera.y = 1300;
-      spawnCoins();
-      spawnTraffic();
+      game.nextSpawn = 560;
+      game.toast = null;
       game.flash = 0;
-      toast('沿马路收集金币，别撞车！', 2.2);
-    }
-
-    function spawnCoins() {
-      var r = CONFIG.roads;
-      var out = [];
-      var guard = 0;
-      while (out.length < CONFIG.run.coins && guard < 800) {
-        guard++;
-        var vertical = rnd() < 0.5;
-        var x, y;
-        if (vertical) {
-          var rx = r.xs[Math.floor(rnd() * r.xs.length)];
-          x = rx + (rnd() * 2 - 1) * (r.half - 34);
-          y = 120 + rnd() * (CONFIG.world.h - 240);
-        } else {
-          var ry = r.ys[Math.floor(rnd() * r.ys.length)];
-          y = ry + (rnd() * 2 - 1) * (r.half - 34);
-          x = 120 + rnd() * (CONFIG.world.w - 240);
-        }
-        if (dist2(x, y, 1300, 1300) < 160 * 160) continue;
-        var ok = true;
-        for (var i = 0; i < out.length; i++) if (dist2(x, y, out[i].x, out[i].y) < 120 * 120) { ok = false; break; }
-        if (!ok) continue;
-        out.push({ x: x, y: y, r: 14, phase: rnd() * 6.28, taken: false });
-      }
-      game.coins = out;
-    }
-
-    function spawnTraffic() {
-      var r = CONFIG.roads;
-      var out = [];
-      var palette = ['#ff6b6b', '#ffd166', '#4ecdc4', '#c7b8ff', '#ff9f68'];
-      for (var i = 0; i < CONFIG.run.traffic; i++) {
-        var vertical = rnd() < 0.5;
-        var car = {
-          x: 0, y: 0, vx: 0, vy: 0,
-          speed: 110 + rnd() * 90,
-          color: palette[Math.floor(rnd() * palette.length)],
-          vertical: vertical,
-          angle: 0,
-        };
-        if (vertical) {
-          car.x = r.xs[Math.floor(rnd() * r.xs.length)] + (rnd() < 0.5 ? -46 : 46);
-          car.y = 140 + rnd() * (CONFIG.world.h - 280);
-          car.vy = rnd() < 0.5 ? car.speed : -car.speed;
-          car.angle = car.vy > 0 ? Math.PI / 2 : -Math.PI / 2;
-        } else {
-          car.y = r.ys[Math.floor(rnd() * r.ys.length)] + (rnd() < 0.5 ? -46 : 46);
-          car.x = 140 + rnd() * (CONFIG.world.w - 280);
-          car.vx = rnd() < 0.5 ? car.speed : -car.speed;
-          car.angle = car.vx > 0 ? 0 : Math.PI;
-        }
-        out.push(car);
-      }
-      game.traffic = out;
+      game.shake = 0;
+      game.ad = null;
+      toast('左右切道，躲车流、吃金币！', 2);
     }
 
     function toast(text, seconds) {
       game.toast = text;
-      game.toastAt = game.time + (seconds || 1.6);
+      game.toastAt = game.time + (seconds || 1.4);
     }
 
-    // --------------------------------------------------------------- update
-    function update(dt) {
-      game.time += dt;
-      game.frame++;
-      if (game.toast && game.time > game.toastAt) game.toast = null;
-      game.flash = Math.max(0, game.flash - dt * 2.2);
-
-      if (game.state === 'playing') updatePlaying(dt);
-      updateParticles(dt);
-      game.shake = Math.max(0, game.shake - dt * 3.2);
-      updateCamera(dt);
-    }
-
-    // ------------------------------------------------------------- particles
     function burst(x, y, color, count, speed) {
       for (var i = 0; i < count; i++) {
         var a = Math.random() * 6.284;
-        var v = speed * (0.35 + Math.random() * 0.9);
+        var v = speed * (0.3 + Math.random());
         game.particles.push({
           x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-          life: 0.45 + Math.random() * 0.35, age: 0, color: color,
-          size: 3 + Math.random() * 4,
+          life: 0.4 + Math.random() * 0.4, age: 0, color: color,
+          size: 3 + Math.random() * 5,
         });
       }
-      if (game.particles.length > 160) game.particles.splice(0, game.particles.length - 160);
+      if (game.particles.length > 180) game.particles.splice(0, game.particles.length - 180);
+    }
+
+    // -------------------------------------------------------------- spawning
+    function spawnRow() {
+      var lanes = [0, 1, 2];
+      for (var i = lanes.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = lanes[i]; lanes[i] = lanes[j]; lanes[j] = tmp;
+      }
+      var hard = clamp(game.distance / 2600, 0, 1);
+      var blockCount = Math.random() < 0.35 + hard * 0.35 ? 2 : 1;
+      var blocked = lanes.slice(0, blockCount);
+      var free = lanes.slice(blockCount);
+      var colors = ['#ff6b6b', '#ffd166', '#4ecdc4', '#c7b8ff', '#ff9f68', '#9ad0ff'];
+      for (var b = 0; b < blocked.length; b++) {
+        game.obstacles.push({
+          kind: 'car',
+          lane: blocked[b],
+          x: laneX(blocked[b]),
+          y: -rand(140, 320),
+          own: rand(120, 300),
+          color: pick(colors),
+          passed: false,
+          w: 52,
+          h: 86,
+        });
+      }
+      // 金币串
+      if (Math.random() < 0.72) {
+        var coinLane = free.length > 0 ? pick(free) : pick(lanes);
+        var count = 2 + Math.floor(Math.random() * 4);
+        var startY = -rand(180, 420);
+        for (var c = 0; c < count; c++) {
+          game.coins.push({ x: laneX(coinLane), y: startY - c * 78, taken: false, phase: Math.random() * 6.28 });
+        }
+      }
+      // 道具
+      var powerLane = free.length > 0 ? pick(free) : pick(lanes);
+      if (Math.random() < 0.12) {
+        game.powerups.push({
+          x: laneX(powerLane), y: -rand(200, 380),
+          type: pick(['nitro', 'shield', 'magnet']), taken: false, phase: Math.random() * 6.28,
+        });
+      }
+    }
+
+    function spawnGap() {
+      var t = clamp(game.distance / CONFIG.spawn.minGapDistance, 0, 1);
+      return lerp(CONFIG.spawn.gapStart, CONFIG.spawn.gapEnd, t);
+    }
+
+    // ---------------------------------------------------------------- update
+    function update(dt) {
+      game.time += dt;
+      if (game.toast && game.time > game.toastAt) game.toast = null;
+      game.flash = Math.max(0, game.flash - dt * 2.2);
+      game.shake = Math.max(0, game.shake - dt * 3);
+      updateParticles(dt);
+      if (game.state === 'playing') updatePlaying(dt);
+      else if (game.state === 'ad') updateAd(dt);
     }
 
     function updateParticles(dt) {
@@ -437,219 +425,236 @@
       }
     }
 
-    function updateCamera(dt) {
-      var h = game.hero;
-      var k = 1 - Math.pow(0.001, dt);
-      game.camera.x = lerp(game.camera.x, h.x, k);
-      game.camera.y = lerp(game.camera.y, h.y, k);
-    }
-
     function updatePlaying(dt) {
-      var hero = game.hero;
       var run = game.run;
-      run.timer -= dt;
-      run.elapsed += dt;
-      run.grace = Math.max(0, run.grace - dt);
+      var hero = game.hero;
+      var speedCap = CONFIG.hero.speedMax + (run.nitro > 0 ? 260 : 0);
+      game.speed = Math.min(speedCap, game.speed + CONFIG.hero.accel * dt * (run.nitro > 0 ? 3 : 1));
+      game.distance += game.speed * dt;
+      game.scroll += game.speed * dt;
+      run.invuln = Math.max(0, run.invuln - dt);
+      run.nitro = Math.max(0, run.nitro - dt);
+      run.magnet = Math.max(0, run.magnet - dt);
       if (run.comboTimer > 0) {
         run.comboTimer -= dt;
         if (run.comboTimer <= 0) run.combo = 0;
       }
-      if (run.timer <= 0) { endRun('时间到'); return; }
 
-      // joystick steering
-      var j = game.joystick;
-      var jx = j.active ? j.kx : 0;
-      var jy = j.active ? j.ky : 0;
-      var mag = Math.min(1, Math.sqrt(jx * jx + jy * jy));
-      if (mag > 0.12) {
-        var target = Math.atan2(jy, jx);
-        hero.angle = angleLerp(hero.angle, target, Math.min(1, dt * 10));
-        hero.vx += Math.cos(hero.angle) * CONFIG.hero.accel * mag * dt;
-        hero.vy += Math.sin(hero.angle) * CONFIG.hero.accel * mag * dt;
-      }
-      // drag + clamp
-      var drag = Math.pow(CONFIG.hero.drag, dt * 60);
-      hero.vx *= drag;
-      hero.vy *= drag;
-      var sp = Math.sqrt(hero.vx * hero.vx + hero.vy * hero.vy);
-      if (sp > CONFIG.hero.maxSpeed) {
-        hero.vx = (hero.vx / sp) * CONFIG.hero.maxSpeed;
-        hero.vy = (hero.vy / sp) * CONFIG.hero.maxSpeed;
-        sp = CONFIG.hero.maxSpeed;
-      }
-      hero.speed = sp;
-      hero.cape = clamp(sp / CONFIG.hero.maxSpeed, 0, 1);
+      // 车道移动
+      var targetX = laneX(hero.lane);
+      var before = hero.x;
+      hero.x = lerp(hero.x, targetX, Math.min(1, dt * CONFIG.hero.laneEase));
+      hero.tilt = clamp((hero.x - before) / (dt * 900), -1, 1);
 
-      moveHero(dt);
-      moveTraffic(dt);
-      collectCoins();
+      // 刷怪
+      if (game.distance > game.nextSpawn) {
+        game.nextSpawn = game.distance + spawnGap();
+        spawnRow();
+      }
+
+      // 障碍
+      for (var i = game.obstacles.length - 1; i >= 0; i--) {
+        var ob = game.obstacles[i];
+        ob.y += (game.speed - ob.own) * dt;
+        if (ob.y > DESIGN_H + 220) { game.obstacles.splice(i, 1); continue; }
+        if (!ob.passed && ob.y > hero.y + 40) {
+          ob.passed = true;
+          if (ob.lane !== hero.lane) {
+            run.combo += 1;
+            run.comboTimer = 2.2;
+            if (run.combo > run.maxCombo) run.maxCombo = run.combo;
+            run.bonus += 2 + Math.min(20, run.combo);
+            sound.play('combo');
+          }
+        }
+      }
+
+      // 金币
+      for (var c = game.coins.length - 1; c >= 0; c--) {
+        var coin = game.coins[c];
+        coin.y += game.speed * dt;
+        if (run.magnet > 0) {
+          var dx = hero.x - coin.x;
+          var dy = hero.y - coin.y;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 300 && d > 1) {
+            coin.x += (dx / d) * 460 * dt;
+            coin.y += (dy / d) * 460 * dt;
+          }
+        }
+        if (coin.y > DESIGN_H + 120 || coin.taken) { game.coins.splice(c, 1); continue; }
+        if (Math.abs(coin.x - hero.x) < 64 && Math.abs(coin.y - hero.y) < 74) {
+          coin.taken = true;
+          game.coins.splice(c, 1);
+          run.coins += 1;
+          burst(coin.x, coin.y, '#ffd54a', 7, 160);
+          sound.play('coin');
+          if (run.coins % 10 === 0) { run.coins += 2; toast('金币 x10，多给 2 个！', 1.2); }
+        }
+      }
+
+      // 道具
+      for (var p = game.powerups.length - 1; p >= 0; p--) {
+        var pu = game.powerups[p];
+        pu.y += game.speed * dt;
+        if (pu.y > DESIGN_H + 120) { game.powerups.splice(p, 1); continue; }
+        if (Math.abs(pu.x - hero.x) < 62 && Math.abs(pu.y - hero.y) < 72) {
+          game.powerups.splice(p, 1);
+          applyPowerup(pu.type);
+        }
+      }
+
       checkCrash();
     }
 
-    function moveHero(dt) {
-      var hero = game.hero;
-      var world = CONFIG.world;
-      var steps = 2;
-      for (var s = 0; s < steps; s++) {
-        var nx = hero.x + (hero.vx * dt) / steps;
-        var ny = hero.y + (hero.vy * dt) / steps;
-        // world bounds
-        if (nx < 40) { nx = 40; hero.vx = Math.abs(hero.vx) * 0.4; }
-        if (nx > world.w - 40) { nx = world.w - 40; hero.vx = -Math.abs(hero.vx) * 0.4; }
-        if (ny < 40) { ny = 40; hero.vy = Math.abs(hero.vy) * 0.4; }
-        if (ny > world.h - 40) { ny = world.h - 40; hero.vy = -Math.abs(hero.vy) * 0.4; }
-        // buildings: push out on the shallower axis
-        var b = buildingHit(city, nx, ny, CONFIG.hero.radius);
-        if (b) {
-          var cx = clamp(nx, b.x, b.x + b.w);
-          var cy = clamp(ny, b.y, b.y + b.h);
-          var dx = nx - cx, dy = ny - cy;
-          if (Math.abs(dx) > Math.abs(dy)) {
-            nx = dx > 0 ? b.x + b.w + CONFIG.hero.radius : b.x - CONFIG.hero.radius;
-            hero.vx *= -0.25;
-          } else {
-            ny = dy > 0 ? b.y + b.h + CONFIG.hero.radius : b.y - CONFIG.hero.radius;
-            hero.vy *= -0.25;
-          }
-          if (hero.speed > 240) game.flash = 0.25;
-        }
-        hero.x = nx;
-        hero.y = ny;
+    function applyPowerup(type) {
+      if (type === 'nitro') {
+        game.run.nitro = CONFIG.run.nitroTime;
+        burst(game.hero.x, game.hero.y, '#4ecdc4', 16, 240);
+        sound.play('nitro');
+        toast('氮气加速！', 1.1);
+      } else if (type === 'shield') {
+        game.run.shield = true;
+        burst(game.hero.x, game.hero.y, '#7b5cff', 16, 220);
+        sound.play('shield');
+        toast('护盾上身，能挡一次撞车', 1.4);
+      } else {
+        game.run.magnet = CONFIG.run.magnetTime;
+        burst(game.hero.x, game.hero.y, '#ffd54a', 16, 220);
+        sound.play('shield');
+        toast('磁铁：金币自己贴过来', 1.4);
       }
-    }
-
-    function moveTraffic(dt) {
-      var world = CONFIG.world;
-      for (var i = 0; i < game.traffic.length; i++) {
-        var car = game.traffic[i];
-        car.x += car.vx * dt;
-        car.y += car.vy * dt;
-        if (car.vertical) {
-          if (car.vy > 0 && car.y > world.h - 80) { car.y = world.h - 80; car.vy *= -1; car.angle = -Math.PI / 2; }
-          if (car.vy < 0 && car.y < 80) { car.y = 80; car.vy *= -1; car.angle = Math.PI / 2; }
-        } else {
-          if (car.vx > 0 && car.x > world.w - 80) { car.x = world.w - 80; car.vx *= -1; car.angle = Math.PI; }
-          if (car.vx < 0 && car.x < 80) { car.x = 80; car.vx *= -1; car.angle = 0; }
-        }
-      }
-    }
-
-    function collectCoins() {
-      var hero = game.hero;
-      var run = game.run;
-      for (var i = 0; i < game.coins.length; i++) {
-        var coin = game.coins[i];
-        if (coin.taken) continue;
-        if (dist2(hero.x, hero.y, coin.x, coin.y) < 42 * 42) {
-          coin.taken = true;
-          run.combo += 1;
-          run.comboTimer = 2.4;
-          if (run.combo > run.maxCombo) run.maxCombo = run.combo;
-          var gained = 1;
-          if (run.combo >= 5 && run.combo % 5 === 0) gained += 1; // 每 5 连击多 1 金币
-          run.coins += gained;
-          burst(coin.x, coin.y, '#ffd54a', 8, 150);
-          if (gained > 1) {
-            burst(coin.x, coin.y, '#7b5cff', 6, 190);
-            sound.play('combo');
-            toast('连击 x' + run.combo + '，多 1 金币', 1.1);
-          } else {
-            sound.play('coin');
-          }
-          game.flash = 0.15;
-          platform.vibrate && platform.vibrate(8);
-          if (!run.missionDone && run.coins >= CONFIG.run.mission) {
-            run.missionDone = true;
-            run.coins += CONFIG.run.missionBonus;
-            burst(hero.x, hero.y, '#4ecdc4', 26, 260);
-            sound.play('goal');
-            toast('本局目标达成！+' + CONFIG.run.missionBonus + ' 金币', 2.2);
-          }
-        }
-      }
-      if (game.coins.length > 0 && game.coins.every(function (c) { return c.taken; })) spawnCoins();
     }
 
     function checkCrash() {
-      if (game.run.grace > 0) return;
+      if (game.run.invuln > 0) return;
       var hero = game.hero;
-      for (var i = 0; i < game.traffic.length; i++) {
-        var car = game.traffic[i];
-        if (dist2(hero.x, hero.y, car.x, car.y) < 40 * 40) {
-          if (hero.speed < CONFIG.run.crashSpeed) continue;
-          game.crashCause = '撞到车啦';
-          game.state = 'crash';
-          game.toast = null;
-          game.shake = 1;
-          burst(hero.x, hero.y, '#ff6b6b', 22, 240);
-          burst(hero.x, hero.y, '#ffd54a', 10, 180);
-          sound.play('crash');
-          platform.vibrate && platform.vibrate([20, 60, 20]);
+      for (var i = 0; i < game.obstacles.length; i++) {
+        var ob = game.obstacles[i];
+        if (ob.lane !== hero.lane) continue;
+        if (Math.abs(ob.y - hero.y) > 92) continue;
+        if (game.run.shield) {
+          game.run.shield = false;
+          game.obstacles.splice(i, 1);
+          game.flash = 0.5;
+          game.shake = 0.6;
+          burst(hero.x, ob.y, '#7b5cff', 24, 260);
+          sound.play('shield');
+          toast('护盾挡下了这一下！', 1.4);
           return;
         }
+        crash(ob);
+        return;
       }
     }
 
-    function endRun(reason) {
-      game.crashCause = reason || '';
+    function crash(ob) {
+      game.state = 'crash';
+      game.crashCause = '撞到车了';
+      game.shake = 1;
+      game.flash = 0.6;
+      game.toast = null;
+      burst(game.hero.x, ob ? ob.y : game.hero.y, '#ff6b6b', 26, 280);
+      burst(game.hero.x, ob ? ob.y : game.hero.y, '#ffd54a', 12, 200);
+      sound.play('crash');
+      platform.vibrate && platform.vibrate([20, 60, 20]);
+    }
+
+    function score() {
+      return Math.floor(game.distance / 10) + game.run.coins * 10 + game.run.bonus;
+    }
+
+    function endRun() {
+      if (game.state === 'over') return;
       game.state = 'over';
       game.toast = null;
       sound.play('over');
-      if (game.run.maxCombo > save.bestCombo) { save.bestCombo = game.run.maxCombo; }
-      save.plays += 1;
       var earned = game.run.coins;
       save.totalCoins += earned;
-      if (earned > save.best) save.best = earned;
+      save.plays += 1;
+      if (game.run.maxCombo > save.bestCombo) save.bestCombo = game.run.maxCombo;
+      if (score() > save.bestScore) save.bestScore = score();
       saveNow();
-      if (save.plays % CONFIG.interstitialEvery === 0) {
-        game.overAdShown = true;
-        platform.showInterstitial && platform.showInterstitial('over');
+    }
+
+    // --------------------------------------------------------------- ad flow
+    function playAbstractAd() {
+      return new Promise(function (resolve) {
+        game.state = 'ad';
+        game.ad = {
+          scene: pick(AD_SCENES),
+          t: 0,
+          duration: AD_SECONDS,
+          resolve: resolve,
+          placement: 'revive',
+        };
+      });
+    }
+
+    function updateAd(dt) {
+      if (!game.ad) return;
+      game.ad.t += dt;
+      if (game.ad.t >= game.ad.duration) {
+        var done = game.ad.resolve;
+        var placement = game.ad.placement;
+        game.ad = null;
+        if (typeof done === 'function') done(true);
+        if (placement === 'revive') doRevive();
       }
     }
 
-    // ------------------------------------------------------------- ad flows
-    function revive() {
-      if (game.run.reviveUsed) { toast('这一局已经复活过了'); return; }
+    function doRevive() {
+      game.state = 'playing';
+      game.run.reviveUsed = true;
+      game.run.invuln = CONFIG.run.invulnAfterRevive;
+      game.flash = 0.45;
+      game.shake = 0.4;
+      burst(game.hero.x, game.hero.y, '#4ecdc4', 26, 240);
+      sound.play('revive');
+      for (var i = game.obstacles.length - 1; i >= 0; i--) {
+        if (game.obstacles[i].y > 200) game.obstacles.splice(i, 1);
+      }
+      toast('复活！2 秒无敌', 1.6);
+    }
+
+    function requestRevive() {
+      if (game.run.reviveUsed) { toast('这一局已经复活过了', 1.4); return; }
       if (game.adBusy) return;
       game.adBusy = true;
-      platform.showRewarded('revive').then(function (ok) {
+      var finish = function (ok) {
         game.adBusy = false;
-        if (!ok) { toast('看完广告才能复活哦'); return; }
-        game.run.reviveUsed = true;
-        game.state = 'playing';
-        game.run.grace = 1.6;
-        game.flash = 0.4;
-        game.shake = 0.5;
-        burst(game.hero.x, game.hero.y, '#4ecdc4', 24, 230);
-        sound.play('revive');
-        // push nearby traffic away so the revive is fair
-        for (var i = 0; i < game.traffic.length; i++) {
-          var car = game.traffic[i];
-          if (dist2(car.x, car.y, game.hero.x, game.hero.y) < 320 * 320) {
-            car.x += car.x > game.hero.x ? 420 : -420;
-          }
+        if (!ok) {
+          game.state = 'crash';
+          toast('看完广告才能复活哦', 1.6);
         }
-        toast('复活成功，继续开！');
-      }, function () { game.adBusy = false; });
+      };
+      if (platform.hasRewarded && platform.hasRewarded()) {
+        game.state = 'crash';
+        platform.showRewarded('revive').then(function (ok) { finish(ok); if (ok) doRevive(); }, function () { finish(false); });
+      } else {
+        playAbstractAd().then(function (ok) { finish(ok); });
+      }
     }
 
-    function doubleCoins() {
-      if (game.adBusy || game.doubled) return;
-      game.adBusy = true;
-      platform.showRewarded('double').then(function (ok) {
-        game.adBusy = false;
-        if (!ok) { toast('看完广告才能双倍'); return; }
-        game.doubled = true;
-        var extra = game.run.coins;
-        save.totalCoins += extra;
-        save.best = Math.max(save.best, game.run.coins * 2);
-        saveNow();
-        game.run.coins *= 2;
-        toast('金币翻倍！');
-      }, function () { game.adBusy = false; });
+    // -------------------------------------------------------------- controls
+    function laneLeft() {
+      if (game.state !== 'playing') return;
+      if (game.hero.lane > 0) {
+        game.hero.lane -= 1;
+        sound.play('button');
+        burst(game.hero.x - 30, game.hero.y + 30, '#9ad0ff', 5, 90);
+      }
     }
 
-    // ---------------------------------------------------------- touch / keys
+    function laneRight() {
+      if (game.state !== 'playing') return;
+      if (game.hero.lane < CONFIG.laneCount - 1) {
+        game.hero.lane += 1;
+        sound.play('button');
+        burst(game.hero.x + 30, game.hero.y + 30, '#9ad0ff', 5, 90);
+      }
+    }
+
     function hitButton(x, y) {
       for (var i = 0; i < game.buttons.length; i++) {
         var b = game.buttons[i];
@@ -668,145 +673,254 @@
           return;
         }
       }
+      if (game.state === 'ad') return;
       if (game.state === 'playing') {
-        if (x < 360 && y > DESIGN_H - 520) {
-          game.joystick.active = true;
-          game.joystick.ox = x;
-          game.joystick.oy = y;
-          game.joystick.kx = 0;
-          game.joystick.ky = 0;
-          return;
-        }
+        // 点左三分之一往左切，右三分之一往右切，中间保持
+        if (x < DESIGN_W * 0.34) laneLeft();
+        else if (x > DESIGN_W * 0.66) laneRight();
         return;
       }
       var b = hitButton(x, y);
       if (b && b.action) b.action();
     }
 
-    function pointerMove(x, y) {
-      if (!game.joystick.active) return;
-      var j = game.joystick;
-      var dx = x - j.ox, dy = y - j.oy;
-      var len = Math.sqrt(dx * dx + dy * dy);
-      var max = 96;
-      if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
-      j.kx = dx / max;
-      j.ky = dy / max;
-    }
+    function pointerMove() {}
+    function pointerUp() {}
 
-    function pointerUp() {
-      game.joystick.active = false;
-      game.joystick.kx = 0;
-      game.joystick.ky = 0;
-    }
-
-    var keyState = {};
-    function key(code, down) {
-      keyState[code] = down;
-    }
+    var keys = {};
+    function key(name, down) { keys[name] = down; }
     function applyKeys() {
-      if (game.state !== 'playing') return;
-      var j = game.joystick;
-      if (j.active) return;
-      var x = (keyState.right ? 1 : 0) - (keyState.left ? 1 : 0);
-      var y = (keyState.down ? 1 : 0) - (keyState.up ? 1 : 0);
-      if (x !== 0 || y !== 0) {
-        var len = Math.sqrt(x * x + y * y);
-        j.active = true;
-        j.kx = x / len;
-        j.ky = y / len;
-      } else if (j.active && game.keyboardDriving) {
-        j.active = false;
-        j.kx = 0;
-        j.ky = 0;
+      if (game.state === 'playing') {
+        if (keys.left) { keys.left = false; laneLeft(); }
+        if (keys.right) { keys.right = false; laneRight(); }
       }
-      game.keyboardDriving = !!(x || y);
     }
 
-    // ----------------------------------------------------------------- draw
+    // ------------------------------------------------------------------ draw
     function draw() {
-      var size = platform.size;
       renderer.beginFrame();
+      if (game.state === 'ad') {
+        drawAd();
+        return;
+      }
       drawWorld();
       drawHud();
-      drawJoystick();
       drawPanels();
       drawButtons();
-      drawAdOverlay();
       if (game.flash > 0) {
-        ctx.globalAlpha = Math.min(0.35, game.flash);
+        ctx.globalAlpha = Math.min(0.4, game.flash);
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
         ctx.globalAlpha = 1;
       }
-      if (game.toast) {
-        ctx.globalAlpha = 1;
-        renderer.roundRect(DESIGN_W / 2 - 230, 246, 460, 54, 27);
-        ctx.fillStyle = 'rgba(16,20,28,0.78)';
-        ctx.fill();
-        renderer.text(game.toast, DESIGN_W / 2, 274, 24, '#fff', 'center');
-      }
+      drawToast();
     }
 
     function drawWorld() {
-      var cam = game.camera;
-      var size = platform.size;
+      var shakeX = game.shake > 0 ? (Math.random() * 2 - 1) * game.shake * 14 : 0;
+      var shakeY = game.shake > 0 ? (Math.random() * 2 - 1) * game.shake * 14 : 0;
       ctx.save();
-      var shakeX = game.shake > 0 ? (Math.random() * 2 - 1) * game.shake * 16 : 0;
-      var shakeY = game.shake > 0 ? (Math.random() * 2 - 1) * game.shake * 16 : 0;
-      ctx.translate(DESIGN_W / 2 - cam.x * size.zoom + shakeX, DESIGN_H / 2 - cam.y * size.zoom + shakeY);
-      ctx.scale(size.zoom, size.zoom);
-
-      // ground
-      ctx.fillStyle = '#9bd48f';
-      ctx.fillRect(0, 0, CONFIG.world.w, CONFIG.world.h);
-      // city blocks ground
-      for (var i = 0; i < city.blocks.length; i++) {
-        var b = city.blocks[i];
-        ctx.fillStyle = '#c9d3bf';
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-      }
-      // roads
-      var r = CONFIG.roads;
-      ctx.fillStyle = '#3a4150';
-      for (var xi = 0; xi < r.xs.length; xi++) ctx.fillRect(r.xs[xi] - r.half, 0, r.half * 2, CONFIG.world.h);
-      for (var yi = 0; yi < r.ys.length; yi++) ctx.fillRect(0, r.ys[yi] - r.half, CONFIG.world.w, r.half * 2);
-      // lane dashes
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([26, 30]);
-      for (var a = 0; a < r.xs.length; a++) {
-        ctx.beginPath();
-        ctx.moveTo(r.xs[a], 0);
-        ctx.lineTo(r.xs[a], CONFIG.world.h);
-        ctx.stroke();
-      }
-      for (var c = 0; c < r.ys.length; c++) {
-        ctx.beginPath();
-        ctx.moveTo(0, r.ys[c]);
-        ctx.lineTo(CONFIG.world.w, r.ys[c]);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      // sidewalk edges
-      ctx.strokeStyle = '#e8ecf1';
-      ctx.lineWidth = 6;
-      for (var e = 0; e < r.xs.length; e++) {
-        ctx.beginPath(); ctx.moveTo(r.xs[e] - r.half, 0); ctx.lineTo(r.xs[e] - r.half, CONFIG.world.h); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(r.xs[e] + r.half, 0); ctx.lineTo(r.xs[e] + r.half, CONFIG.world.h); ctx.stroke();
-      }
-      for (var f = 0; f < r.ys.length; f++) {
-        ctx.beginPath(); ctx.moveTo(0, r.ys[f] - r.half); ctx.lineTo(CONFIG.world.w, r.ys[f] - r.half); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, r.ys[f] + r.half); ctx.lineTo(CONFIG.world.w, r.ys[f] + r.half); ctx.stroke();
-      }
-
-      drawBuildings();
-      drawTrees();
+      ctx.translate(shakeX, shakeY);
+      drawRoad();
+      drawObstacles();
       drawCoins();
-      drawTraffic();
+      drawPowerups();
       drawHero();
       drawParticles();
       ctx.restore();
+    }
+
+    function drawRoad() {
+      // 背景
+      ctx.fillStyle = '#101720';
+      ctx.fillRect(-240, -240, DESIGN_W + 480, DESIGN_H + 480);
+      // 两侧城市（滚动重复）
+      var unit = 240;
+      var off = game.scroll % unit;
+      for (var i = -2; i < 9; i++) {
+        var y = i * unit - off;
+        drawSideBlock(0, y, 90, unit - 16, i);
+        drawSideBlock(DESIGN_W - 90, y, 90, unit - 16, i + 3);
+      }
+      // 路面
+      var road = { x: CONFIG.roadLeft, w: CONFIG.laneWidth * CONFIG.laneCount };
+      ctx.fillStyle = '#242c3a';
+      ctx.fillRect(road.x, -240, road.w, DESIGN_H + 480);
+      // 路肩
+      ctx.fillStyle = '#e8ecf1';
+      ctx.fillRect(road.x - 10, -240, 10, DESIGN_H + 480);
+      ctx.fillRect(road.x + road.w, -240, 10, DESIGN_H + 480);
+      // 车道虚线（滚动）
+      var dash = 92;
+      var gap = 56;
+      var span = dash + gap;
+      var dashOff = game.scroll % span;
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([dash, gap]);
+      for (var lane = 1; lane < CONFIG.laneCount; lane++) {
+        var x = CONFIG.roadLeft + CONFIG.laneWidth * lane;
+        ctx.beginPath();
+        ctx.moveTo(x, -dashOff);
+        ctx.lineTo(x, DESIGN_H);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      // 速度线
+      if (game.speed > 620) {
+        ctx.strokeStyle = 'rgba(180,220,255,' + Math.min(0.35, (game.speed - 620) / 1200) + ')';
+        ctx.lineWidth = 3;
+        for (var s = 0; s < 10; s++) {
+          var sx = CONFIG.roadLeft + 30 + ((s * 97) % (CONFIG.laneWidth * 3 - 60));
+          var sy = ((s * 211 + game.scroll * 1.6) % DESIGN_H);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx, sy + 70);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawSideBlock(x, y, w, h, seed) {
+      var colors = ['#1d2634', '#232f40', '#1a2230', '#27354a'];
+      ctx.fillStyle = colors[Math.abs(seed) % colors.length];
+      ctx.fillRect(x + 6, y + 6, w - 12, h);
+      ctx.fillStyle = 'rgba(255,214,90,' + (Math.abs(seed) % 3 === 0 ? 0.5 : 0.18) + ')';
+      for (var r = 0; r < 3; r++) {
+        for (var c = 0; c < 2; c++) {
+          ctx.fillRect(x + 20 + c * 40, y + 26 + r * 46, 20, 24);
+        }
+      }
+    }
+
+    function drawCarShape(x, y, body, cape, withStar, tilt, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt || 0);
+      ctx.scale(scale || 1, scale || 1);
+      // 影子
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      renderer.roundRect(-24, -40, 52, 96, 16);
+      ctx.fill();
+      if (cape) {
+        var flap = 1 + Math.sin(game.time * 14) * 0.12;
+        ctx.fillStyle = cape;
+        ctx.beginPath();
+        ctx.moveTo(-20, 34);
+        ctx.lineTo(-18 - 16 * flap, 34 + 26 * flap);
+        ctx.lineTo(-2, 40);
+        ctx.lineTo(-16 + 14 * flap, 34 + 20 * flap);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 车身
+      ctx.fillStyle = body;
+      renderer.roundRect(-24, -44, 48, 88, 14);
+      ctx.fill();
+      // 挡风
+      ctx.fillStyle = 'rgba(200,235,255,0.92)';
+      renderer.roundRect(-17, -34, 34, 26, 8);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(200,235,255,0.7)';
+      renderer.roundRect(-17, 12, 34, 16, 6);
+      ctx.fill();
+      // 车灯
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath(); ctx.arc(-17, -44, 5, 0, 6.284); ctx.fill();
+      ctx.beginPath(); ctx.arc(17, -44, 5, 0, 6.284); ctx.fill();
+      // 轮子
+      ctx.fillStyle = '#141a22';
+      ctx.fillRect(-28, -30, 8, 22);
+      ctx.fillRect(20, -30, 8, 22);
+      ctx.fillRect(-28, 10, 8, 22);
+      ctx.fillRect(20, 10, 8, 22);
+      if (withStar) {
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath(); ctx.arc(0, -2, 9, 0, 6.284); ctx.fill();
+        ctx.fillStyle = '#1b2230';
+        ctx.beginPath();
+        for (var k = 0; k < 5; k++) {
+          var a1 = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
+          var a2 = a1 + Math.PI / 5;
+          ctx.lineTo(Math.cos(a1) * 6, -2 + Math.sin(a1) * 6);
+          ctx.lineTo(Math.cos(a2) * 2.8, -2 + Math.sin(a2) * 2.8);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawHero() {
+      var car = carOf(save.equipped);
+      var hero = game.hero;
+      if (game.run.invuln > 0 && Math.floor(game.time * 12) % 2 === 0) ctx.globalAlpha = 0.55;
+      drawCarShape(hero.x, hero.y, car.body, car.cape, true, hero.tilt * 0.22, 1.05);
+      ctx.globalAlpha = 1;
+      if (game.run.shield) {
+        ctx.strokeStyle = 'rgba(123,92,255,' + (0.55 + Math.sin(game.time * 8) * 0.2) + ')';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(hero.x, hero.y, 74, 0, 6.284);
+        ctx.stroke();
+      }
+      if (game.run.nitro > 0) {
+        ctx.fillStyle = 'rgba(78,205,196,0.55)';
+        for (var i = 1; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.arc(hero.x + (i % 2 === 0 ? -14 : 14), hero.y + 60 + i * 26, 10 - i * 2, 0, 6.284);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawObstacles() {
+      for (var i = 0; i < game.obstacles.length; i++) {
+        var ob = game.obstacles[i];
+        drawCarShape(ob.x, ob.y, ob.color, null, false, 0, 1);
+      }
+    }
+
+    function drawCoins() {
+      for (var i = 0; i < game.coins.length; i++) {
+        var coin = game.coins[i];
+        var s = 1 + Math.sin(game.time * 6 + coin.phase) * 0.1;
+        ctx.save();
+        ctx.translate(coin.x, coin.y);
+        ctx.scale(s, s);
+        ctx.fillStyle = 'rgba(255,213,74,0.25)';
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, 6.284); ctx.fill();
+        ctx.fillStyle = '#ffd54a';
+        ctx.beginPath(); ctx.arc(0, 0, 15, 0, 6.284); ctx.fill();
+        ctx.fillStyle = '#b07d00';
+        ctx.beginPath();
+        for (var k = 0; k < 5; k++) {
+          var a1 = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
+          var a2 = a1 + Math.PI / 5;
+          ctx.lineTo(Math.cos(a1) * 8, Math.sin(a1) * 8);
+          ctx.lineTo(Math.cos(a2) * 3.4, Math.sin(a2) * 3.4);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawPowerups() {
+      for (var i = 0; i < game.powerups.length; i++) {
+        var pu = game.powerups[i];
+        var colors = { nitro: '#4ecdc4', shield: '#7b5cff', magnet: '#ffd54a' };
+        var labels = { nitro: 'N', shield: 'S', magnet: 'M' };
+        ctx.save();
+        ctx.translate(pu.x, pu.y + Math.sin(game.time * 5 + pu.phase) * 8);
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.beginPath(); ctx.arc(0, 0, 40, 0, 6.284); ctx.fill();
+        ctx.fillStyle = colors[pu.type];
+        renderer.roundRect(-30, -30, 60, 60, 18);
+        ctx.fill();
+        renderer.text(labels[pu.type], 0, 2, 32, '#10141c', 'center');
+        ctx.restore();
+      }
     }
 
     function drawParticles() {
@@ -822,187 +936,48 @@
       ctx.globalAlpha = 1;
     }
 
-    function drawBuildings() {
-      for (var i = 0; i < city.buildings.length; i++) {
-        var b = city.buildings[i];
-        // shadow
-        ctx.fillStyle = 'rgba(30,40,50,0.18)';
-        renderer.roundRect(b.x + 10, b.y + 14, b.w, b.h, 14);
-        ctx.fill();
-        ctx.fillStyle = b.wall;
-        renderer.roundRect(b.x, b.y, b.w, b.h, 14);
-        ctx.fill();
-        ctx.fillStyle = b.roof;
-        renderer.roundRect(b.x + 10, b.y + 10, b.w - 20, b.h - 20, 10);
-        ctx.fill();
-        // windows
-        ctx.fillStyle = 'rgba(255,255,255,0.75)';
-        var cols = Math.max(1, Math.floor((b.w - 40) / 46));
-        var rows = Math.max(1, Math.min(b.floors, Math.floor((b.h - 40) / 46)));
-        var gw = (b.w - 40) / cols;
-        var gh = (b.h - 40) / rows;
-        for (var c = 0; c < cols; c++) {
-          for (var r2 = 0; r2 < rows; r2++) {
-            ctx.fillRect(b.x + 24 + c * gw + 2, b.y + 24 + r2 * gh + 2, Math.max(10, gw - 16), Math.max(10, gh - 16));
-          }
-        }
-      }
-    }
-
-    function drawTrees() {
-      for (var i = 0; i < city.trees.length; i++) {
-        var t = city.trees[i];
-        ctx.fillStyle = 'rgba(30,40,50,0.16)';
-        ctx.beginPath(); ctx.arc(t.x + 6, t.y + 8, t.r, 0, 6.284); ctx.fill();
-        ctx.fillStyle = '#3f9c5a';
-        ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 6.284); ctx.fill();
-        ctx.fillStyle = '#57bd72';
-        ctx.beginPath(); ctx.arc(t.x - t.r * 0.28, t.y - t.r * 0.3, t.r * 0.62, 0, 6.284); ctx.fill();
-      }
-    }
-
-    function drawCoins() {
-      for (var i = 0; i < game.coins.length; i++) {
-        var coin = game.coins[i];
-        if (coin.taken) continue;
-        var t = game.time * 3 + coin.phase;
-        var s = 1 + Math.sin(t) * 0.08;
-        ctx.save();
-        ctx.translate(coin.x, coin.y);
-        ctx.scale(s, s);
-        ctx.fillStyle = 'rgba(255,210,80,0.28)';
-        ctx.beginPath(); ctx.arc(0, 0, 26, 0, 6.284); ctx.fill();
-        ctx.fillStyle = '#ffd54a';
-        ctx.beginPath(); ctx.arc(0, 0, 16, 0, 6.284); ctx.fill();
-        ctx.fillStyle = '#ffef9f';
-        ctx.beginPath(); ctx.arc(-4, -5, 6, 0, 6.284); ctx.fill();
-        // star
-        ctx.fillStyle = '#b07d00';
-        ctx.beginPath();
-        for (var k = 0; k < 5; k++) {
-          var ang = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
-          var ang2 = ang + Math.PI / 5;
-          ctx.lineTo(Math.cos(ang) * 8, Math.sin(ang) * 8);
-          ctx.lineTo(Math.cos(ang2) * 3.6, Math.sin(ang2) * 3.6);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    function drawCar(x, y, angle, body, cape, hero, speedRatio) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.fillStyle = 'rgba(20,26,34,0.22)';
-      renderer.roundRect(-19, -10, 44, 24, 8);
-      ctx.fill();
-      if (cape) {
-        var flap = 1 + Math.sin(game.time * 12) * 0.12 + (speedRatio || 0) * 0.5;
-        ctx.fillStyle = cape;
-        ctx.beginPath();
-        ctx.moveTo(-14, -11);
-        ctx.lineTo(-14 - 30 * flap, -20 * flap);
-        ctx.lineTo(-16 - 20 * flap, 0);
-        ctx.lineTo(-14 - 30 * flap, 20 * flap);
-        ctx.lineTo(-14, 11);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.fillStyle = body;
-      renderer.roundRect(-20, -13, 42, 26, 9);
-      ctx.fill();
-      // windshield
-      ctx.fillStyle = 'rgba(200,235,255,0.9)';
-      renderer.roundRect(2, -9, 12, 18, 4);
-      ctx.fill();
-      // wheels
-      ctx.fillStyle = '#20262f';
-      ctx.fillRect(-15, -18, 12, 7);
-      ctx.fillRect(-15, 11, 12, 7);
-      ctx.fillRect(9, -18, 10, 7);
-      ctx.fillRect(9, 11, 10, 7);
-      // headlights
-      ctx.fillStyle = '#fff3b0';
-      ctx.beginPath(); ctx.arc(21, -7, 3.4, 0, 6.284); ctx.fill();
-      ctx.beginPath(); ctx.arc(21, 7, 3.4, 0, 6.284); ctx.fill();
-      if (hero) {
-        // original hero emblem: a star badge, no third-party IP
-        ctx.fillStyle = '#ffe066';
-        ctx.beginPath(); ctx.arc(-2, 0, 6.4, 0, 6.284); ctx.fill();
-        ctx.fillStyle = '#1b2230';
-        ctx.beginPath();
-        for (var k = 0; k < 5; k++) {
-          var ang = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
-          var ang2 = ang + Math.PI / 5;
-          ctx.lineTo(-2 + Math.cos(ang) * 4.4, Math.sin(ang) * 4.4);
-          ctx.lineTo(-2 + Math.cos(ang2) * 2, Math.sin(ang2) * 2);
-        }
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    function drawTraffic() {
-      for (var i = 0; i < game.traffic.length; i++) {
-        var car = game.traffic[i];
-        drawCar(car.x, car.y, car.angle, car.color, null, false, 0);
-      }
-    }
-
-    function drawHero() {
-      var car = CARS.filter(function (c) { return c.id === save.equipped; })[0] || CARS[0];
-      var h = game.hero;
-      drawCar(h.x, h.y, h.angle, car.body, car.cape, true, h.cape);
-      if (game.state === 'playing' && h.speed > 300) {
-        ctx.save();
-        ctx.globalAlpha = 0.25;
-        ctx.fillStyle = car.body;
-        ctx.beginPath();
-        ctx.arc(h.x - Math.cos(h.angle) * 40, h.y - Math.sin(h.angle) * 40, 12, 0, 6.284);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
     function drawHud() {
-      if (game.state === 'menu' || game.state === 'garage') return;
-      // 顶部让开微信右上角的胶囊按钮（系统会盖在画面最上层）
+      if (game.state === 'menu' || game.state === 'garage') { game.hudButtons = []; return; }
       var top = 118;
-      ctx.fillStyle = 'rgba(16,20,28,0.72)';
-      renderer.roundRect(24, top, 220, 64, 18);
+      // 分数
+      ctx.fillStyle = 'rgba(10,16,24,0.62)';
+      renderer.roundRect(DESIGN_W / 2 - 150, top, 300, 90, 24);
+      ctx.fill();
+      renderer.text(String(score()), DESIGN_W / 2, top + 40, 46, '#ffffff', 'center');
+      renderer.text('分数', DESIGN_W / 2, top + 74, 18, '#9fb0c8', 'center', 'normal');
+      // 金币
+      ctx.fillStyle = 'rgba(10,16,24,0.62)';
+      renderer.roundRect(24, top, 150, 64, 18);
       ctx.fill();
       ctx.fillStyle = '#ffd54a';
-      ctx.beginPath(); ctx.arc(56, top + 32, 18, 0, 6.284); ctx.fill();
-      renderer.text('金币 ' + game.run.coins, 86, top + 33, 30, '#fff', 'left');
-      // timer
-      var ratio = clamp(game.run.timer / CONFIG.run.seconds, 0, 1);
-      ctx.fillStyle = 'rgba(16,20,28,0.72)';
-      renderer.roundRect(264, top, DESIGN_W - 288, 64, 18);
+      ctx.beginPath(); ctx.arc(54, top + 32, 16, 0, 6.284); ctx.fill();
+      renderer.text(String(game.run.coins), 80, top + 33, 26, '#ffffff', 'left');
+      // 速度
+      ctx.fillStyle = 'rgba(10,16,24,0.62)';
+      renderer.roundRect(DESIGN_W - 174, top, 150, 64, 18);
       ctx.fill();
-      ctx.fillStyle = ratio > 0.3 ? '#4ecdc4' : '#ff6b6b';
-      renderer.roundRect(282, top + 20, (DESIGN_W - 386) * ratio, 24, 12);
-      ctx.fill();
-      renderer.text(Math.ceil(game.run.timer) + 's', DESIGN_W - 42, top + 33, 26, '#fff', 'right');
-
-      // best
-      ctx.fillStyle = 'rgba(16,20,28,0.6)';
-      renderer.roundRect(24, top + 76, 250, 44, 14);
-      ctx.fill();
-      renderer.text('最高 ' + save.best + ' · 总金币 ' + save.totalCoins, 40, top + 98, 20, '#dfe6f0', 'left', 'normal');
-
+      renderer.text(Math.round(game.speed / 10) + ' km/h', DESIGN_W - 99, top + 33, 22, '#9fe8ff', 'center', 'bold');
       // 连击
       if (game.run.combo >= 2) {
-        var comboPulse = 1 + Math.min(0.25, game.run.comboTimer * 0.06);
-        renderer.text('连击 x' + game.run.combo, 300, top + 98, Math.round(24 * comboPulse), '#ffd54a', 'left');
+        renderer.text('连击 x' + game.run.combo, DESIGN_W / 2, top + 118, 26, '#ffd54a', 'center');
       }
-
-      // 静音开关
+      // 道具计时
+      var effects = [];
+      if (game.run.nitro > 0) effects.push(['氮气 ' + game.run.nitro.toFixed(1) + 's', '#4ecdc4']);
+      if (game.run.magnet > 0) effects.push(['磁铁 ' + game.run.magnet.toFixed(1) + 's', '#ffd54a']);
+      if (game.run.shield) effects.push(['护盾', '#7b5cff']);
+      for (var i = 0; i < effects.length; i++) {
+        var w = 150;
+        var x = 24 + i * (w + 12);
+        ctx.fillStyle = 'rgba(10,16,24,0.62)';
+        renderer.roundRect(x, top + 78, w, 40, 14);
+        ctx.fill();
+        renderer.text(effects[i][0], x + w / 2, top + 99, 18, effects[i][1], 'center');
+      }
+      // 静音
       game.hudButtons = [];
-      var mb = { x: DESIGN_W - 96, y: top + 76, w: 60, h: 44 };
-      ctx.fillStyle = 'rgba(16,20,28,0.6)';
+      var mb = { x: DESIGN_W - 84, y: top + 78, w: 60, h: 44 };
+      ctx.fillStyle = 'rgba(10,16,24,0.62)';
       renderer.roundRect(mb.x, mb.y, mb.w, mb.h, 12);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
@@ -1018,16 +993,11 @@
       if (save.muted) {
         ctx.strokeStyle = '#ff6b6b';
         ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(mb.x + 38, mb.y + 14);
-        ctx.lineTo(mb.x + 50, mb.y + 30);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(mb.x + 38, mb.y + 14); ctx.lineTo(mb.x + 50, mb.y + 30); ctx.stroke();
       } else {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(mb.x + 34, mb.y + 22, 8, -0.9, 0.9);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(mb.x + 34, mb.y + 22, 8, -0.9, 0.9); ctx.stroke();
       }
       game.hudButtons.push({
         x: mb.x, y: mb.y, w: mb.w, h: mb.h,
@@ -1035,85 +1005,70 @@
           save.muted = !save.muted;
           sound.setMuted(save.muted);
           saveNow();
-          toast(save.muted ? '已静音' : '已开声音', 1.2);
+          toast(save.muted ? '已静音' : '已开声音', 1);
         },
       });
     }
 
-    function drawJoystick() {
-      if (game.state !== 'playing') return;
-      var baseX = 150, baseY = DESIGN_H - 190, R = 92;
-      var j = game.joystick;
-      ctx.globalAlpha = 0.42;
-      ctx.fillStyle = '#10141c';
-      ctx.beginPath(); ctx.arc(baseX, baseY, R, 0, 6.284); ctx.fill();
-      ctx.globalAlpha = 0.5;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(baseX, baseY, R - 4, 0, 6.284); ctx.stroke();
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = '#2f7bff';
-      ctx.beginPath();
-      ctx.arc(baseX + j.kx * R * 0.7, baseY + j.ky * R * 0.7, 42, 0, 6.284);
+    function drawToast() {
+      if (!game.toast) return;
+      renderer.roundRect(DESIGN_W / 2 - 240, 268, 480, 54, 27);
+      ctx.fillStyle = 'rgba(10,16,24,0.8)';
       ctx.fill();
-      ctx.globalAlpha = 1;
-      renderer.text('拖这里开车', baseX, baseY + R + 34, 20, 'rgba(255,255,255,0.75)', 'center', 'normal');
+      renderer.text(game.toast, DESIGN_W / 2, 296, 24, '#ffffff', 'center');
+    }
+
+    function panel(title, subtitle, top, height) {
+      var y = top === undefined ? 240 : top;
+      var h = height === undefined ? 660 : height;
+      ctx.fillStyle = 'rgba(8,12,18,0.72)';
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+      ctx.fillStyle = '#f7f9fc';
+      renderer.roundRect(56, y, DESIGN_W - 112, h, 32);
+      ctx.fill();
+      renderer.text(title, DESIGN_W / 2, y + 92, 42, '#1b2230', 'center');
+      if (subtitle) renderer.text(subtitle, DESIGN_W / 2, y + 146, 24, '#5a6472', 'center', 'normal');
     }
 
     function button(label, x, y, w, h, action, color) {
       game.buttons.push({ label: label, x: x, y: y, w: w, h: h, action: action, color: color || '#2f7bff' });
     }
 
-    function panel(title, subtitle, top, height) {
-      var y = top === undefined ? 240 : top;
-      var h = height === undefined ? 660 : height;
-      ctx.fillStyle = 'rgba(10,14,20,0.62)';
-      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
-      ctx.fillStyle = '#f7f9fc';
-      renderer.roundRect(56, y, DESIGN_W - 112, h, 32);
-      ctx.fill();
-      renderer.text(title, DESIGN_W / 2, y + 92, 44, '#1b2230', 'center');
-      if (subtitle) renderer.text(subtitle, DESIGN_W / 2, y + 148, 24, '#5a6472', 'center', 'normal');
-    }
-
     function drawButtons() {
       for (var i = 0; i < game.buttons.length; i++) {
         var b = game.buttons[i];
-        ctx.fillStyle = 'rgba(20,26,36,0.20)';
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
         renderer.roundRect(b.x, b.y + 6, b.w, b.h, 24);
         ctx.fill();
-        ctx.fillStyle = b.color || '#2f7bff';
+        ctx.fillStyle = b.color;
         renderer.roundRect(b.x, b.y, b.w, b.h, 24);
         ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.16)';
-        renderer.roundRect(b.x + 8, b.y + 6, b.w - 16, Math.max(8, b.h * 0.32), Math.min(20, b.h * 0.28));
+        renderer.roundRect(b.x + 8, b.y + 6, b.w - 16, Math.max(8, b.h * 0.3), 18);
         ctx.fill();
-        var size = Math.round(Math.min(32, Math.max(20, b.h * 0.38)));
-        renderer.text(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1, size, '#ffffff', 'center');
+        renderer.text(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1, Math.round(Math.min(32, Math.max(20, b.h * 0.36))), '#ffffff', 'center');
       }
     }
 
     function drawPanels() {
       game.buttons = [];
       if (game.state === 'menu') {
-        panel('超级小车神', '原创卡通城市 · 收集金币', 240, 660);
-        // hero preview
+        panel('超级小车神', '三车道极速追逐 · 原创卡通', 210, 720);
         ctx.save();
-        ctx.translate(DESIGN_W / 2, 452);
-        ctx.scale(1.85, 1.85);
-        drawCar(0, 0, -Math.PI / 2, (CARS.filter(function (c) { return c.id === save.equipped; })[0] || CARS[0]).body,
-          (CARS.filter(function (c) { return c.id === save.equipped; })[0] || CARS[0]).cape, true, 0.3);
+        ctx.translate(DESIGN_W / 2, 424);
+        drawCarShape(0, 0, carOf(save.equipped).body, carOf(save.equipped).cape, true, 0, 1.15);
         ctx.restore();
-        button('开始游戏', 140, 560, DESIGN_W - 280, 92, function () { game.doubled = false; startRun(); }, '#2f7bff');
-        button('车房', 140, 676, (DESIGN_W - 280 - 24) / 2, 76, function () { game.state = 'garage'; }, '#12b886');
-        button('最高分 ' + save.best, 140 + (DESIGN_W - 280 - 24) / 2 + 24, 676, (DESIGN_W - 280 - 24) / 2, 76, function () {
-          toast(save.totalCoins + ' 金币 · 已跑 ' + save.plays + ' 局');
+        button('开始游戏', 140, 540, DESIGN_W - 280, 92, startRun, '#2f7bff');
+        button('车房', 140, 660, (DESIGN_W - 280 - 24) / 2, 76, function () { game.state = 'garage'; }, '#12b886');
+        button('最高分 ' + save.bestScore, 140 + (DESIGN_W - 280 - 24) / 2 + 24, 660, (DESIGN_W - 280 - 24) / 2, 76, function () {
+          toast('总金币 ' + save.totalCoins + ' · 已跑 ' + save.plays + ' 局 · 最好连击 x' + save.bestCombo, 2);
         }, '#7b5cff');
-        renderer.text('拖左下摇杆开车 · 连击越多金币越多 · 撞车可看广告复活', DESIGN_W / 2, 800, 19, '#8b95a5', 'center', 'normal');
+        renderer.text('左右点屏幕切道 · 躲车流拿金币 · 擦身而过加连击', DESIGN_W / 2, 800, 19, '#8b95a5', 'center', 'normal');
+        renderer.text('撞车后可看广告复活一次', DESIGN_W / 2, 836, 19, '#8b95a5', 'center', 'normal');
       }
 
       if (game.state === 'garage') {
-        panel('车房', '用金币解锁，或者看广告白拿', 170, 900);
+        panel('车房', '用金币解锁新车', 170, 900);
         for (var i = 0; i < CARS.length; i++) {
           var car = CARS[i];
           var y = 400 + i * 118;
@@ -1124,27 +1079,16 @@
           ctx.fill();
           ctx.save();
           ctx.translate(150, y + 49);
-          ctx.scale(1.15, 1.15);
-          drawCar(0, 0, 0, car.body, car.cape, true, 0);
+          drawCarShape(0, 0, car.body, car.cape, true, 0, 0.62);
           ctx.restore();
-          renderer.text(car.name, 220, y + 34, 26, '#1b2230', 'left');
+          renderer.text(car.name, 220, y + 36, 26, '#1b2230', 'left');
           if (owned) {
             renderer.text(equipped ? '使用中' : '已拥有', 220, y + 70, 20, '#5a6472', 'left', 'normal');
-            if (!equipped) button('使用', DESIGN_W - 240, y + 26, 120, 48, (function (id) {
-              return function () { save.equipped = id; saveNow(); toast('已换上新车'); };
-            })(car.id), '#2f7bff');
-          } else if (car.adUnlock) {
-            button('看广告解锁', DESIGN_W - 288, y + 26, 168, 48, function () {
-              if (game.adBusy) return;
-              game.adBusy = true;
-              platform.showRewarded('unlock').then(function (ok) {
-                game.adBusy = false;
-                if (!ok) { toast('广告没看完，下次再来'); return; }
-                save.unlocked.push('plum');
-                saveNow();
-                toast('解锁成功！');
-              });
-            }, '#ff8f1f');
+            if (!equipped) {
+              button('使用', DESIGN_W - 240, y + 26, 120, 48, (function (id) {
+                return function () { save.equipped = id; saveNow(); toast('已换上新车'); };
+              })(car.id), '#2f7bff');
+            }
           } else {
             button(car.price + ' 金币', DESIGN_W - 240, y + 26, 120, 48, (function (c) {
               return function () {
@@ -1161,46 +1105,60 @@
       }
 
       if (game.state === 'crash') {
-        panel(game.crashCause || '撞车啦', '看广告原地复活，这一局的金币都还在', 300, 520);
-        renderer.text('本局金币 ' + game.run.coins, DESIGN_W / 2, 486, 26, '#5a6472', 'center', 'normal');
+        panel('撞车啦', game.run.reviveUsed ? '这一局已经复活过了' : '看一段广告，原地满血复活', 300, 520);
+        renderer.text('分数 ' + score() + ' · 金币 ' + game.run.coins, DESIGN_W / 2, 486, 24, '#5a6472', 'center', 'normal');
         if (!game.run.reviveUsed) {
-          button('看视频复活', 140, 530, DESIGN_W - 280, 92, revive, '#ff8f1f');
-          button('结束这一局', 140, 644, DESIGN_W - 280, 78, function () { endRun('撞车啦'); }, '#5a6472');
+          button('看广告复活', 140, 530, DESIGN_W - 280, 92, requestRevive, '#ff8f1f');
+          button('结束这一局', 140, 644, DESIGN_W - 280, 78, endRun, '#5a6472');
         } else {
-          button('结束这一局', 140, 570, DESIGN_W - 280, 84, function () { endRun('撞车啦'); }, '#2f7bff');
+          button('结束这一局', 140, 570, DESIGN_W - 280, 84, endRun, '#2f7bff');
         }
       }
 
       if (game.state === 'over') {
-        panel('本局结束', game.crashCause || '时间到', 210, 740);
-        renderer.text('金币 ' + game.run.coins, DESIGN_W / 2, 410, 54, '#ffb300', 'center');
-        renderer.text('用时 ' + Math.max(1, Math.round(game.run.elapsed)) + 's · 最长连击 x' + game.run.maxCombo, DESIGN_W / 2, 466, 22, '#5a6472', 'center', 'normal');
-        renderer.text('最高 ' + save.best + ' · 总金币 ' + save.totalCoins + ' · 最好连击 x' + save.bestCombo, DESIGN_W / 2, 502, 20, '#8b95a5', 'center', 'normal');
-        if (game.run.missionDone) {
-          renderer.text('✓ 本局目标达成', DESIGN_W / 2, 540, 20, '#12b886', 'center', 'bold');
-        }
-        if (!game.doubled && game.run.coins > 0) {
-          button('看广告 ×2 金币', 140, 570, DESIGN_W - 280, 86, doubleCoins, '#ff8f1f');
-          button('再来一局', 140, 674, DESIGN_W - 280, 82, function () { game.doubled = false; startRun(); }, '#2f7bff');
-          button('返回大厅', 140, 774, DESIGN_W - 280, 74, function () { game.state = 'menu'; }, '#5a6472');
-        } else {
-          button('再来一局', 140, 590, DESIGN_W - 280, 88, function () { game.doubled = false; startRun(); }, '#2f7bff');
-          button('返回大厅', 140, 700, DESIGN_W - 280, 74, function () { game.state = 'menu'; }, '#5a6472');
-        }
+        panel('本局结束', '极速追逐', 210, 740);
+        renderer.text('分数 ' + score(), DESIGN_W / 2, 410, 54, '#ffb300', 'center');
+        renderer.text('距离 ' + Math.floor(game.distance / 10) + ' m · 金币 ' + game.run.coins + ' · 最长连击 x' + game.run.maxCombo, DESIGN_W / 2, 470, 22, '#5a6472', 'center', 'normal');
+        renderer.text('最高分 ' + save.bestScore + ' · 总金币 ' + save.totalCoins, DESIGN_W / 2, 508, 20, '#8b95a5', 'center', 'normal');
+        button('再来一局', 140, 560, DESIGN_W - 280, 90, startRun, '#2f7bff');
+        button('返回大厅', 140, 672, DESIGN_W - 280, 74, function () { game.state = 'menu'; }, '#5a6472');
       }
     }
 
-    function drawAdOverlay() {
-      var ad = platform.adState;
+    // ------------------------------------------------------------ abstract ad
+    function drawAd() {
+      var ad = game.ad;
       if (!ad) return;
-      ctx.fillStyle = 'rgba(8,10,14,0.9)';
-      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
-      renderer.text('奖励视频广告位', DESIGN_W / 2, 480, 34, '#9aa8bb', 'center', 'normal');
-      renderer.text(String(ad.remaining) + ' 秒后可关闭', DESIGN_W / 2, 560, 48, '#fff', 'center');
-      renderer.text('网页版用演示占位，微信小游戏里接真的激励视频', DESIGN_W / 2, 640, 20, '#6c7a8d', 'center', 'normal');
+      // 先把整块 canvas（设备像素）刷成广告底色，避免高屏手机上下露出游戏画面
+      var s = platform.size;
+      var k = s.scale * (platform.dpr || 1);
+      var cw = platform.canvas ? platform.canvas.width : DESIGN_W * k;
+      var ch = platform.canvas ? platform.canvas.height : DESIGN_H * k;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = ad.scene.bg || '#0b1018';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.restore();
+      ad.scene.draw(ctx, ad.t, ad.t, renderer, DESIGN_W, DESIGN_H);
+      // 顶部进度与标签
+      ctx.fillStyle = 'rgba(8,12,18,0.72)';
+      renderer.roundRect(20, 24, DESIGN_W - 40, 76, 20);
+      ctx.fill();
+      renderer.text('广告 · 看完复活', 60, 62, 26, '#ffffff', 'left');
+      var left = Math.max(0, Math.ceil(ad.duration - ad.t));
+      renderer.text(left + 's', DESIGN_W - 60, 62, 28, '#ffd54a', 'right');
+      var ratio = clamp(ad.t / ad.duration, 0, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      renderer.roundRect(60, 84, DESIGN_W - 120, 8, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffd54a';
+      renderer.roundRect(60, 84, (DESIGN_W - 120) * ratio, 8, 4);
+      ctx.fill();
+      // 不会误触：点了也只会提示继续看
+      renderer.text('（这是演示广告，微信里会换成真的激励视频）', DESIGN_W / 2, DESIGN_H - 60, 18, 'rgba(255,255,255,0.6)', 'center', 'normal');
     }
 
-    // ----------------------------------------------------------------- loop
+    // ------------------------------------------------------------------ loop
     function step(dt) {
       applyKeys();
       update(clamp(dt, 0, 0.05));
@@ -1212,23 +1170,22 @@
       step: step,
       render: render,
       startRun: startRun,
+      endRun: endRun,
+      requestRevive: requestRevive,
       pointerDown: pointerDown,
       pointerMove: pointerMove,
       pointerUp: pointerUp,
       key: key,
-      revive: revive,
-      doubleCoins: doubleCoins,
-      endRun: endRun,
       state: game,
       save: save,
       config: CONFIG,
-      city: city,
       platform: platform,
-      _internals: { spawnCoins: spawnCoins, spawnTraffic: spawnTraffic, toast: toast },
+      score: score,
+      _internals: { spawnRow: spawnRow, burst: burst, toast: toast, playAbstractAd: playAbstractAd, applyPowerup: applyPowerup },
     };
   }
 
-  // --------------------------------------------------------------- platform
+  // ---------------------------------------------------------------- platform
   function webPlatform() {
     var canvas = document.getElementById('game');
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -1240,8 +1197,7 @@
       dpr: dpr,
       cssW: cssW,
       cssH: cssH,
-      size: { scale: 1, ox: 0, oy: 0, zoom: 1 },
-      adState: null,
+      size: { scale: 1, ox: 0, oy: 0 },
       storage: {
         get: function (key, def) {
           try { var raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : def; } catch (e) { return def; }
@@ -1252,45 +1208,22 @@
       },
       now: function () { return Date.now(); },
       raf: function (fn) { return window.requestAnimationFrame(fn); },
+      hasRewarded: function () { return false; },
+      showRewarded: function () { return Promise.resolve(false); },
+      vibrate: function (ms) { if (navigator.vibrate) navigator.vibrate(ms); },
       onTouch: function (down, move, up) {
-        canvas.addEventListener('pointerdown', function (e) {
-          down(toDesign(e.clientX, e.clientY).x, toDesign(e.clientX, e.clientY).y);
-        });
+        canvas.addEventListener('pointerdown', function (e) { var p = toDesign(e.clientX, e.clientY); down(p.x, p.y); });
         canvas.addEventListener('pointermove', function (e) {
-          if (e.pressure > 0 || e.buttons > 0) { var p = toDesign(e.clientX, e.clientY); move(p.x, p.y); }
+          if (e.buttons > 0) { var p = toDesign(e.clientX, e.clientY); move(p.x, p.y); }
         });
         canvas.addEventListener('pointerup', function () { up(); });
         canvas.addEventListener('pointercancel', function () { up(); });
         window.addEventListener('keydown', function (e) {
-          if (e.key === 'ArrowUp' || e.key === 'w') platform.keyHandler && platform.keyHandler('up', true);
-          if (e.key === 'ArrowDown' || e.key === 's') platform.keyHandler && platform.keyHandler('down', true);
-          if (e.key === 'ArrowLeft' || e.key === 'a') platform.keyHandler && platform.keyHandler('left', true);
-          if (e.key === 'ArrowRight' || e.key === 'd') platform.keyHandler && platform.keyHandler('right', true);
-        });
-        window.addEventListener('keyup', function (e) {
-          if (e.key === 'ArrowUp' || e.key === 'w') platform.keyHandler && platform.keyHandler('up', false);
-          if (e.key === 'ArrowDown' || e.key === 's') platform.keyHandler && platform.keyHandler('down', false);
-          if (e.key === 'ArrowLeft' || e.key === 'a') platform.keyHandler && platform.keyHandler('left', false);
-          if (e.key === 'ArrowRight' || e.key === 'd') platform.keyHandler && platform.keyHandler('right', false);
+          var map = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
+          var name = map[e.key];
+          if (name) { e.preventDefault(); platform.keyHandler && platform.keyHandler(name, true); }
         });
       },
-      showRewarded: function () {
-        return new Promise(function (resolve) {
-          var remaining = 3;
-          platform.adState = { remaining: remaining };
-          var timer = setInterval(function () {
-            remaining -= 1;
-            platform.adState.remaining = remaining;
-            if (remaining <= 0) {
-              clearInterval(timer);
-              platform.adState = null;
-              resolve(true);
-            }
-          }, 700);
-        });
-      },
-      showInterstitial: function () {},
-      vibrate: function (ms) { if (navigator.vibrate) navigator.vibrate(ms); },
     };
     function toDesign(clientX, clientY) {
       var s = platform.size;
@@ -1307,7 +1240,6 @@
       platform.size.scale = scale;
       platform.size.ox = (cssW - DESIGN_W * scale) / 2;
       platform.size.oy = (cssH - DESIGN_H * scale) / 2;
-      platform.size.zoom = Math.max(0.9, Math.min(1.45, scale * 2.05));
     }
     resize();
     window.addEventListener('resize', resize);
@@ -1332,8 +1264,7 @@
       dpr: dpr,
       cssW: cssW,
       cssH: cssH,
-      size: { scale: scale, ox: (cssW - DESIGN_W * scale) / 2, oy: (cssH - DESIGN_H * scale) / 2, zoom: Math.max(0.9, Math.min(1.45, scale * 2.05)) },
-      adState: null,
+      size: { scale: scale, ox: (cssW - DESIGN_W * scale) / 2, oy: (cssH - DESIGN_H * scale) / 2 },
       storage: {
         get: function (key, def) {
           try { var v = wx.getStorageSync(key); return v === '' || v === undefined ? def : v; } catch (e) { return def; }
@@ -1344,24 +1275,10 @@
         if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(fn);
         return setTimeout(function () { fn(Date.now()); }, 16);
       },
-      onTouch: function (down, move, up) {
-        function convert(t) {
-          return {
-            x: (t.clientX - platform.size.ox) / platform.size.scale,
-            y: (t.clientY - platform.size.oy) / platform.size.scale,
-          };
-        }
-        wx.onTouchStart(function (e) { var p = convert(e.touches[0]); down(p.x, p.y); });
-        wx.onTouchMove(function (e) { var p = convert(e.touches[0]); move(p.x, p.y); });
-        wx.onTouchEnd(function () { up(); });
-        wx.onTouchCancel(function () { up(); });
-      },
+      hasRewarded: function () { return !!(typeof wx !== 'undefined' && wx.createRewardedVideoAd && CONFIG.adUnits.revive); },
       showRewarded: function (placement) {
         var adUnitId = CONFIG.adUnits[placement];
-        if (!adUnitId) {
-          // 没配广告位：直接给奖励，方便调试和没开通流量主时跑通流程。
-          return Promise.resolve(true);
-        }
+        if (!adUnitId) return Promise.resolve(false);
         return new Promise(function (resolve) {
           var settled = false;
           function finish(ok) { if (settled) return; settled = true; resolve(ok); }
@@ -1375,23 +1292,27 @@
           setTimeout(function () { finish(false); }, 30000);
         });
       },
-      showInterstitial: function () {
-        var adUnitId = CONFIG.adUnits.interstitial;
-        if (!adUnitId) return;
-        try {
-          var ad = wx.createInterstitialAd ? wx.createInterstitialAd({ adUnitId: adUnitId }) : null;
-          ad && ad.show().catch(function () {});
-        } catch (e) {}
+      vibrate: function () { try { wx.vibrateShort({ type: 'light' }); } catch (e) {} },
+      onTouch: function (down, move, up) {
+        function convert(touch) {
+          return {
+            x: (touch.clientX - platform.size.ox) / platform.size.scale,
+            y: (touch.clientY - platform.size.oy) / platform.size.scale,
+          };
+        }
+        wx.onTouchStart(function (e) { var p = convert(e.touches[0]); down(p.x, p.y); });
+        wx.onTouchMove(function (e) { if (e.touches[0]) { var p = convert(e.touches[0]); move(p.x, p.y); } });
+        wx.onTouchEnd(function () { up(); });
+        wx.onTouchCancel(function () { up(); });
       },
-      vibrate: function (ms) { try { wx.vibrateShort({ type: 'light' }); } catch (e) {} },
     };
     return platform;
   }
 
   function runLoop(platform, game) {
-    var last = platform.now ? platform.now() : Date.now();
+    var last = Date.now();
     function frame() {
-      var now = platform.now ? platform.now() : Date.now();
+      var now = Date.now();
       var dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       game.step(dt);
@@ -1421,6 +1342,7 @@
     boot: boot,
     CONFIG: CONFIG,
     CARS: CARS,
+    AD_SCENES: AD_SCENES,
   };
 
   if (global.__HERO_DRIVE_AUTOBOOT__ !== false) {

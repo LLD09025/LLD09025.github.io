@@ -9,6 +9,8 @@ const STATE_COLORS = {
   魏: '#5fe0a0', 韩: '#ffe066', 燕: '#8fd3ff',
 };
 
+import { SKILL_MAP } from '../shared/data.js';
+
 function hashSeed(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -27,6 +29,8 @@ export class BattleRenderer {
     this.particles = [];
     this.rings = [];
     this.numbers = [];
+    this.castTexts = [];
+    this.hurtFx = 0;
     this.trails = new Map();
     this.slashes = [];
     this.shake = 0;
@@ -81,6 +85,8 @@ export class BattleRenderer {
     this.profiles.set(id, p);
     return p;
   }
+
+  hurt(amount = 1) { this.hurtFx = Math.min(1.4, this.hurtFx + amount); }
 
   // ---------- 事件 → 特效 ----------
   push(snap) {
@@ -137,6 +143,20 @@ export class BattleRenderer {
       case 'whiff': this.rings.push({ x: ev.x, y: ev.y, r0: 6, r1: 34, ttl: 0.16, age: 0, color: '#8fa0c0', w: 2 }); break;
       case 'cast': {
         const c = ev.color || el || '#fff';
+        const sk = SKILL_MAP[ev.skill];
+        if (sk) {
+          this.castTexts.push({ x: ev.x, y: ev.y - 150, text: sk.name, color: c, age: 0, ttl: 0.75 });
+        }
+        this.flash = { a: 0.05, color: c };
+        // 施法者脚下的术法阵
+        this.rings.push({ x: ev.x, y: ev.y - 10, r0: 10, r1: 78, ttl: 0.4, age: 0, color: c, w: 4 });
+        if (sk && sk.kind === 'projectile') {
+          const dir = Math.atan2((ev.aimY ?? ev.y) - ev.y, (ev.aimX ?? ev.x + 60) - ev.x);
+          for (let i = 0; i < 10; i++) {
+            const a = dir + rnd(-0.35, 0.35), sp = rnd(160, 460);
+            this.particles.push({ x: ev.x, y: ev.y - 90, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.14, 0.3), age: 0, size: rnd(2, 5), color: c, grav: 0, drag: 4, glow: true });
+          }
+        }
         for (let i = 0; i < 12; i++) {
           const a = rnd(0, Math.PI * 2), sp = rnd(40, 190);
           this.particles.push({ x: ev.x, y: ev.y - 70, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.25, 0.5), age: 0, size: rnd(2, 5), color: c, grav: -60, drag: 2, glow: true });
@@ -265,8 +285,20 @@ export class BattleRenderer {
     this.drawParticles(ctx);
     this.drawRings(ctx);
     this.drawNumbers(ctx);
+    this.drawCastTexts(ctx);
     this.drawVignette(ctx, world);
     if (snap.mode === 'moba') this.drawMinimap(ctx, snap, myId, W, H);
+
+    // 受伤：屏幕边缘泛红
+    if (this.hurtFx > 0) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const hg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.30, W / 2, H / 2, Math.max(W, H) * 0.62);
+      hg.addColorStop(0, 'rgba(200,40,30,0)');
+      hg.addColorStop(1, `rgba(200,40,30,${0.42 * Math.min(1, this.hurtFx)})`);
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, 0, W, H);
+      this.hurtFx = Math.max(0, this.hurtFx - dt * 2.2);
+    }
 
     if (this.flash) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1068,6 +1100,30 @@ export class BattleRenderer {
     ctx.restore();
   }
 
+  drawCastTexts(ctx) {
+    for (const t of this.castTexts) {
+      const k = t.age / t.ttl;
+      ctx.save();
+      ctx.globalAlpha = k < 0.15 ? k / 0.15 : 1 - Math.max(0, (k - 0.55) / 0.45);
+      const scale = 0.9 + Math.min(0.25, k * 0.6);
+      ctx.translate(t.x, t.y - k * 34);
+      ctx.scale(scale, scale);
+      ctx.textAlign = 'center';
+      ctx.font = '900 20px "Noto Serif SC","Songti SC",serif';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(20,10,4,0.85)';
+      ctx.strokeText(t.text, 0, 0);
+      const grd = ctx.createLinearGradient(0, -14, 0, 10);
+      grd.addColorStop(0, '#ffe9b8');
+      grd.addColorStop(1, t.color);
+      ctx.fillStyle = grd;
+      ctx.fillText(t.text, 0, 0);
+      ctx.restore();
+    }
+    this.castTexts = this.castTexts.filter(t => t.age < t.ttl);
+    for (const t of this.castTexts) t.age += 1 / 60;
+  }
+
   drawNumbers(ctx) {
     for (const n of this.numbers) {
       const k = n.age / n.ttl;
@@ -1078,7 +1134,7 @@ export class BattleRenderer {
       ctx.scale(pop, pop);
       ctx.textAlign = 'center';
       const size = n.crit ? 21 : n.heal ? 15 : 16;
-      ctx.font = `900 ${size}px system-ui`;
+      ctx.font = `900 ${size}px "Noto Serif SC","Songti SC",serif`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(3,6,12,0.85)';
       ctx.strokeText(n.text, 0, 0);

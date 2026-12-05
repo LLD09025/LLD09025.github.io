@@ -631,3 +631,14 @@ html,body{background:#0c0906}
 .hpbar #hud-hp{background:linear-gradient(90deg,#5f7a3f,#b6cd92)}
 .hpbar span{color:#1c1408}
 .skills .skbtn{border-color:var(--c)}
+
+/* 技能冷却扇形 + 就绪脉冲 */
+.skbtn::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:conic-gradient(from -90deg,rgba(8,6,3,.72) calc(var(--cdp,0) * 1%),transparent 0);
+  border-radius:inherit}
+.skbtn.ready{animation:skillReady 1.8s ease-in-out infinite}
+@keyframes skillReady{
+  0%,100%{box-shadow:0 0 0 0 rgba(217,180,94,0)}
+  50%{box-shadow:0 0 14px 1px rgba(217,180,94,.45)}
+}
+.skbtn:active{transform:scale(.9);filter:brightness(1.4)}

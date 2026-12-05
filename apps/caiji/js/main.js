@@ -666,13 +666,16 @@ function aiAct() {
 function stepLocal(dt) {
   S.acc += dt;
   let guard = 0;
+  const fx = [];
   while (S.acc >= 1 / 30 && guard++ < 4) {
     S.acc -= 1 / 30;
     aiAct();
-    simTick(S.local);
+    const evs = simTick(S.local);
+    if (evs) fx.push(...evs);
     if (simOver(S.local)) break;
   }
   const snap = simSnapshot(S.local, S.localId);
+  snap.events = fx;                       // 累积本帧所有事件，避免丢特效
   for (const p of snap.players) { delete p.sprite; }
   S.snapLocal = snap;
   S.renderer.push(snap);
@@ -766,7 +769,10 @@ function updateHud(snap) {
     const cd = me.cds?.[sk.id] || 0;
     const cdEl = b.querySelector('.cd');
     cdEl.textContent = cd > 0 ? cd.toFixed(1) : '';
-    b.classList.toggle('cooling', cd > 0 || me.energy < sk.energy);
+    const cooling = cd > 0 || me.energy < sk.energy;
+    b.classList.toggle('cooling', cooling);
+    b.style.setProperty('--cdp', cd > 0 ? Math.min(100, (cd / sk.cd) * 100).toFixed(0) : 0);
+    b.classList.toggle('ready', !cooling);
   });
   const score = snap.score || [0, 0];
   if (snap.mode === 'moba') {
@@ -803,7 +809,10 @@ function playEvents(snap) {
     const mine = ev.target === myId || ev.owner === myId;
     if (ev.type === 'hit') {
       sfx.hit(ev.crit);
-      if (ev.target === myId) navigator.vibrate?.(ev.crit ? 30 : 14);
+      if (ev.target === myId) {
+        navigator.vibrate?.(ev.crit ? 30 : 14);
+        S.renderer?.hurt?.(ev.crit ? 1 : 0.6);
+      }
     } else if (ev.type === 'cast') {
       const me = snap.players.find(p => p.id === ev.owner);
       if (ev.owner === myId) sfx.cast(me?.element);
@@ -842,7 +851,12 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   S.keys[k] = true;
   if (!S.inGame) return;
-  if (k >= '1' && k <= '4') { const i = Number(k) - 1; const me = S.snap?.players.find(p => p.id === S.id); if (me?.skills?.[i]) S.pendingSkills.push(i); }
+  if (k >= '1' && k <= '4') {
+    const i = Number(k) - 1;
+    const snap = S.local ? S.snapLocal : S.snap;
+    const me = snap?.players.find(p => p.id === myId());
+    if (me?.skills?.[i]) S.pendingSkills.push(i);
+  }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
 addEventListener('keyup', e => { S.keys[e.key.toLowerCase()] = false; });

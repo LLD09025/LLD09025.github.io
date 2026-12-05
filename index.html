@@ -1624,29 +1624,17 @@ const APPS = [
   },
   {
     name: '图匣',
-    version: 'v0.1',
-    platforms: ['web'],
-    icon: 'grid',
-    tone: 'cyan',
-    size: '40 MB',
-    date: '2026-11-29',
-    desc: '手机上的本地图片工具箱：证件照自动抠图换底色、按规格裁切、6 寸相纸拼版直接打印；iPhone 的 HEIC 转 JPG、批量压体积；一键调色不堆滤镜，参数按画面数据推算。全程在浏览器里算，照片一张都不上传。',
-    file: 'picbox/',
-    open: true
-  },
-  {
-    name: '图匣 · 安卓版',
     dlKey: 'picbox',
-    version: 'v0.1.14',
-    platforms: ['android'],
+    version: 'v0.1.29',
+    platforms: ['web', 'android'],
     icon: 'grid',
     tone: 'cyan',
-    size: '20 MB',
+    size: '21 MB',
     date: '2026-12-05',
-    desc: '同一个图匣装进手机：证件照、压缩/HEIC、调色、美颜滤镜和相机录像全在本地跑，断网也能用，导出直接进「下载/图匣」。',
+    desc: '手机上的本地图片工具箱：证件照自动抠图换底色、按规格裁切、6 寸相纸拼版直接打印；HEIC 转 JPG、批量压体积、一键调色。网页版在浏览器里算，安卓版装进手机断网也能用 —— 两种模式照片都不上传。',
     file: 'downloads/picbox-0.1.29.apk',
     page: 'apps/picbox.html',
-    open: false
+    open: true
   },
   {
     name: '墨匣',
@@ -1761,28 +1749,16 @@ const APPS = [
   },
   {
     name: '狗头军师',
+    dlKey: 'goutoujunshi',
     version: 'v1.0',
-    platforms: ['web', 'windows'],
+    platforms: ['web', 'windows', 'android'],
     icon: 'chat',
     tone: 'violet',
     size: '113 KB',
-    date: '2026-11-28',
-    desc: '先接情绪，再给一句能发出去的话。填自己的 API Key 就能用的恋爱军师，能把已知事实和猜测分开摆。',
+    date: '2026-12-05',
+    desc: '先接情绪，再给一句能发出去的话。填自己的 API Key 就能用的恋爱军师，会把已知事实和猜测分开摆。网页版在电脑上双击就能用，安卓版装进手机、Key 存在系统里。',
     file: 'downloads/goutoujunshi.html',
     page: 'apps/goutoujunshi.html'
-  },
-  {
-    name: '狗头军师 · 安卓版',
-    dlKey: 'goutoujunshi',
-    version: 'v1.0',
-    platforms: ['android'],
-    icon: 'chat',
-    tone: 'violet',
-    size: '81 KB',
-    date: '2026-11-28',
-    desc: '同一套军师，装到手机上用：Key 存在系统里不清缓存也不丢，聊天里点分享能直接发给朋友。',
-    file: 'downloads/goutoujunshi-1.0.apk',
-    page: 'apps/goutoujunshi-app.html'
   },
   {
     name: 'DSH 破·三件套',

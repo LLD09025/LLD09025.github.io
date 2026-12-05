@@ -41,7 +41,7 @@
 | **背面工坊** | 安卓 | 小米 17 Pro / Pro Max 的背屏工坊：换壁纸时钟、把通知送到背面、插线上电有充电动画，划一下开相机。 | [看](https://lld09025.github.io/apps/backsmith.html) |
 | **DSH** | 安卓 · 网页 | 手机上独立运行的 AI 助手，安装包自带运行时，不用另装别的 App。原生界面、手机操控、后台安装。 | [看](https://lld09025.github.io/apps/dsh.html) |
 | **句匣** | 网页 | 137 句猎奇 / emo / 交际句子库 + 「你说需求它来写」。能开本机 AI：0.5B 小模型下到浏览器里现编，断网也能写、内容不上传。 | [用](https://lld09025.github.io/apps/wenan.html) |
-| **狗头军师** | 网页 · 安卓 | 先接情绪，再给一句能发出去的话。填自己的 API Key 就能用的恋爱军师，会把事实和猜测分开摆。 | [用](https://lld09025.github.io/apps/goutoujunshi.html) |
+| **狗头军师** | 网页 · 安卓 · Windows | 先接情绪，再给一句能发出去的话。填自己的 API Key 就能用的恋爱军师，会把事实和猜测分开摆。 | [用](https://lld09025.github.io/apps/goutoujunshi.html) |
 | **摸鱼计时器** | 网页 | 极简倒计时：点开始、走开、回来。关掉网页就结束。 | [用](https://lld09025.github.io/apps/moyu-timer.html) |
 | **码字统计** | 网页 | 粘一段文字，立刻看到字数、中英文占比和预计朗读时长。 | [用](https://lld09025.github.io/apps/word-count.html) |
 | **DSH 破·三件套** | DSH 插件 | 三个给 DeepSeek Harness 用的本地插件：会话瘦身、全库检索导出、内存与冷启动体检。零依赖，可彻底卸载。 | [看](https://lld09025.github.io/dsh.html) |

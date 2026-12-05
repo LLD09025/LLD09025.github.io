@@ -627,7 +627,6 @@ function startGame(m) {
   if (m.mode !== 'card') {
     S.renderer = new BattleRenderer($('#cv'));
     S.renderer.setAvatars(m.roster || S.room?.players || []);
-    requestAnimationFrame(loop);
     startInputLoop();
   } else {
     S.renderer = null;
@@ -641,6 +640,7 @@ function startGame(m) {
     }, 50);
   }
   if (m.mode !== 'card') $('#cv').style.display = '';
+  if (!S.loopOn) { S.loopOn = true; requestAnimationFrame(loop); }
   toast(m.mode === 'card' ? '你的回合开始' : '战斗开始！');
 }
 
@@ -723,6 +723,10 @@ function playEvents(snap) {
     if (ev.type === 'swing') sfx.swing(ev.heavy, ev.step);
     if (ev.type === 'whiff') sfx.whiff();
     if (ev.type === 'death') sfx.death();
+    if (ev.type === 'dash') sfx.dash();
+    if (ev.type === 'bolt') sfx.bolt();
+    if (ev.type === 'break') sfx.break();
+    if (ev.type === 'wave') sfx.wave();
   }
   const myId = S.local ? S.localId : S.id;
   for (const ev of snap.events || []) {
@@ -1066,5 +1070,8 @@ function boot() {
     };
     tryJoin();
   }
+  window.__cc = { S, send, startSolo, simSetInput, simSnapshot };   // 调试钩子
+  addEventListener('error', e => { window.__ccErr = String(e.message); });
+  addEventListener('unhandledrejection', e => { window.__ccErr = 'rej:' + String(e.reason); });
 }
 boot();

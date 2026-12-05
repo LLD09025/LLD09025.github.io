@@ -262,6 +262,7 @@ export class BattleRenderer {
     this.drawRings(ctx);
     this.drawNumbers(ctx);
     this.drawVignette(ctx, world);
+    if (snap.mode === 'moba') this.drawMinimap(ctx, snap, myId, W, H);
 
     if (this.flash) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -393,25 +394,52 @@ export class BattleRenderer {
     ctx.lineWidth = 10;
     ctx.strokeRect(8, 8, W - 16, H - 16);
 
-    if (snap.mode === 'moba') this.drawMobaLane(ctx, world);
+    if (snap.mode === 'moba') this.drawMobaLane(ctx, world, snap);
   }
 
-  drawMobaLane(ctx, world) {
-    const H = world.h;
-    const g = ctx.createLinearGradient(0, H / 2 - 120, 0, H / 2 + 120);
-    g.addColorStop(0, 'rgba(120,180,255,0)');
-    g.addColorStop(0.5, 'rgba(120,180,255,0.07)');
-    g.addColorStop(1, 'rgba(120,180,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, H / 2 - 120, world.w, 240);
-    ctx.setLineDash([26, 22]);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(140,200,255,0.18)';
-    ctx.beginPath();
-    ctx.moveTo(240, H / 2);
-    ctx.lineTo(world.w - 240, H / 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+  drawMobaLane(ctx, world, snap) {
+    const lanes = snap.lanes || [world.h * 0.22, world.h * 0.5, world.h * 0.78];
+    // 河道（斜穿地图）
+    ctx.save();
+    ctx.translate(world.w / 2, world.h / 2);
+    ctx.rotate(-0.42);
+    const river = ctx.createLinearGradient(0, -90, 0, 90);
+    river.addColorStop(0, 'rgba(60,140,220,0)');
+    river.addColorStop(0.5, 'rgba(70,150,230,0.22)');
+    river.addColorStop(1, 'rgba(60,140,220,0)');
+    ctx.fillStyle = river;
+    ctx.fillRect(-world.w * 0.7, -90, world.w * 1.4, 180);
+    ctx.restore();
+
+    // 三路
+    for (const y of lanes) {
+      const g = ctx.createLinearGradient(0, y - 80, 0, y + 80);
+      g.addColorStop(0, 'rgba(120,180,255,0)');
+      g.addColorStop(0.5, 'rgba(120,180,255,0.09)');
+      g.addColorStop(1, 'rgba(120,180,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y - 80, world.w, 160);
+      ctx.setLineDash([24, 22]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(150,205,255,0.16)';
+      ctx.beginPath();
+      ctx.moveTo(200, y);
+      ctx.lineTo(world.w - 200, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 草丛
+    const bushes = snap.bushes || [];
+    for (const b of bushes) {
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y, b.r, b.r * 0.7, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(46,120,86,0.22)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(80,200,140,0.18)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
   }
 
   drawVignette(ctx, world) {
@@ -782,6 +810,54 @@ export class BattleRenderer {
   }
 
   // 屏幕外的敌人：边缘箭头
+  drawMinimap(ctx, snap, myId, W, H) {
+    if (!snap.structures?.length) return;
+    const mw = 128, mh = 74, pad = 12;
+    const x0 = W - mw - pad, y0 = pad + 8;
+    const sx = mw / snap.world.w, sy = mh / snap.world.h;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 0.92;
+    roundRect(ctx, x0, y0, mw, mh, 10);
+    ctx.fillStyle = 'rgba(6,10,18,0.8)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,170,255,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 三路
+    ctx.strokeStyle = 'rgba(120,180,255,0.25)';
+    ctx.lineWidth = 1;
+    for (const y of (snap.lanes || [])) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + 6, y0 + y * sy);
+      ctx.lineTo(x0 + mw - 6, y0 + y * sy);
+      ctx.stroke();
+    }
+    for (const s of snap.structures) {
+      const px = x0 + s.x * sx, py = y0 + s.y * sy;
+      ctx.beginPath();
+      ctx.arc(px, py, s.kind === 'core' ? 4 : 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = s.dead ? '#3a4356' : (s.team === 0 ? '#5aa8ff' : '#ff6e78');
+      ctx.fill();
+    }
+    for (const m of snap.minions || []) {
+      ctx.beginPath();
+      ctx.arc(x0 + m.x * sx, y0 + m.y * sy, 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = m.team === 0 ? 'rgba(120,190,255,0.8)' : 'rgba(255,150,160,0.8)';
+      ctx.fill();
+    }
+    for (const p of snap.players) {
+      if (p.dead) continue;
+      ctx.beginPath();
+      ctx.arc(x0 + p.x * sx, y0 + p.y * sy, p.id === myId ? 3.4 : 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = p.id === myId ? '#5affc0' : (p.team === 0 ? '#cfe4ff' : '#ffd2d8');
+      ctx.fill();
+      if (p.id === myId) { ctx.strokeStyle = '#03140f'; ctx.lineWidth = 1; ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+
   drawOffscreenMarkers(ctx, snap, myId, cam) {
     const { camX, camY, scale, W, H } = cam;
     for (const p of snap.players) {

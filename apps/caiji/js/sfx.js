@@ -78,4 +78,18 @@ export const sfx = {
     tone({ freq: heavy ? 160 : 420 + step * 90, to: heavy ? 60 : 180, type: 'sawtooth', dur: heavy ? 0.14 : 0.06, gain: heavy ? 0.1 : 0.05 });
   },
   whiff() { noise({ dur: 0.07, gain: 0.05, lp: 1200 }); },
+  dash() { noise({ dur: 0.12, gain: 0.07, lp: 2600 }); tone({ freq: 300, to: 520, type: 'triangle', dur: 0.1, gain: 0.05 }); },
+  bolt() {
+    tone({ freq: 900, to: 260, type: 'square', dur: 0.12, gain: 0.05 });
+    noise({ dur: 0.1, gain: 0.06, lp: 5000 });
+  },
+  break() {
+    noise({ dur: 0.35, gain: 0.16, lp: 900 });
+    tone({ freq: 140, to: 45, type: 'sawtooth', dur: 0.35, gain: 0.12 });
+  },
+  wave() {
+    tone({ freq: 220, to: 330, type: 'triangle', dur: 0.25, gain: 0.06 });
+    tone({ freq: 330, to: 440, type: 'triangle', dur: 0.25, gain: 0.05, delay: 0.08 });
+  },
+  towerHit() { tone({ freq: 180, to: 90, type: 'square', dur: 0.1, gain: 0.07 }); },
 };

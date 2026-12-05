@@ -76,31 +76,53 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
 }
 
 // ---------------- 推塔模式 ----------------
+const LANES = [0.22, 0.5, 0.78];      // 上路 / 中路 / 下路（占地图高度的比例）
+
 function initMoba(state) {
   const w = state.world;
+  state.lanes = LANES.map(f => Math.round(w.h * f));
   state.structures = [
-    { id: 'core0', kind: 'core', team: 0, x: 240, y: w.h / 2, r: 62, hp: 3000, maxHp: 3000, atkCd: 0, dead: false },
-    { id: 'tower0', kind: 'tower', team: 0, x: 720, y: w.h / 2, r: 48, hp: 1600, maxHp: 1600, atkCd: 0, dead: false },
-    { id: 'tower1', kind: 'tower', team: 1, x: w.w - 720, y: w.h / 2, r: 48, hp: 1600, maxHp: 1600, atkCd: 0, dead: false },
-    { id: 'core1', kind: 'core', team: 1, x: w.w - 240, y: w.h / 2, r: 62, hp: 3000, maxHp: 3000, atkCd: 0, dead: false },
+    { id: 'core0', kind: 'core', team: 0, x: 210, y: w.h / 2, r: 60, hp: 3200, maxHp: 3200, atkCd: 0, dead: false },
+    { id: 'core1', kind: 'core', team: 1, x: w.w - 210, y: w.h / 2, r: 60, hp: 3200, maxHp: 3200, atkCd: 0, dead: false },
   ];
+  state.lanes.forEach((y, i) => {
+    for (const team of [0, 1]) {
+      state.structures.push({
+        id: `t${team}_${i}`, kind: 'tower', team, lane: i,
+        x: team === 0 ? 760 : w.w - 760, y, r: 42,
+        hp: 1500, maxHp: 1500, atkCd: 0, dead: false,
+      });
+    }
+  });
   state.nextWave = 8;
+  const lanes = state.lanes;
+  state.bushes = [];
+  for (let i = 0; i < 10; i++) {
+    const lane = lanes[i % 3];
+    state.bushes.push({
+      x: 420 + (i % 5) * 300 + (i > 4 ? 140 : 0),
+      y: lane + (i % 2 ? 130 : -130),
+      r: 46 + (i % 3) * 10,
+    });
+  }
 }
 
 function spawnWave(state) {
   state.wave++;
   const w = state.world;
-  for (const team of [0, 1]) {
-    for (let i = 0; i < 3; i++) {
-      state.minions.push({
-        id: 'm' + team + '_' + state.wave + '_' + i, team,
-        x: team === 0 ? 320 : w.w - 320,
-        y: w.h / 2 + (i - 1) * 70,
-        r: 15, hp: 300 + state.wave * 22, maxHp: 300 + state.wave * 22,
-        atk: 24 + state.wave * 1.5, atkCd: 0, speed: 78, dead: false,
-      });
+  state.lanes.forEach((laneY, li) => {
+    for (const team of [0, 1]) {
+      for (let i = 0; i < 2; i++) {
+        state.minions.push({
+          id: `m${team}_${state.wave}_${li}_${i}`, team, lane: li,
+          x: team === 0 ? 330 + i * 34 : w.w - 330 - i * 34,
+          y: laneY + (i ? 26 : -26),
+          r: 14, hp: 280 + state.wave * 20, maxHp: 280 + state.wave * 20,
+          atk: 22 + state.wave * 1.4, atkCd: 0, speed: 74, dead: false, laneY,
+        });
+      }
     }
-  }
+  });
   pushFx(state, { type: 'wave', n: state.wave });
 }
 
@@ -179,7 +201,7 @@ function updateMoba(state) {
     } else {
       const dir = m.team === 0 ? 1 : -1;
       const tx = best ? best.x : (m.team === 0 ? w.w : 0);
-      const ty = best ? best.y : w.h / 2;
+      const ty = best ? best.y : (m.laneY ?? w.h / 2);
       const dx = tx - m.x, dy = ty - m.y;
       const len = Math.hypot(dx, dy) || 1;
       m.x += (dx / len) * m.speed * DT;
@@ -800,8 +822,10 @@ export function snapshot(state, viewerId = null) {
       bodyColor: p.char.bodyColor, hairColor: p.char.hairColor, skinColor: p.char.skinColor,
     })),
     projectiles: state.projectiles.map(pr => ({ id: pr.id, x: pr.x, y: pr.y, r: pr.r, color: pr.color, owner: pr.owner })),
+    lanes: state.lanes || null,
+    bushes: state.bushes || null,
     structures: (state.structures || []).map(s => ({
-      id: s.id, kind: s.kind, team: s.team, x: s.x, y: s.y, r: s.r,
+      id: s.id, kind: s.kind, team: s.team, x: s.x, y: s.y, r: s.r, lane: s.lane,
       hp: s.hp, maxHp: s.maxHp, dead: s.dead,
     })),
     minions: (state.minions || []).map(m => ({ id: m.id, team: m.team, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, r: m.r })),

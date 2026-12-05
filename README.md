@@ -1,218 +1,123 @@
-# 爱偷懒的端 · 个人网站
+<p align="center">
+  <img src="assets/og-1200.jpg" alt="爱偷懒的端" width="820">
+</p>
 
-**已上线：https://lld09025.github.io/**
-仓库：https://github.com/LLD09025/LLD09025.github.io （推送到 main 后约 30 秒自动更新）
+<h1 align="center">爱偷懒的端</h1>
 
+<p align="center">
+  <b>16 岁高中生写的小软件合集。没有广告，不用注册，不收集数据。</b><br>
+  <sub>安卓 App、网页工具、一个小游戏。全部免费，全部在这一个仓库里。</sub>
+</p>
 
-纯静态网站，没有框架、不用构建、没有依赖。三个文件就是全部：
-
-```
-site/
-├── index.html              主页（样式、动效、软件列表都在这一个文件里）
-├── legal.html              免责声明 / 隐私政策 / 使用条款 / 版权许可
-├── apps/                   每个软件的介绍页
-│   ├── moyu-timer.html     网页工具（带 iframe 在线预览）
-│   ├── word-count.html     网页工具（带 iframe 在线预览）
-│   ├── moxia.html          安卓：墨匣（本地小说阅读器）
-│   ├── xiaoyu.html         安卓：小鱼
-│   ├── sherlock.html       安卓：夏洛克
-│   └── folia.html          安卓：Folia 背屏版
-├── assets/apps/            各应用的图标与截图（从 APK 里抠出来的真实图标）
-├── assets/tool.css         介绍页共用的样式
-├── downloads/
-│   ├── moyu-timer.html     摸鱼计时器（示例，可直接下载的网页小工具）
-│   ├── word-count.html     码字统计（示例，可直接下载的网页小工具）
-│   └── goutoujunshi.html   狗头军师（需要自己填模型 API Key，纯前端）
-└── README.md               这份说明
-```
+<p align="center">
+  <a href="https://lld09025.github.io/"><img alt="网站" src="https://img.shields.io/badge/%E6%89%93%E5%BC%80%E7%BD%91%E7%AB%99-lld09025.github.io-7c5cff?style=flat-square"></a>
+  <a href="https://lld09025.github.io/#apps"><img alt="作品" src="https://img.shields.io/badge/%E4%BD%9C%E5%93%81-13%20%E4%B8%AA-22c55e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
+  <img alt="无广告" src="https://img.shields.io/badge/%E5%B9%BF%E5%91%8A-0-ff6b6b?style=flat-square">
+  <img alt="无追踪" src="https://img.shields.io/badge/Cookie-0-9aa4b2?style=flat-square">
+</p>
 
 ---
 
-## 1. 本地预览
+## 这是什么
+
+一个纯静态的小站，放我自己写的东西：几个安卓 App、几个打开就能用的网页工具，还有一个能把你朋友的照片做成战国武将的格斗游戏。
+
+不用注册、不用登录、没有广告、没有统计代码。整站没有一个外部脚本和字体，断网也能打开，通常一两百毫秒加载完。
+
+**👉 直接看：[https://lld09025.github.io/](https://lld09025.github.io/)**
+
+## 里面有什么
+
+| 作品 | 平台 | 一句话 | 入口 |
+| --- | --- | --- | --- |
+| **菜鸡耻辱** | 安卓 · 网页 | 战国题材格斗：1v1 实时对战、推塔、2-6 人乱斗，还有原创《战国杀》卡牌。能把朋友的全身照自动抠图做成武将立牌，抠不准还能用笔刷自己修。 | [玩](https://lld09025.github.io/apps/caiji/) |
+| **墨匣** | 安卓 | 本地阅读器，只读你自己导入的 txt / epub。自动分章、划词翻译、整章连播朗读，v4.2 还能两台设备点对点加密传书，不经过服务器。 | [看](https://lld09025.github.io/apps/moxia.html) |
+| **图匣** | 网页 · 安卓 | 手机上的本地图片工具箱：证件照自动抠图换底色、按规格裁切、6 寸相纸拼版；HEIC 转 JPG、批量压体积。全程在浏览器里算，照片一张都不上传。 | [用](https://lld09025.github.io/picbox/) |
+| **夏洛克** | 安卓 | 输一个用户名，一口气查它在 482 个网站有没有注册过；还能框选屏幕任意区域直接翻译。站点库随包内置，不上传数据。 | [看](https://lld09025.github.io/apps/sherlock.html) |
+| **小鱼** | 安卓 | 桌面宠物：会记住你说过的话、会闹脾气，也能陪你写代码。自带模型配置，不收集数据。 | [看](https://lld09025.github.io/apps/xiaoyu.html) |
+| **Folia 背屏版** | 安卓 | 给 Folia 加上小米背屏歌词：封面模糊底、逐行上浮、底部进度条。精简加速版，旧机更顺。 | [看](https://lld09025.github.io/apps/folia.html) |
+| **背面工坊** | 安卓 | 小米 17 Pro / Pro Max 的背屏工坊：换壁纸时钟、把通知送到背面、插线上电有充电动画，划一下开相机。 | [看](https://lld09025.github.io/apps/backsmith.html) |
+| **DSH** | 安卓 · 网页 | 手机上独立运行的 AI 助手，安装包自带运行时，不用另装别的 App。原生界面、手机操控、后台安装。 | [看](https://lld09025.github.io/apps/dsh.html) |
+| **句匣** | 网页 | 137 句猎奇 / emo / 交际句子库 + 「你说需求它来写」。能开本机 AI：0.5B 小模型下到浏览器里现编，断网也能写、内容不上传。 | [用](https://lld09025.github.io/apps/wenan.html) |
+| **狗头军师** | 网页 · 安卓 | 先接情绪，再给一句能发出去的话。填自己的 API Key 就能用的恋爱军师，会把事实和猜测分开摆。 | [用](https://lld09025.github.io/apps/goutoujunshi.html) |
+| **摸鱼计时器** | 网页 | 极简倒计时：点开始、走开、回来。关掉网页就结束。 | [用](https://lld09025.github.io/apps/moyu-timer.html) |
+| **码字统计** | 网页 | 粘一段文字，立刻看到字数、中英文占比和预计朗读时长。 | [用](https://lld09025.github.io/apps/word-count.html) |
+| **DSH 破·三件套** | DSH 插件 | 三个给 DeepSeek Harness 用的本地插件：会话瘦身、全库检索导出、内存与冷启动体检。零依赖，可彻底卸载。 | [看](https://lld09025.github.io/dsh.html) |
+
+> 网页的可以直接点开用；安卓的在每个作品页里有 APK 下载。
+
+## 为什么免费
+
+- **不接广告、不卖数据、不要账号。** 没有登录，没有会员，也没有「高级版」。
+- **能本地算的就本地算。** 图匣的照片、墨匣的书、句匣的文字都不出你的设备；要联网的地方会写清楚。
+- **代码都在这。** 仓库就是这个站的完整源码，MIT，想自己部署一份随时可以。
+
+## 更新和反馈
+
+每个作品的版本记录在它自己的介绍页里。用出问题、想要什么功能，直接开 [Issue](https://github.com/LLD09025/LLD09025.github.io/issues) 说，不用客气。
+
+如果哪个东西真帮到了你，点个 ⭐ 就行 —— 我会知道有人在用。
+
+---
+
+<details>
+<summary><b>给想改这个站的人（开发说明）</b></summary>
+
+### 目录结构
+
+仓库根目录就是网站根目录，推上去约 30 秒自动更新：
+
+```
+.
+├── index.html            主页（样式、动效、作品列表都在这一个文件里）
+├── apps/                 每个作品的介绍页
+├── picbox/               图匣（网页版）本体
+├── novels/               原创小说
+├── downloads/            可直接下载的网页小工具和 APK
+├── assets/               图标、分享卡片、共用样式
+├── legal.html            免责声明 / 隐私政策 / 使用条款 / 版权许可
+├── admin.html            后台（只放本来就公开的数据）
+└── README.md             这份说明
+```
+
+### 本地预览
 
 ```bash
-cd site
+# 在仓库根目录
 python3 -m http.server 8099
 ```
 
-然后浏览器打开 `http://127.0.0.1:8099`。
-（直接双击 `index.html` 也能看，只是某些浏览器对本地文件限制较多，建议用上面的方式。）
+然后浏览器打开 `http://127.0.0.1:8099`。直接双击 `index.html` 也能看，只是某些浏览器对本地文件限制较多。
 
----
+### 加一个作品
 
-## 2. 改内容：只动这几处
+两步：把文件放进 `downloads/`（超过 25 MB 就传 GitHub Releases，链接写完整地址），然后在 `index.html` 里找到 `const APPS = [`，照着现有条目加一条，填 `name` / `version` / `platforms` / `size` / `desc` / `file`。想有独立介绍页就复制 `apps/moyu-timer.html` 改内容，再加一行 `page:`。
 
-全部在 `index.html` 里，用「爱偷懒的端」「3900178448@qq.com」搜一下就能定位：
+筛选按钮会按 `platforms` 自动工作；`file` 留空会显示「即将上线」。
 
-| 想改的东西 | 在哪 |
-| --- | --- |
-| 网站标题（浏览器标签页 / 分享卡片） | `<title>` 和 `og:title`、`og:description` |
-| 导航栏左上角的名字 | `<span class="brand">` |
-| 大标题「把复杂留给自己，把简单留给你。」 | `<h1>` |
-| 大标题下的一句话 | `.lede` |
-| 三个数字（小工具数 / 免费 / 无追踪） | `.stats` 里的 `.stat` |
-| 关于我的两段话 | `#about` 里的 `.body p` |
-| 「Now · 最近」三条 | `.now ul` |
-| 邮箱（显示、复制按钮、跳转） | 搜索 `3900178448@qq.com`，一共 3 处 |
-| 社交链接 | `#contact` 里被注释掉的 `.socials`，填好链接再取消注释 |
-| 页脚版权 | `<footer>` |
-| 法律文件（免责、隐私、条款、许可） | `legal.html`，改完记得同步「最后更新」日期 |
-| 收藏的网站 | 搜 `id="links"`，照着现有 `<a class="link">` 复制一条，改名字、说明和网址即可 |
+### 发布
 
-> 名字、邮箱、文案已经换成了你的。`Now · 最近` 那三条目前还是占位内容，改成你真实的进度会更有味道。
+推送到 `main` 就行，GitHub Pages 会自动构建。
 
----
+### 后台
 
-## 3. 加一个自己的软件
+`https://lld09025.github.io/admin.html` —— 要密码，页面里没有明文密码，只存 PBKDF2-SHA256 的盐和哈希，试错 5 次锁 30 秒。里面只有下载次数、星标、仓库体积这类本来就公开的数据。
 
-两步。
+**安全边界**：这是纯前端门禁，挡的是随手点进来的人，挡不住懂技术的人 —— 静态站的代码谁都能下载。别往里放私密信息。
 
-**第一步**，把文件放进 `downloads/`，比如 `downloads/我的工具-v1.0.zip`。
+### 访客统计
 
-**第二步**，打开 `index.html`，找到 `const APPS = [` 这一行，照着样子加一条：
+GitHub Pages 不提供访客数。要接 GoatCounter 的话，注册后把那段 `<script>` 给我，我加到各个页面里。它不写 Cookie。
 
-```js
-{
-  name: '我的工具',
-  version: 'v1.0',
-  platforms: ['windows'],        // 可多选：web / windows / macos / android
-  icon: 'bolt',                  // timer | text | grid | bolt | box
-  tone: 'amber',                 // violet | cyan | amber | slate
-  size: '3.4 MB',                // 填真实大小
-  date: '2026-12-01',
-  desc: '一句话说清它是干什么的、解决什么麻烦。',
-  file: 'downloads/我的工具-v1.0.zip'
-}
-```
+### 从别的环境发布
 
-保存、刷新页面，卡片就出来了。筛选按钮会自动按 `platforms` 工作。
+见 [PUBLISHING.md](PUBLISHING.md)：手机存储里有 `publish-kit/`，任何能读 `/sdcard` 的 Linux 环境都能发布，用的是只对这个仓库有写权限的部署密钥。撤销权限：仓库 Settings → Deploy keys → 删掉 `phone-publisher-*`。
 
-想让它有独立介绍页（含在线预览、功能列表、更新记录），复制 `apps/moyu-timer.html`
-改内容，然后在 `APPS` 里加一行 `page: 'apps/你的文件名.html'`，卡片上的标题和「介绍」按钮就会指过去。
-`file` 留空的话，按钮会显示「即将上线」，点不动。
+</details>
 
-如果文件很大（超过 25 MB），别放进 `downloads/`。把文件传到网盘或 GitHub Releases，
-然后把 `file` 写成那边的完整链接（`https://...`）就行——`download` 属性对跨域链接不生效，但链接能正常打开。
+## 许可
 
----
+本仓库的源码用 [MIT](LICENSE)。其中 Folia 背屏版、背面工坊是基于上游项目的修改版，那部分遵循上游许可。
 
-## 4. 上线（免费）
-
-三个都能用，挑一个：
-
-**Cloudflare Pages**（推荐，国内访问相对稳，免费、免备案走境外线路）
-1. 注册 Cloudflare → Workers & Pages → Create → Pages → Upload assets
-2. 把整个 `site` 文件夹拖进去 → Deploy
-3. 得到 `xxx.pages.dev` 的地址，之后每次改完再拖一次就更新了
-
-**Vercel / Netlify**：同理，拖文件夹即可，流程几乎一样。
-
-**GitHub Pages**
-1. 建仓库 → 上传文件 → Settings → Pages → Source 选 `main` 分支根目录
-2. 得到 `用户名.github.io/仓库名`
-
-### 想要自己的域名
-
-- 域名在阿里云 / 腾讯云 / Cloudflare 买，`.com` 一年几十块，`.dev` `.me` 也不错。
-- **域名指向境外服务器（Cloudflare / Vercel / GitHub Pages）不需要备案**；
-  一旦用国内服务器（阿里云、腾讯云的国内节点），就必须 ICP 备案（免费，但要 1–3 周，需要身份证和人脸核验）。
-- 想省事：域名 + Cloudflare Pages，不用备案。
-
----
-
-## 5. 细节说明
-
-- **没有统计代码、没有 Cookie、没有外部字体和脚本**。整站只有一个 HTML 文件，断网也能打开，加载通常在一两百毫秒内。
-- 所有颜色集中在 CSS 顶部的 `:root` 里，想换色调（比如把紫色 `--violet` 换成别的）只改那里。
-- 动效尊重系统的「减弱动态效果」设置，开了之后动画自动关掉。
-- 手机上一样能用：断点 820px（关于页两栏变一栏）和 640px（导航收起链接）。
-
----
-
-## 6. 还没做的（想要就说）
-
-- 作品集 / 项目截图墙
-- 更新日志页面（每个软件一行版本记录）
-- 留言板或评论区（需要后端或第三方服务）
-- 中英双语切换
-
----
-
-## 站点后台（admin.html）
-
-地址：`https://lld09025.github.io/admin.html`
-
-- 进去要密码；**页面里没有明文密码**，只存一段 PBKDF2-SHA256 的盐和哈希。
-- 能看：每个安装包的下载次数（GitHub Releases 真实数据）、总下载、星标 / Fork / 仓库体积。
-- 十分钟不动会自动锁上；关掉标签页也会锁（sessionStorage）。
-- 试错 5 次锁 30 秒。
-
-**改密码**：随便找一台能跑 Python 的机器，执行
-
-```bash
-python3 - <<'EOF'
-import hashlib, base64
-pw = b'你的新密码'
-salt = b'lld09025-admin-v1-salt'
-print('HASH:', hashlib.pbkdf2_hmac('sha256', pw, salt, 260000, 32).hex())
-print('SALT:', base64.b64encode(salt).decode())
-EOF
-```
-
-把输出的 `HASH` 换掉 `admin.html` 里的 `HASH_HEX`，`SALT` 换掉 `SALT_B64` 就行。
-
-**安全边界（重要）**：这是纯前端门禁，挡的是「随手点进来的人」，挡不住懂技术的人——
-静态站的代码谁都能下载。所以后台里只放本来就公开的数据（下载次数、星标）。
-不要往里放私密信息。想真正安全，换成 Cloudflare Access（登录指定邮箱才放行）。
-
----
-
-## 访客统计（现在没有，三步开通）
-
-GitHub Pages 不提供访客数。想要「正在看网站的人」，用免费的 GoatCounter：
-
-1. 去 https://www.goatcounter.com/signup 注册，子域名建议 `lld-duan`
-2. 它会给你一段 `<script data-goatcounter="https://lld-duan.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>`
-3. 把那段发我，我加到 `index.html`、`legal.html`、`admin.html` 和 `apps/*.html` 里
-
-之后 `lld-duan.goatcounter.com` 就是你的实时看板：实时访客、来源、热门页面、国家。
-它不写 Cookie、不收集个人信息，符合你站上「0 Cookie」的声明。
-
----
-
-## 从别的环境发布（比如另一个 AI 对话）
-
-发布不需要 GitHub 密码，用一套「只对这个仓库有写权限」的部署密钥。
-
-**位置**：`/sdcard/Download/DSH-Go/publish-kit/`
-
-```
-publish-kit/
-├── lld_site_key     部署密钥（只有这个仓库的写权限，泄露也只影响这个仓库）
-├── publish.sh       一键发布脚本
-└── site/            网站文件，改这里
-```
-
-**用法**（任何能读 /sdcard 的 Linux 环境）：
-
-```bash
-# 1. 改文件
-vim /sdcard/Download/DSH-Go/publish-kit/site/index.html
-
-# 2. 发布
-bash /sdcard/Download/DSH-Go/publish-kit/publish.sh "这次改了什么"
-```
-
-脚本会：拉取线上最新 → 覆盖同步 → rebase 后再推 → 等 30 秒验证线上返回 200。
-**先拉后推**这一步很关键，两个环境同时改也不会互相覆盖。
-
-注意：部署密钥在 /sdcard 上权限是 0660，ssh 不认，所以脚本会先复制到
-`~/.lld-publish/` 并 chmod 600。这是正常的，不是多此一举。
-
-**撤销这个权限**：GitHub 仓库 → Settings → Deploy keys → 删掉 `phone-publisher-*`。
-
----
-
-## 从别的环境发布
-
-见 [PUBLISHING.md](PUBLISHING.md)：手机存储里有 `publish-kit/`，任何能读 /sdcard 的环境都能发布。
+联系：3900178448@qq.com

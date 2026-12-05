@@ -746,6 +746,7 @@ function cardDraw(state, p, n = 1) {
     if (!c.deck.length) return;
     if (p.hand.length >= 12) { c.discard.push(c.deck.pop()); continue; }
     p.hand.push(c.deck.pop());
+    state.events.push({ type: 'cardDraw', by: p.id });
   }
 }
 
@@ -854,6 +855,7 @@ function dying(state, p, src) {
   }
   p.hp = 0;
   p.dead = true;
+  state.events.push({ type: 'die', player: p.id });
   c.phase = 'over';
   c.winner = src ? src.id : (state.players.find(x => x.id !== p.id)?.id || null);
   state.phase = 'over';
@@ -916,6 +918,7 @@ function cardInput(state, p, input) {
     if (c.shaUsed >= 1 && p.equip.weapon?.id !== 'crossbow') return fail(state, '本回合【伐】已用完');
     if (cardDistance(state, p, foe) > attackRange(p)) return fail(state, '距离不够');
     p.hand.splice(input.idx, 1); c.discard.push(card);
+    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
     c.shaUsed++;
     let dmg = 1 + (c.jiuBuff ? 1 : 0);
     if (p.lock?.hawk && state.rng() < 0.3) { dmg += 1; cardLog(c, `${p.name} 鹰视：伤害 +1`); }
@@ -929,17 +932,20 @@ function cardInput(state, p, input) {
     if (p.hp >= p.maxHp) return fail(state, '体力已满');
     p.hand.splice(input.idx, 1); c.discard.push(card);
     p.hp = Math.min(p.maxHp, p.hp + 1);
-    cardLog(c, `${p.name} 使用【桃】`);
+    cardLog(c, `${p.name} 使用【药】`);
+    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
     return;
   }
   if (card.id === 'jiu') {
     p.hand.splice(input.idx, 1); c.discard.push(card);
+    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
     c.jiuBuff = true;
     cardLog(c, `${p.name} 使用【酒】，下一张【杀】伤害 +1`);
     return;
   }
   if (card.type === 'equip') {
     p.hand.splice(input.idx, 1);
+    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
     const old = p.equip[card.slot];
     if (old) c.discard.push(old);
     p.equip[card.slot] = card;
@@ -949,6 +955,7 @@ function cardInput(state, p, input) {
   if (card.type === 'trick') {
     const foe = state.players.find(x => x.id !== p.id);
     p.hand.splice(input.idx, 1); c.discard.push(card);
+    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
     if (p.lock?.scheme) { cardDraw(state, p, 1); cardLog(c, `${p.name} 谋略：摸 1 张牌`); }
     switch (card.id) {
       case 'wuzhong': cardDraw(state, p, 2); cardLog(c, `${p.name} 使用【无中生有】`); break;

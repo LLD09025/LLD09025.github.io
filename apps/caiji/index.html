@@ -79,7 +79,7 @@
       <div class="step"><b>03</b><span>建房 → 朋友扫码进房 → 开打</span></div>
     </div>
     <a id="apk-link" class="apk-link"
-       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-1.9/caiji-1.9.apk">
+       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-1.10/caiji-1.10.apk">
       下载 Android 版 · 125 KB · 离线也能玩
     </a>
   </section>
@@ -118,6 +118,25 @@
       <div id="c-warn" class="warns"></div>
       <button id="c-save" class="btn primary wide">保存角色</button>
     </footer>
+  </section>
+
+  <!-- 战国杀选将 -->
+  <section id="screen-select" class="screen">
+    <header class="top"><button class="back" id="sel-back">‹</button><div class="title">选将</div></header>
+    <div class="sel-wrap">
+      <div class="sel-side">
+        <div class="sel-label">你 · 出战</div>
+        <div id="sel-me" class="sel-me"></div>
+      </div>
+      <div class="sel-vs">对</div>
+      <div class="sel-side">
+        <div class="sel-label">对手</div>
+        <div id="sel-foe" class="sel-foe"></div>
+        <button id="sel-reroll" class="mini">换一个对手</button>
+      </div>
+    </div>
+    <div id="sel-grid" class="sel-grid"></div>
+    <button id="sel-start" class="btn primary wide">开始对局</button>
   </section>
 
   <!-- 房间 -->
@@ -171,6 +190,7 @@
       </div>
 
       <div id="card-ui"></div>
+      <div id="sgs-fx" class="sgs-fx"></div>
       <div id="result"></div>
     </div>
   </section>

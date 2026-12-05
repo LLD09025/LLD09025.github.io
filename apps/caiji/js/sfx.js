@@ -92,4 +92,13 @@ export const sfx = {
     tone({ freq: 330, to: 440, type: 'triangle', dur: 0.25, gain: 0.05, delay: 0.08 });
   },
   towerHit() { tone({ freq: 180, to: 90, type: 'square', dur: 0.1, gain: 0.07 }); },
+  // 卡牌
+  deal() { noise({ dur: 0.05, gain: 0.05, lp: 3600 }); tone({ freq: 900, to: 1200, type: 'triangle', dur: 0.05, gain: 0.035 }); },
+  drawCard() { noise({ dur: 0.07, gain: 0.055, lp: 4200 }); tone({ freq: 780, to: 980, type: 'triangle', dur: 0.06, gain: 0.045 }); },
+  play() { noise({ dur: 0.11, gain: 0.1, lp: 2600 }); tone({ freq: 420, to: 240, type: 'triangle', dur: 0.12, gain: 0.07 }); },
+  playCard() { tone({ freq: 560, to: 760, type: 'triangle', dur: 0.1, gain: 0.07 }); noise({ dur: 0.1, gain: 0.07, lp: 3000 }); },
+  turn() {
+    tone({ freq: 392, type: 'sine', dur: 0.18, gain: 0.06 });
+    tone({ freq: 523, type: 'sine', dur: 0.22, gain: 0.055, delay: 0.1 });
+  },
 };

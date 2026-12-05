@@ -390,6 +390,9 @@ function bindRetouch() {
   $('#rt-cancel').onclick = () => closeRetouch(false);
   $('#btn-retouch').onclick = openRetouch;
   $('#btn-hero').onclick = openHeroes;
+  $('#sel-back').onclick = () => showScreen('home');
+  $('#sel-reroll').onclick = () => { SEL.foe = HEROES[Math.floor(Math.random() * HEROES.length)]; sfx.ui(); renderSelect(); };
+  $('#sel-start').onclick = () => { sfx.win(); startSoloCard(); };
   $('#heroes-close').onclick = () => $('#heroes').classList.remove('on');
   addEventListener('resize', () => { if ($('#retouch').classList.contains('on')) resizeRetouch(); });
 }
@@ -528,7 +531,7 @@ function randomAiChar() {
 }
 
 function startSolo(mode) {
-  if (mode === 'card') return startSoloCard();
+  if (mode === 'card') return openSelect();
   const mine = S.char || compileCharacter({
     id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
     chaos: S.build.chaos, stats: S.build.stats, skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
@@ -548,7 +551,76 @@ function startSolo(mode) {
 }
 
 let aiNext = 0;
+// ---------- 战国杀选将 ----------
+const SEL = { me: null, foe: null };
+function openSelect() {
+  if (!S.char) return toast('先去「创建/修改角色」捏一个，或选一个战国武将');
+  SEL.me = { kind: 'photo' };
+  SEL.foe = HEROES[Math.floor(Math.random() * HEROES.length)];
+  renderSelect();
+  showScreen('select');
+}
+
+function heroTileHTML(hero, selected, mine) {
+  if (hero === '__mine') {
+    return `<button class="sel-tile mine ${selected ? 'sel' : ''}" data-h="__mine" style="--c:#4dffc3">
+      <b>我的照片角色</b><small>${S.char?.name || '我朋友'} · 照片立牌 + 自己配的技能</small></button>`;
+  }
+  if (hero === '__photo') {
+    return `<button class="sel-tile mine ${selected ? 'sel' : ''}" data-h="__photo" style="--c:#4dffc3">
+      <b>我的照片角色</b><small>${S.char?.name || '我朋友'}</small></button>`;
+  }
+  const st = STATES[hero.state] || { color: '#8fa0c0' };
+  return `<button class="sel-tile ${selected ? 'sel' : ''}" data-h="${hero.id}" style="--c:${st.color}">
+    <span class="st-top"><i>${hero.state}</i><em>${hero.title}</em></span>
+    <b>${hero.name}</b>
+    <small>${hero.desc}</small>
+  </button>`;
+}
+
+function renderSelect() {
+  $('#sel-grid').innerHTML = [heroTileHTML('__photo', SEL.me?.kind === 'photo')]
+    .concat(HEROES.map(h => heroTileHTML(h, SEL.me?.kind === 'hero' && SEL.me.id === h.id)))
+    .join('');
+  $$('.sel-tile', $('#sel-grid')).forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.h === '__photo') SEL.me = { kind: 'photo' };
+      else SEL.me = { kind: 'hero', id: b.dataset.h };
+      sfx.card();
+      renderSelect();
+    };
+  });
+  const meHero = SEL.me?.kind === 'hero' ? HEROES.find(h => h.id === SEL.me.id) : null;
+  $('#sel-me').innerHTML = meHero
+    ? `<div class="sel-card" style="--c:${STATES[meHero.state]?.color || '#8fa0c0'}">
+        <span class="st-top"><i>${meHero.state}</i><em>${meHero.title}</em></span>
+        <b>${meHero.name}</b><small>${meHero.desc}</small></div>`
+    : `<div class="sel-card mine"><b>${S.char?.name || '你的照片角色'}</b><small>照片立牌 · ${(S.char?.skills || []).filter(x => x.type !== 'passive').length} 主动 · ${(S.char?.skills || []).filter(x => x.type === 'passive').length} 锁定技</small></div>`;
+  const f = SEL.foe;
+  $('#sel-foe').innerHTML = `<div class="sel-card" style="--c:${STATES[f.state]?.color || '#8fa0c0'}">
+    <span class="st-top"><i>${f.state}</i><em>${f.title}</em></span>
+    <b>${f.name}</b><small>${f.desc}</small></div>`;
+}
+
 function startSoloCard() {
+  const base = S.char || compileCharacter({ ...heroToChar(HEROES[0]), id: 'me' });
+  let mine = base;
+  if (SEL.me?.kind === 'hero') {
+    const h = HEROES.find(x => x.id === SEL.me.id);
+    mine = compileCharacter({ ...heroToChar(h), id: 'me' });
+  }
+  const ai = compileCharacter({ ...heroToChar(SEL.foe || HEROES[0]), id: 'ai' });
+  S.local = createMatch({ mode: 'card', seed: Date.now(),
+    players: [{ id: 'me', name: mine.name, char: mine }, { id: 'ai', name: ai.name, char: ai }] });
+  S.localId = 'me';
+  S.cardAcc = 0;
+  S.cardFirst = true;
+  startGame({ mode: 'card', local: true, roster: [
+    { id: 'me', name: mine.name, sprite: mine.sprite, avatar: mine.avatar },
+    { id: 'ai', name: ai.name, sprite: ai.sprite, avatar: ai.avatar },
+  ] });
+}
+function _unusedStartSoloCard() {
   const mine = S.char || compileCharacter({
     id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
     chaos: S.build.chaos, stats: S.build.stats,
@@ -942,70 +1014,84 @@ function cardTypeShort(c) {
   return '锦';
 }
 
+function portraitHTML(p, mine) {
+  if (p.avatar) return `<img class="sgs-avatar" src="${p.avatar}" alt="">`;
+  const st = STATES[p.state] || { color: '#8fa0c0' };
+  return `<div class="sgs-tile" style="--c:${st.color}"><span>${(p.name || '将')[0]}</span></div>`;
+}
+
 function renderCard(snap) {
   const meId = myId();
   const me = snap.players.find(p => p.id === meId);
   const foe = snap.players.find(p => p.id !== meId);
   if (!me || !foe) return;
+
+  cardFxFromEvents(snap);
+
   const sig = JSON.stringify([
     snap.phase, snap.turn, snap.pending?.kind, snap.pending?.target, snap.log?.length,
     snap.players.map(p => [p.hp, p.handCount, p.armor, p.skipPlay, (p.judge || []).length,
-      p.equip?.weapon?.id, p.equip?.armor?.id, p.equip?.horse?.id]),
+      p.equip?.weapon?.id, p.equip?.armor?.id, p.equip?.horse?.id, (p.locks || []).join(',')]),
     me.hand?.map(c => c.uid).join(','),
-    (window.__cc?.S?.local ? window.__cc.S.local.card?.skillsUsed?.[meId]?.length : 0),
   ]);
   if (sig === S.cardSig) return;
   S.cardSig = sig;
-  if (snap.phase === 'over') return;
 
   const myTurn = snap.active === meId && snap.phase === 'play';
   const reacting = snap.phase === 'react' && snap.pending?.target === meId ? snap.pending : null;
   const foeReacting = snap.phase === 'react' && snap.pending?.target === foe.id ? snap.pending : null;
 
-  const panel = (p, mine) => {
-    const eq = p.equip || {};
-    return `
-    <div class="sgs-panel ${mine ? 'mine' : 'foe'}">
-      <div class="sgs-head">
-        <b>${p.name}${p.title ? `<em class="sgs-title">${p.title}</em>` : ''}${p.state ? `<i class="sgs-state">${p.state}</i>` : ''}</b>
-        <span class="sgs-meta">手牌 ${p.handCount}${p.armor ? ` · 护甲 ${p.armor}` : ''} · 距离 ${p.dist} / 范围 ${p.range}</span>
+  const panel = (p, mine) => `
+    <div class="sgs-row ${mine ? 'mine' : 'foe'}">
+      <div class="sgs-portrait">${portraitHTML(p, mine)}</div>
+      <div class="sgs-info">
+        <div class="sgs-head">
+          <b>${p.name}${p.title ? `<em class="sgs-title">${p.title}</em>` : ''}${p.state ? `<i class="sgs-state">${p.state}</i>` : ''}</b>
+          <span class="sgs-meta">手牌 ${p.handCount}${p.armor ? ` · 护甲 ${p.armor}` : ''} · 距离 ${p.dist} / 范围 ${p.range}</span>
+        </div>
+        ${hpDots(p)}
+        ${equipRow(p)}
+        ${judgeRow(p)}
+        ${(p.locks || []).length ? `<div class="lock-row">${p.locks.map(n => `<span class="lock-chip">${n}</span>`).join('')}</div>` : ''}
       </div>
-      ${hpDots(p)}
-      ${equipRow(p)}
-      ${judgeRow(p)}
-      ${(p.locks || []).length ? `<div class="lock-row">${p.locks.map(n => `<span class="lock-chip">${n}</span>`).join('')}</div>` : ''}
     </div>`;
-  };
 
   const handCards = (me.hand || []).map((c, i) => {
     let dis = false;
     if (reacting) dis = !((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
     else if (!myTurn) dis = true;
-    else if (c.id === 'sha') {
-      const shaLeft = snap.__shaUsed ?? 1;
-      dis = me.dist > me.range;
-    } else if (c.id === 'tao') dis = me.hp >= me.maxHp;
-    return cardEl(c, i, dis, reacting);
+    else if (c.id === 'sha') dis = me.dist > me.range;
+    else if (c.id === 'tao') dis = me.hp >= me.maxHp;
+    const isResp = reacting && ((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
+    return `<button class="sgs-card t-${c.type}${dis && !isResp ? ' dis' : ''}${isResp ? ' resp' : ''}${S.cardFirst ? ' deal' : ''}"
+      data-i="${i}" style="--d:${i * 0.07}s">
+      <span class="sc-corner ${c.color}">${c.color === 'red' ? '♥' : '♠'}</span>
+      <b>${c.name}</b><small>${c.text || ''}</small></button>`;
   }).join('');
-
-  const skills = (me.skills || []).map((sk, i) =>
-    `<button class="sgs-skill ${myTurn ? '' : 'dis'}" data-sk="${i}">${sk.name}</button>`).join('');
+  S.cardFirst = false;
 
   const pendingText = reacting
-    ? (reacting.kind === 'duel' ? '【决斗】：你需要出【杀】' : `对方对你使用【${reacting.kind === 'wanjian' ? '万箭齐发' : reacting.kind === 'nanman' ? '南蛮入侵' : '杀'}】，需要【${reacting.need === 'shan' ? '闪' : '杀'}】`)
+    ? (reacting.kind === 'duel' ? '【决斗】：你需要出【伐】'
+      : `对方对你使用【${reacting.kind === 'wanjian' ? '弩阵齐射' : reacting.kind === 'nanman' ? '合纵攻秦' : '伐'}】，需要【${reacting.need === 'shan' ? '避' : '伐'}】`)
     : foeReacting ? `等待 ${foe.name} 响应…` : '';
 
   $('#card-ui').innerHTML = `
     <div class="sgs-top">${panel(foe, false)}</div>
-    <div class="sgs-mid">
-      <div class="turn-badge ${myTurn ? 'me' : ''}">${snap.phase === 'over' ? '结束' : myTurn ? '你的出牌阶段' : '等待对方'}</div>
+    <div class="sgs-table">
+      <div class="sgs-banner" id="sgs-banner">${snap.phase === 'over' ? '对局结束' : myTurn ? '你的出牌阶段' : '等待对方'}</div>
       ${pendingText ? `<div class="react">${pendingText}</div>` : ''}
-      <div class="sgs-log">${(snap.log || []).slice(-3).map(l => `<div>${l}</div>`).join('')}</div>
-      <div class="sgs-deck">牌堆 ${snap.deckCount ?? '?'} 张</div>
+      <div class="sgs-center">
+        <div class="sgs-log">${(snap.log || []).slice(-3).map(l => `<div>${l}</div>`).join('')}</div>
+        <div class="sgs-piles">
+          <div class="sgs-pile"><span>牌堆</span><b>${snap.deckCount ?? '?'}</b></div>
+          <div class="sgs-pile"><span>弃牌</span><b>${(snap.players || []).length ? (snap.deckCount != null ? 59 - (snap.deckCount || 0) : '?') : '?'}</b></div>
+        </div>
+      </div>
     </div>
     <div class="sgs-bottom">
       ${panel(me, true)}
-      ${skills ? `<div class="sgs-skills">${skills}</div>` : ''}
+      ${(me.skills || []).length ? `<div class="sgs-skills">${me.skills.map((sk, i) =>
+        `<button class="sgs-skill ${myTurn ? '' : 'dis'}" data-sk="${i}">${sk.name}</button>`).join('')}</div>` : ''}
       <div class="sgs-hand">${handCards}</div>
       <div class="card-actions">
         ${reacting ? `<button id="card-pass">不出</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
@@ -1017,15 +1103,73 @@ function renderCard(snap) {
     else send({ t: 'input', input });
   };
   $$('.sgs-card', $('#card-ui')).forEach(b => {
-    b.onclick = () => { if (b.classList.contains('resp') || !b.classList.contains('dis')) cardInput({ type: 'play', idx: Number(b.dataset.i) }); };
+    b.onclick = () => {
+      if (b.classList.contains('dis') && !b.classList.contains('resp')) return;
+      sfx.play();
+      b.classList.add('fly');
+      cardInput({ type: 'play', idx: Number(b.dataset.i) });
+    };
   });
   $$('.sgs-skill', $('#card-ui')).forEach(b => {
-    b.onclick = () => { if (!b.classList.contains('dis')) cardInput({ type: 'skill', idx: Number(b.dataset.sk) }); };
+    b.onclick = () => { if (!b.classList.contains('dis')) { sfx.cast(me.element); cardInput({ type: 'skill', idx: Number(b.dataset.sk) }); } };
   });
   const end = $('#card-end');
-  if (end) end.onclick = () => cardInput({ type: 'end' });
+  if (end) end.onclick = () => { sfx.ui(); cardInput({ type: 'end' }); };
   const pass = $('#card-pass');
-  if (pass) pass.onclick = () => cardInput({ type: 'end' });
+  if (pass) pass.onclick = () => { sfx.ui(); cardInput({ type: 'end' }); };
+}
+
+// ---------- 卡牌动画与音效 ----------
+function cardFxFromEvents(snap) {
+  for (const ev of snap.events || []) {
+    if (ev.type === 'cardPlay') {
+      showPlayedCard(ev.card, ev.by === myId());
+      sfx.playCard();
+    } else if (ev.type === 'cardDraw') {
+      sfx.drawCard();
+    } else if (ev.type === 'turn') {
+      banner(ev.player === myId() ? '你的回合' : '对方回合');
+      sfx.turn();
+    } else if (ev.type === 'hit') {
+      sfx.hit(ev.crit);
+      const row = document.querySelector('.sgs-row.' + (ev.target === myId() ? 'mine' : 'foe'));
+      if (row) { row.classList.add('shake'); setTimeout(() => row.classList.remove('shake'), 320); }
+      floatNumber(ev.amount, ev.target === myId() ? 'mine' : 'foe', ev.crit);
+    } else if (ev.type === 'die') {
+      sfx.death();
+    }
+  }
+}
+
+function showPlayedCard(card, mine) {
+  const layer = $('#sgs-fx');
+  if (!layer || !card) return;
+  const el = document.createElement('div');
+  el.className = `played-card t-${card.type} ${mine ? 'mine' : 'foe'}`;
+  el.innerHTML = `<span class="pc-corner ${card.color}">${card.color === 'red' ? '♥' : '♠'}</span><b>${card.name}</b>`;
+  el.style.left = '50%';
+  el.style.top = mine ? '44%' : '22%';
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
+
+function banner(text) {
+  const host = $('#sgs-banner');
+  if (!host) return;
+  host.textContent = text;
+  host.classList.remove('pop');
+  void host.offsetWidth;
+  host.classList.add('pop');
+}
+
+function floatNumber(n, side, crit) {
+  const layer = $('#sgs-fx');
+  if (!layer) return;
+  const el = document.createElement('div');
+  el.className = `dmg-num ${side} ${crit ? 'crit' : ''}`;
+  el.textContent = '-' + n;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 900);
 }
 
 function showResult(m) {

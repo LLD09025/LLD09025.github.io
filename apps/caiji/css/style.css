@@ -728,3 +728,8 @@ html,body{background:#0c0906}
 .sgs-fx{position:absolute;inset:0;pointer-events:none;z-index:65}
 
 #card-ui.on ~ .toast{top:22%;bottom:auto}
+.rbtn.recall{width:52px;height:52px;font-size:12px;background:radial-gradient(circle at 38% 32%,#8fae7a,#3f5a2c 78%);
+  color:#f0ffe0;position:relative}
+.rbtn.recall.on{box-shadow:0 0 0 2px #b8e08a,0 0 16px #b8e08a66}
+.rbtn.recall::after{content:"";position:absolute;inset:0;border-radius:inherit;
+  background:conic-gradient(from -90deg,rgba(0,0,0,.55) calc(var(--p,0) * 1%),transparent 0)}

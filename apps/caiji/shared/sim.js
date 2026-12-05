@@ -49,7 +49,7 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
       dash: null,
       dead: false, respawnAt: 0,
       kills: 0, deaths: 0,
-      input: { mx: 0, my: 0, atk: 0, heavy: 0, skills: [], dash: 0 },
+      input: { mx: 0, my: 0, atk: 0, heavy: 0, recall: 0, skills: [], dash: 0 },
       lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99,
       kx: 0, ky: 0, stunUntil: 0, lockUntil: 0, swingAnim: 0,
       sprite: c.sprite || null,
@@ -222,6 +222,7 @@ export function setInput(state, pid, input) {
     my: clamp(Number(input.my) || 0, -1, 1),
     atk: input.atk ? 1 : 0,
     heavy: input.heavy ? 1 : 0,
+    recall: input.recall ? 1 : 0,
     skills: Array.isArray(input.skills) ? input.skills.slice(0, 4) : [],
     dash: input.dash ? 1 : 0,
   };
@@ -238,13 +239,37 @@ export function tick(state) {
   for (const p of state.players) {
     // 死亡与复活
     if (p.dead) {
-      if (state.mode === 'arena' && state.t >= p.respawnAt) respawn(state, p);
+      if ((state.mode === 'arena' || state.mode === 'moba') && state.t >= p.respawnAt) respawn(state, p);
       continue;
     }
     if (p.cc && state.t >= p.ccUntil) p.cc = null;
     if (p.hitChain && state.t - (p.hitChainAt || 0) > 1.2) p.hitChain = 0;
     if (p.shield > 0 && state.t >= p.shieldUntil) p.shield = 0;
 
+    // 泉水回血（靠近自家基地）
+    if (state.mode === 'moba') {
+      const own = state.structures.find(s => s.kind === 'core' && s.team === p.team && !s.dead);
+      if (own && Math.hypot(p.x - own.x, p.y - own.y) < 220) {
+        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.05 * DT);
+        p.energy = Math.min(p.maxEnergy, p.energy + p.maxEnergy * 0.05 * DT);
+      }
+      // 回城读条
+      if (p.input.recall) {
+        if (!p.recallAt) p.recallAt = state.t;
+        const moving = p.input.mx || p.input.my;
+        if (moving) p.recallAt = 0;
+        else if (state.t - p.recallAt > 3.2) {
+          p.recallAt = 0;
+          const own2 = state.structures.find(s => s.kind === 'core' && s.team === p.team);
+          p.x = (own2 ? own2.x : (p.team === 0 ? 260 : state.world.w - 260)) + (p.team === 0 ? 90 : -90);
+          p.y = state.world.h / 2;
+          p.hp = p.maxHp; p.energy = p.maxEnergy;
+          p.invulnUntil = state.t + 1.2;
+          pushFx(state, { type: 'spawn', x: p.x, y: p.y, owner: p.id });
+          pushFx(state, { type: 'recall', x: p.x, y: p.y, owner: p.id });
+        }
+      } else p.recallAt = 0;
+    }
     // 能量回复
     p.energy = Math.min(p.maxEnergy, p.energy + p.char.energyRegen * DT);
     // 被动回血
@@ -591,6 +616,7 @@ function applyDamage(state, src, tgt, raw, meta = {}) {
     type: 'hit', x: tgt.x, y: tgt.y - 40, amount: Math.round(dmg),
     crit, target: tgt.id, owner: src.id, skill: meta.skill || null, absorbed: Math.round(absorbed),
   });
+  tgt.recallAt = 0;
   if (tgt.hp <= 0) killPlayer(state, src, tgt);
   return dmg;
 }
@@ -599,10 +625,10 @@ function killPlayer(state, src, tgt) {
   tgt.hp = 0; tgt.dead = true; tgt.deaths++;
   if (src) src.kills++;
   pushFx(state, { type: 'death', x: tgt.x, y: tgt.y, owner: tgt.id, killer: src?.id });
-  if (state.mode === 'arena') {
-    state.score[tgt.team]++;
+  if (state.mode === 'arena' || state.mode === 'moba') {
     tgt.respawnAt = state.t + (state.mode === 'moba' ? 8 : 4);
     pushFx(state, { type: 'score', team: tgt.team, score: [...state.score] });
+    if (state.mode === 'arena') state.score[tgt.team]++;
   }
 }
 
@@ -1144,6 +1170,7 @@ export function snapshot(state, viewerId = null) {
       avatar: p.avatar, sprite: p.sprite, invuln: state.t < p.invulnUntil,
       chaos: p.char.chaos ?? 0.65, bodyRatio: p.char.bodyRatio || 2.2,
       state: p.char.state || null, title: p.char.title || null,
+      recall: p.recallAt ? Math.min(1, (state.t - p.recallAt) / 3.2) : 0,
       bodyColor: p.char.bodyColor, hairColor: p.char.hairColor, skinColor: p.char.skinColor,
     })),
     projectiles: state.projectiles.map(pr => ({ id: pr.id, x: pr.x, y: pr.y, r: pr.r, color: pr.color, owner: pr.owner })),

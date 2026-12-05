@@ -817,6 +817,9 @@ function onSnap(snap) {
 }
 
 function updateHud(snap) {
+  const now = performance.now();
+  if (S.hudAt && now - S.hudAt < 90) return;
+  S.hudAt = now;
   const myId = S.local ? S.localId : S.id;
   const me = snap.players.find(p => p.id === myId);
   if (!me) return;
@@ -859,7 +862,14 @@ function updateHud(snap) {
   }
   const tl = snap.timeLimit ? Math.max(0, snap.timeLimit - snap.t) : 0;
   $('#hud-timer').textContent = snap.timeLimit ? `${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}` : '';
-  if (me.dead && snap.mode === 'arena') {
+  if (snap.mode === 'moba') {
+    const rb = $('#btn-recall');
+    if (rb) {
+      rb.style.setProperty('--p', ((me.recall || 0) * 100).toFixed(0));
+      rb.classList.toggle('on', !!me.recall);
+    }
+  }
+  if (me.dead && (snap.mode === 'arena' || snap.mode === 'moba')) {
     $('#hud-dead').classList.add('on');
     $('#hud-dead').textContent = `${Math.max(0, me.respawnAt - snap.t).toFixed(1)} 秒后复活`;
   } else $('#hud-dead').classList.remove('on');
@@ -911,8 +921,9 @@ function startInputLoop() {
     if (S.keys.s || S.keys.arrowdown) my += 1;
     const atk = S.keys.j || S.keys[' '] ? 1 : 0;
     const heavy = S.keys.l || S.keys.u ? 1 : 0;
+    const recall = S.recallHeld ? 1 : 0;
     const dash = S.keys.k || S.keys.shift ? 1 : 0;
-    const input = { mx, my, atk, heavy, dash, skills: S.pendingSkills };
+    const input = { mx, my, atk, heavy, recall, dash, skills: S.pendingSkills };
     if (S.local) simSetInput(S.local, S.localId, input);
     else send({ t: 'input', input });
     S.pendingSkills = [];
@@ -970,6 +981,12 @@ function bindTouch() {
   const dash = $('#btn-dash');
   dash.addEventListener('touchstart', e => { e.preventDefault(); S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
   dash.addEventListener('click', () => { S.keys.k = true; setTimeout(() => S.keys.k = false, 80); });
+  const recallBtn = $('#btn-recall');
+  if (recallBtn) recallBtn.onclick = () => {
+    S.recallHeld = !S.recallHeld;
+    recallBtn.classList.toggle('on', S.recallHeld);
+    toast(S.recallHeld ? '回城读条中，别动' : '取消回城');
+  };
   const heavyBtn = $('#btn-heavy');
   const tapKey = (key) => { S.keys[key] = true; setTimeout(() => { S.keys[key] = false; }, 90); };
   heavyBtn.addEventListener('touchstart', e => { e.preventDefault(); tapKey('l'); });

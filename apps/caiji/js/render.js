@@ -50,7 +50,7 @@ export class BattleRenderer {
   }
 
   resize() {
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(1.6, devicePixelRatio || 1);
     const r = this.canvas.getBoundingClientRect();
     this.canvas.width = Math.max(1, Math.round(r.width * dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * dpr));
@@ -105,6 +105,7 @@ export class BattleRenderer {
   }
 
   addFx(ev, snap) {
+    if (this.particles.length > 160) this.particles.splice(0, 60);
     const now = performance.now();
     const el = ELEMENT_COLORS[ev.element] || null;
     switch (ev.type) {
@@ -331,6 +332,20 @@ export class BattleRenderer {
   }
 
   drawFloor(ctx, world, snap) {
+    const key = snap.mode + ':' + world.w + 'x' + world.h;
+    if (this.bgKey !== key) {
+      const cv = document.createElement('canvas');
+      cv.width = world.w; cv.height = world.h;
+      const c2 = cv.getContext('2d');
+      this.paintStaticFloor(c2, world, snap);
+      this.bgCache = cv;
+      this.bgKey = key;
+    }
+    ctx.drawImage(this.bgCache, 0, 0);
+    this.paintDynamicFloor(ctx, world, snap);
+  }
+
+  paintStaticFloor(ctx, world, snap) {
     const W = world.w, H = world.h;
     const g = ctx.createRadialGradient(W / 2, H * 0.55, 40, W / 2, H * 0.55, Math.max(W, H) * 0.75);
     g.addColorStop(0, '#2a1e14');
@@ -339,7 +354,7 @@ export class BattleRenderer {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
-    // 地砖：两色棋盘 + 细缝
+    // 地砖
     const tile = 140;
     for (let ty = 0; ty < H; ty += tile) {
       for (let tx = 0; tx < W; tx += tile) {
@@ -349,87 +364,34 @@ export class BattleRenderer {
         }
       }
     }
-    ctx.save();
     ctx.strokeStyle = 'rgba(198,162,98,0.085)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= W; x += tile) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
     for (let y = 0; y <= H; y += tile) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    ctx.restore();
 
-    if (snap.mode === 'arena') {
+    // 墨迹
+    for (let i = 0; i < 5; i++) {
+      const cx = (i * 431 + 210) % W, cy = (i * 277 + 160) % H;
+      const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240 + i * 40);
+      rg.addColorStop(0, 'rgba(214,178,110,0.028)');
+      rg.addColorStop(1, 'rgba(214,178,110,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(cx - 300, cy - 300, 600, 600);
+    }
+
+    // 队伍区
+    if (snap.mode === 'arena' || snap.mode === 'moba') {
       for (const [team, x] of [[0, 0], [1, W - 340]]) {
-        const c = team === 0 ? '84,170,255' : '255,110,120';
+        const c = team === 0 ? '159,176,138' : '200,68,46';
         const grd = ctx.createLinearGradient(x, 0, x + 340, 0);
-        grd.addColorStop(team === 0 ? 0 : 1, `rgba(${c},0.20)`);
+        grd.addColorStop(team === 0 ? 0 : 1, `rgba(${c},0.16)`);
         grd.addColorStop(team === 0 ? 1 : 0, `rgba(${c},0)`);
         ctx.fillStyle = grd;
         ctx.fillRect(x, 0, 340, H);
       }
-      ctx.font = 'bold 150px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(255,255,255,0.028)';
-      ctx.fillText(snap.score?.[0] ?? 0, W / 2 - 190, H / 2 + 55);
-      ctx.fillText(snap.score?.[1] ?? 0, W / 2 + 190, H / 2 + 55);
-    } else {
-      ctx.save();
-      ctx.translate(W / 2, H / 2);
-      for (let i = 0; i < 2; i++) {
-        ctx.beginPath();
-        ctx.arc(0, 0, 150 + i * 46, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(120,180,255,${0.07 - i * 0.03})`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.rotate(this.time * 0.15);
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const x = Math.cos(a) * 120, y = Math.sin(a) * 120;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = 'rgba(120,180,255,0.09)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
     }
 
-    // 光斑
-    for (const spot of this.lightSpots || []) {
-      const g2 = ctx.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, spot.r);
-      g2.addColorStop(0, hexA(spot.c, 0.12 + Math.sin(this.time * spot.s + spot.p) * 0.04));
-      g2.addColorStop(1, hexA(spot.c, 0));
-      ctx.fillStyle = g2;
-      ctx.fillRect(spot.x - spot.r, spot.y - spot.r, spot.r * 2, spot.r * 2);
-    }
-
-    // 四角火把
-    const corners = [[90, 90], [W - 90, 90], [90, H - 90], [W - 90, H - 90]];
-    for (const [cx, cy] of corners) {
-      const flick = 0.8 + Math.sin(this.time * 9 + cx * 0.01) * 0.2;
-      const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 130 * flick);
-      fg.addColorStop(0, 'rgba(255,190,110,0.22)');
-      fg.addColorStop(1, 'rgba(255,150,60,0)');
-      ctx.fillStyle = fg;
-      ctx.fillRect(cx - 130, cy - 130, 260, 260);
-      ctx.beginPath();
-      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,210,140,0.9)';
-      ctx.fill();
-    }
-
-    // 雾
-    ctx.save();
-    for (let i = 0; i < 3; i++) {
-      const fx = ((this.time * (6 + i * 4) + i * 420) % (W + 500)) - 250;
-      const fog = ctx.createRadialGradient(fx, H * (0.3 + i * 0.22), 0, fx, H * (0.3 + i * 0.22), 330);
-      fog.addColorStop(0, 'rgba(120,170,255,0.05)');
-      fog.addColorStop(1, 'rgba(120,170,255,0)');
-      ctx.fillStyle = fog;
-      ctx.fillRect(fx - 340, 0, 680, H);
-    }
-    ctx.restore();
-
+    // 边框
     ctx.strokeStyle = 'rgba(198,162,98,0.38)';
     ctx.lineWidth = 3;
     ctx.strokeRect(3, 3, W - 6, H - 6);
@@ -438,50 +400,65 @@ export class BattleRenderer {
     ctx.strokeRect(8, 8, W - 16, H - 16);
 
     if (snap.mode === 'moba') this.drawMobaLane(ctx, world, snap);
+    if (snap.mode === 'fight') {
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 150 + i * 46, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(198,162,98,${0.07 - i * 0.03})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
-  drawMobaLane(ctx, world, snap) {
-    const lanes = snap.lanes || [world.h * 0.22, world.h * 0.5, world.h * 0.78];
-    // 河道（斜穿地图）
-    ctx.save();
-    ctx.translate(world.w / 2, world.h / 2);
-    ctx.rotate(-0.42);
-    const river = ctx.createLinearGradient(0, -90, 0, 90);
-    river.addColorStop(0, 'rgba(60,140,220,0)');
-    river.addColorStop(0.5, 'rgba(70,150,230,0.22)');
-    river.addColorStop(1, 'rgba(60,140,220,0)');
-    ctx.fillStyle = river;
-    ctx.fillRect(-world.w * 0.7, -90, world.w * 1.4, 180);
-    ctx.restore();
-
-    // 三路
-    for (const y of lanes) {
-      const g = ctx.createLinearGradient(0, y - 80, 0, y + 80);
-      g.addColorStop(0, 'rgba(120,180,255,0)');
-      g.addColorStop(0.5, 'rgba(120,180,255,0.09)');
-      g.addColorStop(1, 'rgba(120,180,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, y - 80, world.w, 160);
-      ctx.setLineDash([24, 22]);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = 'rgba(150,205,255,0.16)';
-      ctx.beginPath();
-      ctx.moveTo(200, y);
-      ctx.lineTo(world.w - 200, y);
-      ctx.stroke();
-      ctx.setLineDash([]);
+  paintDynamicFloor(ctx, world, snap) {
+    const W = world.w, H = world.h;
+    // 光斑（减少数量，保留两处）
+    for (let i = 0; i < 2; i++) {
+      const spot = this.lightSpots[i];
+      if (!spot) continue;
+      const g2 = ctx.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, spot.r);
+      g2.addColorStop(0, hexA(spot.c, 0.10 + Math.sin(this.time * spot.s + spot.p) * 0.03));
+      g2.addColorStop(1, hexA(spot.c, 0));
+      ctx.fillStyle = g2;
+      ctx.fillRect(spot.x - spot.r, spot.y - spot.r, spot.r * 2, spot.r * 2);
     }
-
-    // 草丛
-    const bushes = snap.bushes || [];
-    for (const b of bushes) {
+    // 四角火把
+    const corners = [[90, 90], [W - 90, 90], [90, H - 90], [W - 90, H - 90]];
+    for (const [cx, cy] of corners) {
+      const flick = 0.8 + Math.sin(this.time * 9 + cx * 0.01) * 0.2;
+      const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 120 * flick);
+      fg.addColorStop(0, 'rgba(255,190,110,0.18)');
+      fg.addColorStop(1, 'rgba(255,150,60,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(cx - 120, cy - 120, 240, 240);
+    }
+    // 中央法阵（只在上方画）
+    if (snap.mode === 'fight') {
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(this.time * 0.12);
       ctx.beginPath();
-      ctx.ellipse(b.x, b.y, b.r, b.r * 0.7, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(46,120,86,0.22)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(80,200,140,0.18)';
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const x = Math.cos(a) * 120, y = Math.sin(a) * 120;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(198,162,98,0.10)';
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.restore();
+    }
+    if (snap.mode === 'arena') {
+      ctx.font = 'bold 150px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      ctx.fillText(snap.score?.[0] ?? 0, W / 2 - 190, H / 2 + 55);
+      ctx.fillText(snap.score?.[1] ?? 0, W / 2 + 190, H / 2 + 55);
     }
   }
 
@@ -492,6 +469,46 @@ export class BattleRenderer {
     vg.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, world.w, world.h);
+  }
+
+  drawMobaLane(ctx, world, snap) {
+    const lanes = snap.lanes || [world.h * 0.22, world.h * 0.5, world.h * 0.78];
+    ctx.save();
+    ctx.translate(world.w / 2, world.h / 2);
+    ctx.rotate(-0.42);
+    const river = ctx.createLinearGradient(0, -90, 0, 90);
+    river.addColorStop(0, 'rgba(70,110,150,0)');
+    river.addColorStop(0.5, 'rgba(80,120,160,0.16)');
+    river.addColorStop(1, 'rgba(70,110,150,0)');
+    ctx.fillStyle = river;
+    ctx.fillRect(-world.w * 0.7, -90, world.w * 1.4, 180);
+    ctx.restore();
+
+    for (const y of lanes) {
+      const g = ctx.createLinearGradient(0, y - 80, 0, y + 80);
+      g.addColorStop(0, 'rgba(198,162,98,0)');
+      g.addColorStop(0.5, 'rgba(198,162,98,0.07)');
+      g.addColorStop(1, 'rgba(198,162,98,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y - 80, world.w, 160);
+      ctx.setLineDash([24, 22]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(214,178,110,0.16)';
+      ctx.beginPath();
+      ctx.moveTo(200, y);
+      ctx.lineTo(world.w - 200, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    for (const b of snap.bushes || []) {
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y, b.r, b.r * 0.7, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(46,96,66,0.20)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120,170,120,0.16)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
   }
 
   drawStructures(ctx, snap) {
@@ -539,11 +556,8 @@ export class BattleRenderer {
         ctx.lineTo(0, -80);
         ctx.lineTo(-16, -98);
         ctx.closePath();
-        ctx.fillStyle = hexA(teamColor, 0.9);
-        ctx.shadowColor = teamColor;
-        ctx.shadowBlur = 18;
+        ctx.fillStyle = hexA(teamColor, 0.92);
         ctx.fill();
-        ctx.shadowBlur = 0;
       } else {
         // 基地法阵
         for (let ring = 0; ring < 2; ring++) {
@@ -582,10 +596,7 @@ export class BattleRenderer {
         cg.addColorStop(0.45, hexA(teamColor, 0.9));
         cg.addColorStop(1, hexA(teamColor, 0.25));
         ctx.fillStyle = cg;
-        ctx.shadowColor = teamColor;
-        ctx.shadowBlur = 30;
         ctx.fill();
-        ctx.shadowBlur = 0;
       }
       ctx.restore();
 
@@ -618,10 +629,7 @@ export class BattleRenderer {
       ctx.beginPath();
       ctx.arc(0, -8, m.r, 0, Math.PI * 2);
       ctx.fillStyle = c;
-      ctx.shadowColor = c;
-      ctx.shadowBlur = 10;
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.beginPath();
       ctx.arc(-3, -11, 2, 0, Math.PI * 2);
       ctx.arc(3, -11, 2, 0, Math.PI * 2);
@@ -1068,13 +1076,14 @@ export class BattleRenderer {
   drawParticles(ctx) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    const useGlow = this.particles.length < 70;
     for (const p of this.particles) {
       const k = 1 - p.age / p.ttl;
       ctx.globalAlpha = Math.max(0, k);
       ctx.fillStyle = p.color;
-      if (p.glow) {
+      if (p.glow && useGlow) {
         ctx.shadowColor = p.color;
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 10;
       }
       const s = p.size * (0.4 + k * 0.9);
       ctx.beginPath();

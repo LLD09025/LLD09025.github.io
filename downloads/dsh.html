@@ -52,7 +52,7 @@
 <div class="row"><button class="quiet" id="testConn" type="button">测试连接</button><button class="primary" id="saveSettings" type="button">保存设置</button></div><div class="status" id="testStatus"></div>
 <div class="field"><label for="promptPreset">助手风格</label><select id="promptPreset"><option value="general">通用助手</option><option value="writer">写作搭子</option><option value="concise">只说重点</option><option value="custom">自定义提示词</option></select></div><div class="field"><label for="systemPrompt">系统提示词</label><textarea id="systemPrompt" rows="5"></textarea></div>
 <div class="about">DSH 2.0.0 · 爱偷懒的端<br>免费使用，勿改名冒用、勿二次打包收费。</div></section></div>
-<div class="modal" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="modal-card"><h2 id="welcomeTitle">欢迎使用 DSH 2.0.0</h2><p>选择你的使用方式：网页版可以单独聊天（填自己的 Key）；完整能力（引擎、插件、技能、手机操控）在独立 App 里。</p><div class="modal-choice"><button class="primary" id="chooseWorkbench">下载完整版 App<small>79 MB，内置引擎，装完即用</small></button><button class="quiet" id="chooseFallback">仅用当前应用<small>打开轻量备用聊天，填写自己的模型 API Key</small></button></div><button class="fallback-link" id="skipWelcome" type="button">稍后选择</button></div></div>
+<div class="modal" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><div class="modal-card"><h2 id="welcomeTitle">欢迎使用 DSH 2.0.0</h2><p>选择你的使用方式：网页版可以单独聊天（填自己的 Key）；完整能力（引擎、插件、技能、手机操控）在独立 App 里。</p><div class="modal-choice"><button class="primary" id="chooseWorkbench">下载完整版 App<small>79 MB，内置引擎，已正式签名</small></button><button class="quiet" id="chooseFallback">仅用当前应用<small>打开轻量备用聊天，填写自己的模型 API Key</small></button></div><button class="fallback-link" id="skipWelcome" type="button">稍后选择</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
 (function(){
@@ -102,7 +102,7 @@ function showPage(id){document.querySelectorAll('.page').forEach(function(p){p.h
 var DSH_PAGES={interface:1,plugins:1,models:1,workspaces:1,'agent-team':1,schedules:1,phone:1,diagnostics:1,settings:1};
 function updateWorkbenchStatus(){var el=$('workbenchStatus');if(!el)return;el.textContent='网页版：聊天 + 本地 Key + 文件导入导出；完整能力请下载独立 App';el.classList.remove('ready')}
 function openDshGo(page){/* 不再跳转 独立 App：网页版只做自己的事，完整能力用独立 App */openAppDownload();return false}
-function openAppDownload(){try{window.open("https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.11.0/dsh-0.11.0.apk","_blank","noopener")}catch(e){location.href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.11.0/dsh-0.11.0.apk"}}
+function openAppDownload(){try{window.open("https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.12.0/dsh-0.12.0.apk","_blank","noopener")}catch(e){location.href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-dsh-0.12.0/dsh-0.12.0.apk"}}
 function isDshGoInstalled(){var n=native();try{if(n&&typeof n.isDshGoInstalled==='function')return !!n.isDshGoInstalled()}catch(e){}return null}
 function showPage(id){document.querySelectorAll('.page').forEach(function(p){var active=p.id===id;p.hidden=!active;p.classList.toggle('active',active)});document.querySelectorAll('.nav-btn[data-page]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-page')===id)});if(id==='sessionsPage')renderSessions()}
 function openGuide(){write(KEYS.welcomed,'1');$('welcomeModal').classList.add('on')}

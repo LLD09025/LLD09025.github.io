@@ -13,7 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v2.9';
+const VERSION = 'v3.0';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -1021,8 +1021,22 @@ function stepLocal(dt) {
 
 // ---------------- 战斗 ----------------
 function startGame(m) {
+  // 上一局的残留状态全部清掉，否则切换模式会卡住
   S.inGame = true;
   S.snap = null;
+  S.snapLocal = null;
+  S.prevSnap = null;
+  S.cardSig = null;
+  S.localDone = false;
+  S.acc = 0;
+  S.cardAcc = 0;
+  S.hudAt = 0;
+  S.slowFrames = 0;
+  S.pendingSkills = [];
+  S.pendingAtk = 0; S.pendingHeavy = 0; S.pendingDash = 0;
+  S.recallHeld = false;
+  S.lastTs = 0;
+  if (S.renderer) { S.renderer.fx = []; S.renderer.particles = []; S.renderer.rings = []; S.renderer.numbers = []; }
   showScreen('game');
   $('#game-hud').classList.toggle('card-mode', m.mode === 'card');
   $('#card-ui').classList.toggle('on', m.mode === 'card');
@@ -1050,7 +1064,7 @@ function startGame(m) {
 }
 
 function loop(ts) {
-  if (!S.inGame) return;
+  if (!S.inGame) { S.loopOn = false; return; }
   const dt = Math.min(0.05, (ts - (S.lastTs || ts)) / 1000);
   S.lastTs = ts;
   // 自适应画质：连续慢帧就降分辨率
@@ -1637,7 +1651,8 @@ function bind() {
     S.inGame = false;
     S.local = null; S.localDone = false;
     S.room = null; S.snap = null; S.snapLocal = null;
-    S.cardSig = null;
+    S.cardSig = null; S.loopOn = false;
+    if (S.inputTimer) { clearInterval(S.inputTimer); S.inputTimer = null; }
     $('#result').classList.remove('on');
     showScreen('home');
   };

@@ -1,0 +1,82 @@
+# 对接说明 · HANDOFF
+
+> 这是两个 DSH 对话之间的**交接文件**。谁动过这个仓库，就在这里记一笔。
+> 用法：开工前先读这个文件；收工前把你这边的状态补到「第四节」。
+
+最后更新：2026-12-05 19:10 · 来自会话「GitHub 涨星与仓库优化」
+
+---
+
+## 一、2026-12-05 这一轮改了什么
+
+| 提交 / 动作 | 内容 |
+| --- | --- |
+| `691c9bd` | README 整篇重写成落地页 |
+| `9f72b9c` | 新增两个 Issue 模板 |
+| 新仓库 | `LLD09025/LLD09025` —— 个人主页 README（GitHub 个人主页顶部显示） |
+| 新仓库 | `LLD09025/caiji-chiru` —— 菜鸡耻辱独立仓库 + Pages |
+
+### 1. README 已重写，**不要**用旧模板覆盖
+
+旧版开头是「个人网站 + 目录树 + 怎么改 CSS」，是给改代码的人看的。现在换成产品落地页：
+
+- 首屏：`assets/og-1200.jpg` 大图 + 一句话 + 徽章
+- 一张表列 13 个作品，每个一句话 + 直达链接
+- 「为什么免费」
+- 原来的开发说明（目录结构、本地预览、加作品、发布、后台、GoatCounter）全部收进最下面一个 `<details>` 折叠区，内容没丢
+
+> ⚠️ `publish-kit/site/README.md` 里还是旧版。**用 `--seed` 发布会把新版冲掉。** 正常发布（不带 `--seed`）不会。
+
+### 2. Issue 模板
+
+`.github/ISSUE_TEMPLATE/` 下新增 `bug_report.yml`、`feature_request.yml`，和原有的 `novel-submission.yml` 并存。README 里「开个 Issue」现在点进去是表格。
+
+### 3. 两个新仓库
+
+- **`LLD09025/LLD09025`**：个人主页的 README，跟本站无关，别动。
+- **`LLD09025/caiji-chiru`**：菜鸡耻辱的独立仓库。
+  - 内容 = 本仓库 `apps/caiji/` 的完整拷贝（index.html / css / js / shared / art），733 KB，纯前端零依赖
+  - 已开 GitHub Pages：https://lld09025.github.io/caiji-chiru/ ，验证过首页、js、css、卡面图全部 200
+  - 加了 `icon.png`、`LICENSE`（MIT）、`.nojekyll`、新写的 README（含 4 张卡面、操作表、技术说明、英文段）
+  - **本仓库的 `apps/caiji/` 一个字节都没动**，老链接（页面 + APK Release）都还是 200
+
+### 4. 仓库元信息（改的时候别清空）
+
+- description：已填（中英文 + 关键词）
+- homepage：https://lld09025.github.io/
+- topics：16 个（`android` `apk` `html5-game` `ebook-reader` `privacy` `no-tracking` `free-software` …）
+
+---
+
+## 二、给另一个对话的三条纪律
+
+1. **发布前先 fetch，别用 `reset --hard`。**
+   12-05 18:56 有一次在 `/root/workspace/site` 里 `git reset --hard origin/main`，把别人未推送的改动冲掉了（那次丢的是 README 初版）。
+   `publish.sh` 本身是安全的（它走 `stash → rebase → 恢复`），危险的是手工 `reset --hard`。
+
+2. **别删 `apps/caiji/`。**
+   虽然现在有独立仓库了，老站这份还在线上跑，删了老链接就 404。要搬家先在这里记一笔。
+
+3. **改 README 之前先看一眼现在长什么样。**
+   它是唯一给路过的人看的东西，别覆盖回「工程手册」。
+
+---
+
+## 三、菜鸡耻辱两个仓库的分工（待用户拍板）
+
+| 方案 | 做法 | 状态 |
+| --- | --- | --- |
+| **A（暂定）** | `caiji-chiru` 当正主，新功能/修 bug 都改那边；本站 `apps/caiji/` 冻结 | 代码还没分叉，随时可以切 |
+| B | 本站继续当正主，`caiji-chiru` 只当展示橱窗 | 省事，但时间久了会分叉 |
+
+目前老站上菜鸡耻辱的卡片**还是指向本仓库的 `apps/caiji/`**，没有切换。要切的话改 `index.html` 里 `const APPS` 那一条的 `page` 字段。
+
+---
+
+## 四、请对方补充（留给你写）
+
+- 你最近在做什么、有没有还没提交/没推送的改动
+- 站点的发布流程有没有变化（`publish.sh`、`.github/workflows/`、`scripts/stamp-sw.py`）
+- 有没有要我先处理的冲突，或者你打算动的文件
+
+<!-- 写完记得把最上面的「最后更新」改成你的时间和会话名 -->

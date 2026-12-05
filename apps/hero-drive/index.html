@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#10141c">
+<meta name="author" content="爱偷懒的端">
+<meta name="description" content="超级小车神 · 三车道极速追逐小游戏 · 作者 爱偷懒的端">
 <title>超级小车神</title>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #10141c; overflow: hidden; overscroll-behavior: none; }
@@ -1355,8 +1357,9 @@
         button('车房', 140, 660, halfW, 76, function () { game.state = 'garage'; }, '#12b886');
         button('排行榜', 164 + halfW, 660, halfW, 76, function () { game.boardPage = 0; game.state = 'board'; }, '#7b5cff');
         renderer.text('最高分 ' + save.bestScore + ' · 总金币 ' + save.totalCoins, DESIGN_W / 2, 776, 22, '#5a6472', 'center');
-        renderer.text('左右点屏幕切道 · 躲车流拿金币 · 擦身而过加连击', DESIGN_W / 2, 816, 18, '#8b95a5', 'center', 'normal');
-        renderer.text('撞车后可看广告复活一次', DESIGN_W / 2, 848, 18, '#8b95a5', 'center', 'normal');
+        renderer.text('左右点屏幕切道 · 躲车流拿金币 · 擦身而过加连击', DESIGN_W / 2, 812, 18, '#8b95a5', 'center', 'normal');
+        renderer.text('撞车后可看广告复活一次', DESIGN_W / 2, 840, 18, '#8b95a5', 'center', 'normal');
+        renderer.text('作者：爱偷懒的端 · lld09025.github.io', DESIGN_W / 2, 884, 17, '#a9b4c4', 'center', 'normal');
       }
 
       if (game.state === 'garage') {
@@ -1409,7 +1412,8 @@
 
       if (game.state === 'board') {
         panel('排行榜', '本机前 50 名 · 成绩存在这台设备上', 150, 1000);
-        renderer.text('玩家：' + save.playerName, DESIGN_W / 2, 336, 24, '#5a6472', 'center', 'normal');
+        renderer.text('玩家：' + save.playerName, DESIGN_W / 2, 332, 24, '#5a6472', 'center', 'normal');
+        renderer.text('作者：爱偷懒的端', DESIGN_W / 2, 222, 17, '#a9b4c4', 'center', 'normal');
         var perPage = 10;
         var rows = save.scores;
         var pages = Math.max(1, Math.ceil(rows.length / perPage));
@@ -1457,6 +1461,7 @@
         button('再来一局', 140, 596, DESIGN_W - 280, 86, startRun, '#2f7bff');
         button('排行榜', 140, 694, (DESIGN_W - 280 - 24) / 2, 70, function () { game.boardPage = 0; game.state = 'board'; }, '#7b5cff');
         button('返回大厅', 164 + (DESIGN_W - 280 - 24) / 2, 694, (DESIGN_W - 280 - 24) / 2, 70, function () { game.state = 'menu'; }, '#5a6472');
+        renderer.text('作者：爱偷懒的端', DESIGN_W / 2, 812, 18, '#a9b4c4', 'center', 'normal');
       }
     }
 

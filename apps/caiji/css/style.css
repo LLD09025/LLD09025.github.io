@@ -238,9 +238,9 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
   text-shadow:0 2px 12px #000}
 .timer{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;
   background:rgba(5,8,14,.6);border:1px solid var(--line);border-radius:9px;padding:3px 9px}
-.hud-bottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);
-  display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.bars{flex:1;max-width:190px;display:flex;flex-direction:column;gap:5px}
+.hud-bottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);
+  display:flex;align-items:flex-end;justify-content:flex-start;gap:12px}
+.bars{flex:1;max-width:200px;display:flex;flex-direction:column;gap:5px}
 .hpbar{position:relative;height:17px;background:rgba(4,7,13,.8);border:1px solid var(--line);
   border-radius:9px;overflow:hidden;box-shadow:inset 0 1px 0 #ffffff10}
 .hpbar #hud-hp{height:100%;width:100%;border-radius:9px;
@@ -253,8 +253,9 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
   overflow:hidden}
 .enbar div{height:100%;width:0;background:linear-gradient(90deg,#ffc860,#ff9f43);
   box-shadow:0 0 12px #ffc86066;transition:width .15s}
-.skills{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
-.skbtn{position:relative;width:47px;height:47px;border-radius:14px;border:1px solid var(--c);
+.skills{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 268px);
+  display:grid;grid-template-columns:repeat(2,1fr);gap:6px;justify-items:end}
+.skbtn{position:relative;width:52px;height:52px;border-radius:50%;border:1px solid var(--c);
   background:color-mix(in srgb,var(--c) 18%,#080d16);color:var(--txt);font-size:10.5px;
   font-weight:800;display:grid;place-items:center;text-align:center;line-height:1.15;
   pointer-events:auto;overflow:hidden;box-shadow:0 8px 18px -12px var(--c);transition:transform .1s}
@@ -660,9 +661,9 @@ html,body{background:#0c0906}
   border:1px solid var(--line);border-radius:14px;padding:9px 11px}
 .sgs-row.foe{border-color:rgba(200,68,46,.34)}
 .sgs-row.mine{border-color:rgba(159,176,138,.34)}
-.sgs-portrait{width:52px;height:52px;border-radius:10px;overflow:hidden;flex:none;
-  border:2px solid #c9a452;background:#1a1208;display:grid;place-items:center}
-.sgs-avatar{width:100%;height:100%;object-fit:cover}
+.sgs-portrait{width:56px;height:56px;border-radius:50%;overflow:visible;flex:none;
+  background:transparent;display:grid;place-items:center;position:relative;top:-2px}
+.sgs-avatar{width:56px;height:56px;object-fit:cover;border-radius:50%;display:block}
 .sgs-tile{width:100%;height:100%;display:grid;place-items:center;background:
   linear-gradient(180deg,#efe3c8,#dccaa4);color:#2b1e12;font-family:var(--serif);
   font-size:22px;font-weight:900;border:1px solid var(--c)}
@@ -887,3 +888,36 @@ html,body{background:#0c0906}
   margin:0 0 8px;padding:7px 10px;border-radius:9px;background:rgba(217,180,94,.1);
   border:1px solid rgba(217,180,94,.26)}
 .sel-tip:empty{display:none}
+
+/* 武将徽章 + 技能图标 */
+.sel-tile.has-img{display:flex;gap:8px;align-items:center;padding:7px 8px}
+.st-img{width:46px;height:46px;border-radius:50%;flex:none;border:2px solid var(--c,#d9b45e);
+  box-shadow:0 3px 10px -4px #000}
+.st-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.sel-card.has-img{display:flex;gap:9px;align-items:center}
+.sc-img{width:54px;height:54px;border-radius:50%;flex:none;border:2px solid var(--c,#d9b45e);
+  box-shadow:0 4px 12px -5px #000}
+.sgs-avatar{border-radius:50%}
+.sgs-portrait{border-radius:50%;border-width:2px}
+.sgs-tile{border-radius:50%}
+/* 技能按钮：图标 + 名字 */
+.skbtn{background-size:cover;background-position:center;overflow:hidden}
+.skbtn .sk-label{position:absolute;left:0;right:0;bottom:0;font-size:8.5px;line-height:1.1;
+  padding:2px 1px 3px;background:linear-gradient(0deg,rgba(12,8,4,.94),rgba(12,8,4,.6));
+  font-family:var(--serif);letter-spacing:.5px}
+.skbtn{display:block}
+.skbtn::after{border-radius:inherit}
+/* 卡牌模式技能：图标 */
+.sgs-skill{position:relative;background-size:cover;background-position:center;
+  width:56px;height:56px;padding:0;border-radius:50%;overflow:hidden;border:2px solid rgba(200,68,46,.5)}
+.sgs-skill b{position:absolute;left:0;right:0;bottom:0;font-size:8px;padding:2px 1px 3px;
+  background:rgba(12,8,4,.9);font-family:var(--serif)}
+.sgs-skill.dis{opacity:.4;filter:grayscale(.6)}
+
+/* 关键：.t-* 规则用了 background 简写，会把 size/position 重置，这里用同特异度覆盖回来 */
+.sgs-card.t-basic,.sgs-card.t-trick,.sgs-card.t-equip{
+  background-size:cover;background-position:center;background-repeat:no-repeat}
+.sgs-card.t-basic{background-color:#e8dcc6}
+.played-card,.judge-card{background-size:cover;background-position:center;background-repeat:no-repeat}
+.played-card.t-trick,.judge-card{background-color:#e6dcea}
+.played-card.t-equip{background-color:#e8e0c4}

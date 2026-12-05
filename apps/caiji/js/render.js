@@ -40,6 +40,7 @@ export class BattleRenderer {
     this.flash = null;
     this.zoom = 1;
     this.time = 0;
+    this.scenes = {};
     this.lightSpots = [
       { x: 300, y: 200, r: 380, c: '#d9b45e', s: 0.7, p: 0 },
       { x: 980, y: 520, r: 420, c: '#c8442e', s: 0.5, p: 2 },
@@ -383,32 +384,19 @@ export class BattleRenderer {
   paintStaticFloor(ctx, world, snap) {
     const W = world.w, H = world.h;
 
-    // ---- 天空 / 远景 ----
-    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.42);
-    sky.addColorStop(0, '#0a0705');
-    sky.addColorStop(0.55, '#231810');
-    sky.addColorStop(1, '#3a2818');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H * 0.42);
-
-    // 远处山脊
-    ctx.save();
-    ctx.globalAlpha = 0.5;
-    for (let k = 0; k < 3; k++) {
-      const base = H * (0.30 + k * 0.035);
-      const amp = 60 - k * 14;
-      ctx.beginPath();
-      ctx.moveTo(-40, base);
-      for (let x = -40; x <= W + 40; x += 90) {
-        const n = Math.sin((x + k * 200) / 190) * amp + Math.sin((x + k * 90) / 61) * amp * 0.4;
-        ctx.lineTo(x, base - Math.abs(n));
-      }
-      ctx.lineTo(W + 40, base);
-      ctx.closePath();
-      ctx.fillStyle = ['#181008', '#221609', '#2c1d11'][k];
-      ctx.fill();
+    // ---- 远景贴图 ----
+    const scene = this.loadScene(snap.mode);
+    if (scene && scene.ready) {
+      const sh = Math.round(H * 0.42);
+      ctx.drawImage(scene, 0, 0, W, sh);
+    } else {
+      const sky = ctx.createLinearGradient(0, 0, 0, H * 0.42);
+      sky.addColorStop(0, '#0a0705');
+      sky.addColorStop(0.55, '#231810');
+      sky.addColorStop(1, '#3a2818');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H * 0.42);
     }
-    ctx.restore();
 
     // 地面
     const ground = ctx.createLinearGradient(0, H * 0.36, 0, H);
@@ -492,6 +480,17 @@ export class BattleRenderer {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+  }
+
+  loadScene(mode) {
+    if (!this.scenes) this.scenes = {};
+    if (this.scenes[mode]) return this.scenes[mode];
+    const im = new Image();
+    const key = ['fight', 'moba', 'arena', 'card'].includes(mode) ? mode : 'fight';
+    im.onload = () => { im.ready = true; this.bgKey = null; };
+    im.src = `art/scene/${key}.jpg`;
+    this.scenes[mode] = im;
+    return im;
   }
 
   paintDynamicFloor(ctx, world, snap) {
@@ -896,7 +895,7 @@ export class BattleRenderer {
     ctx.scale((p.face < 0 ? -1 : 1) * squashX, squashY);
 
     const el = ELEMENT_COLORS[p.element] || '#ffffff';
-    const useBlur = this.images.size <= 4;
+    const useBlur = !this.lowQ && this.images.size <= 4;
     if (useBlur) {
       ctx.shadowColor = hexA(el, 0.55 + prof.chaos * 0.4);
       ctx.shadowBlur = 10 + prof.chaos * 16;
@@ -962,6 +961,19 @@ export class BattleRenderer {
       ctx.font = '600 11px "Noto Serif SC","Songti SC",serif';
       ctx.fillStyle = 'rgba(122,35,24,0.85)';
       ctx.fillText(p.title, 0, -12);
+    }
+    // 势力印
+    if (p.state) {
+      const sc = STATE_COLORS[p.state] || '#8fa0c0';
+      ctx.beginPath();
+      ctx.arc(-w / 2 + 14, -h + 14, 11, 0, Math.PI * 2);
+      ctx.fillStyle = sc;
+      ctx.fill();
+      ctx.font = '700 13px "Noto Serif SC","Songti SC",serif';
+      ctx.fillStyle = '#1a1208';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.state, -w / 2 + 14, -h + 19);
+      ctx.textAlign = 'center';
     }
     ctx.restore();
   }

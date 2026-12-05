@@ -222,7 +222,7 @@ export function heroToChar(hero) {
   return {
     id: 'hero_' + hero.id, name: hero.name, element: hero.element,
     stats: { ...hero.stats }, skills: [...hero.skills],
-    chaos: 20, bodyRatio: 1.5, state: hero.state, title: hero.title,
+    chaos: 20, bodyRatio: 1.5, state: hero.state, title: hero.title, heroId: hero.id,
   };
 }
 
@@ -327,6 +327,7 @@ export function compileCharacter(char) {
     bodyRatio: char.bodyRatio || 2.2,
     state: char.state || null,
     title: char.title || null,
+    heroId: char.heroId || null,
   };
   return c;
 }

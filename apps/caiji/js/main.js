@@ -13,7 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v3.0';
+const VERSION = 'v3.1';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -766,10 +766,13 @@ function heroTileHTML(hero, selected, mine) {
       <b>我的照片角色</b><small>${S.char?.name || '我朋友'}</small></button>`;
   }
   const st = STATES[hero.state] || { color: '#8fa0c0' };
-  return `<button class="sel-tile ${selected ? 'sel' : ''}" data-h="${hero.id}" style="--c:${st.color}">
-    <span class="st-top"><i>${hero.state}</i><em>${hero.title}</em></span>
-    <b>${hero.name}</b>
-    <small>${hero.desc}</small>
+  return `<button class="sel-tile has-img ${selected ? 'sel' : ''}" data-h="${hero.id}" style="--c:${st.color}">
+    <img class="st-img" src="art/heroes/${hero.id}.jpg" alt="">
+    <span class="st-body">
+      <span class="st-top"><i>${hero.state}</i><em>${hero.title}</em></span>
+      <b>${hero.name}</b>
+      <small>${hero.desc}</small>
+    </span>
   </button>`;
 }
 
@@ -792,14 +795,14 @@ function renderSelect() {
   }
   const meHero = SEL.me?.kind === 'hero' ? HEROES.find(h => h.id === SEL.me.id) : null;
   $('#sel-me').innerHTML = meHero
-    ? `<div class="sel-card" style="--c:${STATES[meHero.state]?.color || '#8fa0c0'}">
-        <span class="st-top"><i>${meHero.state}</i><em>${meHero.title}</em></span>
-        <b>${meHero.name}</b><small>${meHero.desc}</small></div>`
+    ? `<div class="sel-card has-img" style="--c:${STATES[meHero.state]?.color || '#8fa0c0'}">
+        <img class="sc-img" src="art/heroes/${meHero.id}.jpg" alt="">
+        <span class="st-body"><b>${meHero.name}</b><small>${meHero.title} · ${meHero.desc}</small></span></div>`
     : `<div class="sel-card mine"><b>${S.char?.name || '你的照片角色'}</b><small>照片立牌 · ${(S.char?.skills || []).filter(x => x.type !== 'passive').length} 主动 · ${(S.char?.skills || []).filter(x => x.type === 'passive').length} 锁定技</small></div>`;
   const f = SEL.foe;
-  $('#sel-foe').innerHTML = `<div class="sel-card" style="--c:${STATES[f.state]?.color || '#8fa0c0'}">
-    <span class="st-top"><i>${f.state}</i><em>${f.title}</em></span>
-    <b>${f.name}</b><small>${f.desc}</small></div>`;
+  $('#sel-foe').innerHTML = `<div class="sel-card has-img" style="--c:${STATES[f.state]?.color || '#8fa0c0'}">
+    <img class="sc-img" src="art/heroes/${f.id}.jpg" alt="">
+    <span class="st-body"><b>${f.name}</b><small>${f.title} · ${f.desc}</small></span></div>`;
 }
 
 function startSoloMoba() {
@@ -1115,8 +1118,8 @@ function updateHud(snap) {
     box.dataset.sig = skills.join(',');
     box.innerHTML = skills.map((id, i) => {
       const sk = SKILL_MAP[id];
-      return `<button class="skbtn" data-i="${i}" style="--c:${ELEMENTS[sk.element]?.color || '#fff'}">
-        <b>${sk.name}</b><small>${i + 1}</small><span class="cd"></span></button>`;
+      return `<button class="skbtn" data-i="${i}" style="--c:${ELEMENTS[sk.element]?.color || '#fff'};background-image:url(art/skills/${sk.id}.jpg)">
+        <b class="sk-label">${sk.name}</b><small>${i + 1}</small><span class="cd"></span></button>`;
     }).join('');
     $$('.skbtn', box).forEach(b => b.onclick = () => act('skill', Number(b.dataset.i)));
   }
@@ -1324,6 +1327,7 @@ function judgeRow(p) {
 }
 
 function portraitHTML(p, mine) {
+  if (p.heroId) return `<img class="sgs-avatar" src="art/heroes/${p.heroId}.jpg" alt="">`;
   if (p.avatar) return `<img class="sgs-avatar" src="${p.avatar}" alt="">`;
   const st = STATES[p.state] || { color: '#8fa0c0' };
   return `<div class="sgs-tile" style="--c:${st.color}"><span>${(p.name || '将')[0]}</span></div>`;
@@ -1418,7 +1422,7 @@ function renderCard(snap) {
     <div class="sgs-bottom">
       ${panel(me, true)}
       ${(me.skills || []).length ? `<div class="sgs-skills">${me.skills.map((sk, i) =>
-        `<button class="sgs-skill ${myTurn ? '' : 'dis'}" data-sk="${i}">${sk.name}</button>`).join('')}</div>` : ''}
+        `<button class="sgs-skill ${myTurn ? '' : 'dis'}" data-sk="${i}" style="background-image:url(art/skills/${sk.id}.jpg)"><b>${sk.name}</b></button>`).join('')}</div>` : ''}
       <div class="sgs-hand">${handCards}</div>
       <div class="card-actions">
         ${reacting ? `<button id="card-pass">不出</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}

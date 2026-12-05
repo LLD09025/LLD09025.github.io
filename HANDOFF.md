@@ -321,3 +321,35 @@
 - `README.md` 的「更新和反馈」也加了群号。
 
 想撤掉：搜 `data-lld-group` 删掉那个 `<p>` 即可。
+
+---
+
+## 十一、Windows 版上架（2026-12-05 22:35）
+
+用户要求「把 Windows 的那几个都放到网站上，像墨匣那样的版本选择」。
+
+### 上架了什么
+
+| 作品 | 形式 | 链接 |
+| --- | --- | --- |
+| **夏洛克** | 真 `sherlock-win.exe`（5.9 MB，Go 交叉编译，x86-64） | Release `win-sherlock-1.0` |
+| **狗头军师** | 单文件 HTML（30 KB），双击用浏览器打开即用 | `downloads/goutoujunshi.html` 已有 |
+
+### 改了哪些页面
+
+- `apps/sherlock.html`：顶部按钮加「Windows 版 · 5.7 MB」；「版本下载」段落改成三端说明并加一条 Windows 记录；信息表「系统」补 Windows 10/11
+- `apps/goutoujunshi.html`：加「Windows 版 · 30 KB」按钮 + 一段「电脑上怎么用」
+- `index.html` 的 `const APPS`：夏洛克 `platforms` → `['android','windows']`
+- `README.md`：夏洛克一行平台改「安卓 · Windows」
+
+### Release 约定（和 apk- 那套并行）
+
+- **exe 类**：tag 用 `win-<名字>-<版本>`，手动 `gh release create` 上传
+- **apk 类**：仍然是 `apk-<名字>` + `dist/` 里放包，走 `publish-apk.yml` 自动建 Release
+
+两个前缀不冲突，`sync-release.py` 只认 `apk-`，不会误处理 exe。
+
+### 还没做
+
+- **小鱼 Windows**：素材在本地 APK 里（106 个 webp，422 MB），工程要 Electron 壳；
+  这台机器出不了 Windows 安装包（没有 Windows 环境），只能交工程 + 打包脚本。

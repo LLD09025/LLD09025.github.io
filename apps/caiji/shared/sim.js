@@ -160,6 +160,7 @@ function damageUnit(state, srcTeam, srcPlayer, target, amount) {
   });
   if (target.hp <= 0) {
     target.hp = 0; target.dead = true;
+    if (!target.kind) pushFx(state, { type: 'unitDie', x: target.x, y: target.y, team: target.team });
     pushFx(state, { type: 'break', x: target.x, y: target.y, kind: target.kind, owner: target.id });
     if (target.kind === 'core') finish(state, 'team' + target.team);
   }
@@ -178,7 +179,8 @@ function updateMoba(state) {
         s.atkCd = s.kind === 'core' ? 1.5 : 1.25;
         const dmg = s.kind === 'core' ? 130 : 72;
         damageUnit(state, s.team, null, near.u, dmg);
-        pushFx(state, { type: 'bolt', x: s.x, y: s.y - 40, x2: near.u.x, y2: near.u.y, color: s.team === 0 ? '#6fb4ff' : '#ff8a9a' });
+        pushFx(state, { type: 'bolt', x: s.x, y: s.y - 40, x2: near.u.x, y2: near.u.y, color: s.team === 0 ? '#9fd0b0' : '#e8896a' });
+        pushFx(state, { type: 'towerShot', x: s.x, y: s.y - 40, x2: near.u.x, y2: near.u.y, team: s.team });
       }
     }
   }
@@ -825,19 +827,24 @@ function judgePhase(state, p) {
     c.discard.push(card);
     const judged = judgeDraw(state, p);
     if (card.id === 'lebu') {
-      if (judged.color === 'red' && judged.id !== 'shan') {} // 简化：红色算过
-      if (judged.color === 'black') { p.skipPlay = true; cardLog(c, `${p.name} 乐不思蜀生效，跳过出牌`); }
-      else cardLog(c, `${p.name} 乐不思蜀判定通过`);
+      const fail = judged.color === 'black';
+      state.events.push({ type: 'judge', player: p.id, card: { name: judged.name, color: judged.color }, effect: '反间计', fail });
+      if (fail) { p.skipPlay = true; cardLog(c, `${p.name} 反间计生效，跳过出牌`); }
+      else cardLog(c, `${p.name} 反间计判定通过`);
     } else if (card.id === 'bingliang') {
-      if (judged.color === 'black') { p.skipDraw = true; cardLog(c, `${p.name} 兵粮寸断生效，跳过摸牌`); }
-      else cardLog(c, `${p.name} 兵粮寸断判定通过`);
+      const fail = judged.color === 'black';
+      state.events.push({ type: 'judge', player: p.id, card: { name: judged.name, color: judged.color }, effect: '绝粮', fail });
+      if (fail) { p.skipDraw = true; cardLog(c, `${p.name} 绝粮生效，跳过摸牌`); }
+      else cardLog(c, `${p.name} 绝粮判定通过`);
     } else if (card.id === 'shandian') {
-      if (judged.color === 'black') {
-        cardLog(c, `${p.name} 闪电命中，受 3 点伤害`);
+      const fail = judged.color === 'black';
+      state.events.push({ type: 'judge', player: p.id, card: { name: judged.name, color: judged.color }, effect: '火牛阵', fail });
+      if (fail) {
+        cardLog(c, `${p.name} 火牛阵命中，受 3 点伤害`);
         damageCard(state, p, 3, null);
       } else {
         const foe = state.players.find(x => x.id !== p.id);
-        if (foe) { foe.judge.push(card); cardLog(c, `闪电传给 ${foe.name}`); }
+        if (foe) { foe.judge.push(card); cardLog(c, `火牛阵传给 ${foe.name}`); }
       }
     }
   }

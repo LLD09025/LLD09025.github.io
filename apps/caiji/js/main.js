@@ -1154,6 +1154,9 @@ function cardFxFromEvents(snap) {
       floatNumber(ev.amount, ev.target === myId() ? 'mine' : 'foe', ev.crit);
     } else if (ev.type === 'die') {
       sfx.death();
+    } else if (ev.type === 'judge') {
+      showJudge(ev);
+      sfx.deal();
     }
   }
 }
@@ -1168,6 +1171,19 @@ function showPlayedCard(card, mine) {
   el.style.top = mine ? '44%' : '22%';
   layer.appendChild(el);
   setTimeout(() => el.remove(), 1100);
+}
+
+function showJudge(ev) {
+  const layer = $('#sgs-fx');
+  if (!layer) return;
+  const el = document.createElement('div');
+  el.className = `judge-card ${ev.card.color} ${ev.fail ? 'fail' : 'pass'}`;
+  el.innerHTML = `<span class="jc-label">判定 · ${ev.effect}</span>
+    <b>${ev.card.name}</b>
+    <span class="jc-suit">${ev.card.color === 'red' ? '♥' : '♠'}</span>
+    <span class="jc-result">${ev.fail ? '生效' : '通过'}</span>`;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1400);
 }
 
 function banner(text) {
@@ -1189,10 +1205,24 @@ function floatNumber(n, side, crit) {
   setTimeout(() => el.remove(), 900);
 }
 
+function sealResult(win, screenshotOnly) {
+  const layer = $('#sgs-fx');
+  if (!layer) return;
+  const mask = document.createElement('div');
+  mask.className = 'seal-mask';
+  layer.appendChild(mask);
+  setTimeout(() => mask.remove(), 1600);
+  const el = document.createElement('div');
+  el.className = 'win-seal ' + (win ? 'win' : 'lose');
+  el.textContent = win ? '胜' : '败';
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1600);
+}
+
 function showResult(m) {
   const win = S.local ? m.winner === 'me'
     : (m.winner === S.id || m.winner === 'team' + (S.snap?.players.find(p => p.id === S.id)?.team));
-  if (m.winner !== null) (win ? sfx.win : sfx.lose)();
+  if (m.winner !== null) { (win ? sfx.win : sfx.lose)(); sealResult(win); }
   if (S.local) {
     const box = $('#result');
     box.classList.add('on');
@@ -1377,7 +1407,7 @@ function boot() {
     };
     tryJoin();
   }
-  window.__cc = { S, send, startSolo, simSetInput, simSnapshot };   // 调试钩子
+  window.__cc = { S, send, startSolo, simSetInput, simSnapshot, showResult, sealResult };   // 调试钩子
   addEventListener('error', e => { window.__ccErr = String(e.message); });
   addEventListener('unhandledrejection', e => { window.__ccErr = 'rej:' + String(e.reason); });
 }

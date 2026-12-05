@@ -200,6 +200,18 @@ export class BattleRenderer {
         }
         break;
       }
+      case 'unitDie': {
+        for (let i = 0; i < 8; i++) {
+          const a = rnd(0, Math.PI * 2), sp = rnd(40, 180);
+          this.particles.push({ x: ev.x, y: ev.y - 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, ttl: rnd(0.2, 0.45), age: 0, size: rnd(2, 4), color: ev.team === 0 ? '#b4cdb0' : '#e8a894', grav: 400, drag: 2, glow: true });
+        }
+        break;
+      }
+      case 'towerShot': {
+        this.beams = this.beams || [];
+        this.beams.push({ x: ev.x, y: ev.y, x2: ev.x2, y2: ev.y2, age: 0, ttl: 0.18, color: ev.team === 0 ? '#cfe0b8' : '#e8896a' });
+        break;
+      }
       case 'bolt': {
         for (let i = 0; i < 6; i++) {
           this.particles.push({ x: (ev.x + ev.x2) / 2 + rnd(-20, 20), y: (ev.y + ev.y2) / 2 + rnd(-20, 20), vx: rnd(-120, 120), vy: rnd(-120, 120), ttl: 0.22, age: 0, size: rnd(2, 4), color: ev.color || '#ffe066', grav: 0, drag: 3, glow: true });
@@ -230,7 +242,7 @@ export class BattleRenderer {
     // 视野：竖屏按高度铺满，镜头跟着自己
     const me = snap.players.find(p => p.id === myId) || snap.players[0];
     const meD = me ? this.disp.get(me.id) || me : { x: world.w / 2, y: world.h / 2 };
-    const viewH = Math.min(world.h, snap.mode === 'moba' ? 900 : 780);
+    const viewH = Math.min(world.h, snap.mode === 'moba' ? 1180 : 780);
     const scale = (H / viewH) * this.zoom;
     const viewW = W / scale;
     let target = meD;
@@ -282,6 +294,7 @@ export class BattleRenderer {
     this.drawTrails(ctx);
     this.drawProjectiles(ctx, snap);
     this.drawOffscreenMarkers(ctx, snap, myId, { camX, camY, scale, W, H });
+    this.drawBeams(ctx);
     this.drawSlashes(ctx);
     this.drawParticles(ctx);
     this.drawRings(ctx);
@@ -627,20 +640,23 @@ export class BattleRenderer {
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(0, -8, m.r, 0, Math.PI * 2);
+      ctx.arc(0, -10, m.r * 1.25, 0, Math.PI * 2);
       ctx.fillStyle = c;
       ctx.fill();
+      ctx.strokeStyle = 'rgba(240,230,200,0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.beginPath();
       ctx.arc(-3, -11, 2, 0, Math.PI * 2);
       ctx.arc(3, -11, 2, 0, Math.PI * 2);
       ctx.fillStyle = '#08101c';
       ctx.fill();
       ctx.restore();
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      roundRect(ctx, m.x - 12, m.y - 32, 24, 3, 1.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      roundRect(ctx, m.x - 14, m.y - 38, 28, 3.5, 1.5);
       ctx.fill();
       ctx.fillStyle = c;
-      roundRect(ctx, m.x - 12, m.y - 32, 24 * Math.max(0, m.hp / m.maxHp), 3, 1.5);
+      roundRect(ctx, m.x - 14, m.y - 38, 28 * Math.max(0, m.hp / m.maxHp), 3.5, 1.5);
       ctx.fill();
     }
   }
@@ -1042,6 +1058,28 @@ export class BattleRenderer {
       ctx.fillStyle = hexA('#ffffff', 0.9);
       ctx.fill();
     }
+  }
+
+  drawBeams(ctx) {
+    if (!this.beams || !this.beams.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of this.beams) {
+      const k = b.age / b.ttl;
+      ctx.globalAlpha = (1 - k) * 0.9;
+      const g = ctx.createLinearGradient(b.x, b.y, b.x2, b.y2);
+      g.addColorStop(0, hexA(b.color, 0.9));
+      g.addColorStop(1, hexA(b.color, 0.15));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 4 * (1 - k) + 1;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    for (const b of this.beams) b.age += 1 / 60;
+    this.beams = this.beams.filter(b => b.age < b.ttl);
   }
 
   drawSlashes(ctx) {

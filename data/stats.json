@@ -1,28 +1,22 @@
 {
-  "total": 97,
+  "total": 113,
   "assets": [
     {
       "name": "xiaoyu-32.4-share.apk",
       "tag": "xiaoyu-32.4-share",
       "size": 448433264,
-      "count": 16
+      "count": 22
     },
     {
-      "name": "moxia-1.3.apk",
-      "tag": "moxia-1.3",
-      "size": 131964,
-      "count": 12
-    },
-    {
-      "name": "goutoujunshi-1.0.apk",
-      "tag": "goutoujunshi-1.0",
-      "size": 82792,
+      "name": "sherlock-1.1.apk",
+      "tag": "sherlock-1.1",
+      "size": 47102705,
       "count": 9
     },
     {
-      "name": "folia-0.7.29-backscreen3.apk",
-      "tag": "folia-backscreen-0.7.29",
-      "size": 17206295,
+      "name": "goutoujunshi-1.0.apk",
+      "tag": "local",
+      "size": 82792,
       "count": 9
     },
     {
@@ -32,10 +26,22 @@
       "count": 6
     },
     {
-      "name": "sherlock-1.1.apk",
-      "tag": "sherlock-1.1",
-      "size": 47102705,
-      "count": 6
+      "name": "dsh-1.3.0.apk",
+      "tag": "apk-dsh-1.3.0",
+      "size": 124623,
+      "count": 5
+    },
+    {
+      "name": "caiji-2.5.apk",
+      "tag": "apk-caiji-2.5",
+      "size": 132490,
+      "count": 5
+    },
+    {
+      "name": "caiji-2.3.apk",
+      "tag": "apk-caiji-2.3",
+      "size": 128394,
+      "count": 5
     },
     {
       "name": "backsmith-2.2.0.apk",
@@ -50,27 +56,87 @@
       "count": 5
     },
     {
-      "name": "moxia-1.1.apk",
-      "tag": "moxia-1.1",
-      "size": 115560,
-      "count": 4
-    },
-    {
       "name": "dsh-1.1.0.apk",
       "tag": "apk-dsh-1.1.0",
       "size": 120527,
-      "count": 3
+      "count": 4
     },
     {
       "name": "dsh-1.0.0.apk",
       "tag": "apk-dsh-1.0.0",
       "size": 116431,
+      "count": 4
+    },
+    {
+      "name": "dsh-0.7.0.apk",
+      "tag": "apk-dsh-0.7.0",
+      "size": 102021255,
+      "count": 3
+    },
+    {
+      "name": "caiji-2.0.apk",
+      "tag": "apk-caiji-2.0",
+      "size": 124298,
+      "count": 3
+    },
+    {
+      "name": "caiji-1.9.apk",
+      "tag": "apk-caiji-1.9",
+      "size": 124298,
       "count": 3
     },
     {
       "name": "dsh-1.2.0.apk",
       "tag": "apk-dsh-1.2.0",
       "size": 124623,
+      "count": 3
+    },
+    {
+      "name": "caiji-2.6.apk",
+      "tag": "apk-caiji-2.6",
+      "size": 132490,
+      "count": 2
+    },
+    {
+      "name": "caiji-2.2.apk",
+      "tag": "apk-caiji-2.2",
+      "size": 128394,
+      "count": 2
+    },
+    {
+      "name": "caiji-2.1.apk",
+      "tag": "apk-caiji-2.1",
+      "size": 128394,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.8.apk",
+      "tag": "apk-caiji-1.8",
+      "size": 120202,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.7.apk",
+      "tag": "apk-caiji-1.7",
+      "size": 120202,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.6.apk",
+      "tag": "apk-caiji-1.6",
+      "size": 120202,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.5.apk",
+      "tag": "apk-caiji-1.5",
+      "size": 116106,
+      "count": 2
+    },
+    {
+      "name": "caiji-1.4.apk",
+      "tag": "apk-caiji-1.4",
+      "size": 112010,
       "count": 2
     },
     {
@@ -116,17 +182,35 @@
       "count": 2
     },
     {
-      "name": "moxia-1.2.apk",
-      "tag": "moxia-1.2",
-      "size": 127868,
-      "count": 2
+      "name": "caiji-2.4.apk",
+      "tag": "apk-caiji-2.4",
+      "size": 132490,
+      "count": 1
     },
     {
-      "name": "folia-backscreen-source.zip",
-      "tag": "folia-backscreen-0.7.29",
-      "size": 43664,
-      "count": 1
+      "name": "caiji-2.7.apk",
+      "tag": "apk-caiji-2.7",
+      "size": 503757,
+      "count": 0
+    },
+    {
+      "name": "moxia-4.2-common.apk",
+      "tag": "local",
+      "size": 169125,
+      "count": 0
+    },
+    {
+      "name": "moxia-4.2-mi.apk",
+      "tag": "local",
+      "size": 169125,
+      "count": 0
+    },
+    {
+      "name": "picbox-0.1.13.apk",
+      "tag": "local",
+      "size": 20937773,
+      "count": 0
     }
   ],
-  "updated": "2026-12-05T01:51:01+00:00"
+  "updated": "2026-12-05T08:43:00+00:00"
 }

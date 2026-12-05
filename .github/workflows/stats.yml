@@ -33,6 +33,29 @@ jobs:
                       "count": a["download_count"],
                   })
                   total += a["download_count"]
+          # 本地托管的包（不在 Releases 里）保留历史条目，只补被首页引用的
+          import os, re as _re
+          prev = {}
+          try:
+              old = json.load(open("data/stats.json", encoding="utf-8"))
+              prev = {a["name"]: a.get("count", 0) for a in old.get("assets", [])}
+          except Exception:
+              pass
+          known = {a["name"] for a in assets}
+          referenced = set()
+          try:
+              idx = open("index.html", encoding="utf-8").read()
+              referenced = set(_re.findall(r"downloads/([\w.\-]+\.apk)", idx))
+          except Exception:
+              pass
+          for name in sorted(referenced):
+              if name in known: continue
+              path = os.path.join("downloads", name)
+              if not os.path.exists(path): continue
+              assets.append({"name": name, "tag": "local",
+                             "size": os.path.getsize(path),
+                             "count": prev.get(name, 0)})
+
           assets.sort(key=lambda x: -x["count"])
           data = {
               "total": total,
@@ -81,5 +104,19 @@ jobs:
             exit 0
           fi
           git add data/stats.json data/novels.json
-          git commit -m "统计：自动更新下载次数"
-          git push
+          git commit -m "统计：自动更新下载次数" || echo "nothing to commit"
+
+          # 先同步远端再推，避免和别人同一时间推送撞车
+          for i in 1 2 3 4 5; do
+            echo "--- push attempt $i"
+            if git push; then echo "PUSH_OK"; exit 0; fi
+            git fetch origin main || true
+            if ! git rebase origin/main; then
+              git checkout --ours data/stats.json data/novels.json 2>/dev/null || true
+              git add data/stats.json data/novels.json 2>/dev/null || true
+              GIT_EDITOR=true git rebase --continue || git rebase --abort || true
+            fi
+            sleep 6
+          done
+          echo "::error::连续 5 次推送失败"
+          exit 1

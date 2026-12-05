@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#08080b" />
+<title>句匣 · 文案生成器</title>
+<meta name="description" content="一个纯本地的中文文案生成器：一半是猎奇文案库，一半是「你说需求我写」。不联网、不上传、不留记录。" />
+<style>
+  :root{
+    --bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.56);--faint:rgba(244,244,247,.32);
+    --line:rgba(255,255,255,.1);--line-soft:rgba(255,255,255,.06);
+    --violet:#8b7cff;--cyan:#4fd1c5;--amber:#ffb56b;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;
+    --serif:"Noto Serif SC","Songti SC","Source Han Serif SC","SimSun",serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;min-height:100vh;color:var(--ink);font:15px/1.7 var(--sans);
+    background:var(--bg);
+    background-image:radial-gradient(70% 42% at 50% -10%,rgba(139,124,255,.2),transparent 72%);
+    -webkit-font-smoothing:antialiased;overscroll-behavior-y:none;
+  }
+  ::selection{background:rgba(139,124,255,.32);color:#fff}
+  .wrap{max-width:640px;margin:0 auto;padding:26px 18px 60px}
+
+  .hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .hd h1{margin:0;font-size:25px;font-weight:600;letter-spacing:-.02em}
+  .hd h1 i{font-style:normal;color:var(--violet)}
+  .hd span{font-size:11.5px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase}
+  .sub{margin:6px 0 0;font-size:12.5px;color:var(--faint)}
+
+  .tabs{display:flex;gap:4px;margin:22px 0 18px;padding:4px;border:1px solid var(--line-soft);
+    border-radius:999px;background:rgba(255,255,255,.03);width:max-content}
+  .tabs button{font:inherit;font-size:13.5px;color:var(--muted);background:none;border:0;
+    padding:8px 20px;border-radius:999px;cursor:pointer;transition:.25s}
+  .tabs button[aria-pressed="true"]{background:var(--ink);color:#0a0a0e;font-weight:600}
+
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+  .chips button{font:inherit;font-size:12px;color:var(--muted);background:rgba(255,255,255,.04);
+    border:1px solid var(--line-soft);border-radius:999px;padding:6px 13px;cursor:pointer;transition:.2s}
+  .chips button:hover{color:var(--ink);border-color:rgba(255,255,255,.2)}
+  .chips button[aria-pressed="true"]{background:rgba(139,124,255,.22);border-color:rgba(139,124,255,.55);color:#e2ddff}
+
+  .quote{
+    position:relative;border:1px solid var(--line);border-radius:20px;padding:34px 26px 26px;
+    background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.012));
+    box-shadow:0 30px 70px -50px #000,inset 0 0 0 1px rgba(255,255,255,.02);
+    min-height:172px;display:flex;flex-direction:column;justify-content:center;overflow:hidden;
+  }
+  .quote::before{content:"「";position:absolute;top:-6px;left:14px;font:400 68px/1 var(--serif);
+    color:rgba(139,124,255,.22);pointer-events:none}
+  .q{font-family:var(--serif);font-size:clamp(19px,4.9vw,25px);line-height:1.95;letter-spacing:.01em;
+    color:#fff;margin:0;position:relative;word-break:break-word}
+  .q.pop{animation:pop .45s cubic-bezier(.22,1,.36,1)}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .q-meta{margin-top:16px;display:flex;align-items:center;gap:8px;font-size:11.5px;
+    font-family:var(--mono);color:var(--faint);letter-spacing:.04em}
+  .q-meta b{font-weight:400;color:rgba(139,124,255,.85)}
+
+  .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .btn{font:inherit;font-size:14px;font-weight:600;height:46px;padding:0 22px;border-radius:999px;
+    border:1px solid var(--line);cursor:pointer;transition:.25s;display:inline-flex;
+    align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.03);color:var(--ink)}
+  .btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);transform:translateY(-1px)}
+  .btn.primary{background:var(--ink);color:#0a0a0e;border-color:var(--ink);
+    box-shadow:0 14px 34px -18px rgba(255,255,255,.6)}
+  .btn.primary:hover{background:#fff}
+  .btn:active{transform:scale(.97)}
+  .btn.grow{flex:1}
+
+  /* 按需写 */
+  .field{margin:0 0 18px}
+  .field > label{display:block;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--faint);margin-bottom:8px}
+  .inp{width:100%;font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.04);
+    border:1px solid var(--line);border-radius:13px;padding:13px 15px;outline:none;transition:.25s}
+  .inp::placeholder{color:rgba(244,244,247,.28)}
+  .inp:focus{border-color:rgba(139,124,255,.55);background:rgba(139,124,255,.07);
+    box-shadow:0 0 0 3px rgba(139,124,255,.12)}
+
+  .out{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+  .out li{border:1px solid var(--line-soft);border-radius:15px;padding:16px 16px 12px;
+    background:rgba(255,255,255,.025);animation:pop .45s cubic-bezier(.22,1,.36,1)}
+  .out p{margin:0 0 10px;font-family:var(--serif);font-size:17px;line-height:1.85;color:#f2f1f7}
+  .out .cp{align-self:flex-end;font:inherit;font-size:11.5px;color:var(--muted);
+    background:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer;transition:.2s}
+  .out .cp:hover{color:var(--ink);border-color:rgba(255,255,255,.24)}
+  .out .cp.ok{color:var(--cyan);border-color:rgba(79,209,197,.5)}
+  .hint{margin:14px 0 0;font-size:12px;color:var(--faint)}
+  .ft{margin-top:38px;padding-top:16px;border-top:1px solid var(--line-soft);
+    font-size:11.5px;color:var(--faint);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,14px);z-index:9;
+    background:rgba(18,18,24,.94);border:1px solid var(--line);color:var(--ink);
+    font-size:12.5px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;
+    transition:.3s;backdrop-filter:blur(12px)}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:430px){
+    .btn{padding:0 16px;font-size:13px}
+    .quote{padding:30px 20px 22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hd">
+    <h1>句<i>匣</i></h1>
+    <span>· 文案生成器</span>
+  </header>
+  <p class="sub">两半：一半是猎奇句子，一半是「你说需求，它来写」。纯本地，不联网。</p>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" id="tab-hunt" aria-pressed="true">猎奇库</button>
+    <button type="button" id="tab-make" aria-pressed="false">按需写</button>
+  </nav>
+
+  <!-- ============ 猎奇库 ============ -->
+  <section id="p-hunt">
+    <div class="chips" id="chips">
+      <button type="button" data-m="all" aria-pressed="true">全部</button>
+      <button type="button" data-m="kan" aria-pressed="false">看到底</button>
+      <button type="button" data-m="huang" aria-pressed="false">荒诞</button>
+      <button type="button" data-m="qing" aria-pressed="false">冷爱</button>
+      <button type="button" data-m="xing" aria-pressed="false">清醒</button>
+      <button type="button" data-m="feng" aria-pressed="false">发疯</button>
+    </div>
+
+    <div class="quote">
+      <p class="q" id="q">所谓的美色，到头来不过是黄土一捧。</p>
+      <div class="q-meta"><b id="q-tag">看到底</b><span id="q-idx">—</span></div>
+    </div>
+
+    <div class="row">
+      <button class="btn primary grow" type="button" id="shuffle">换一句</button>
+      <button class="btn" type="button" id="copy-hunt">复制</button>
+    </div>
+    <p class="hint" id="hunt-hint">共 — 句。每次打开都从这句开始，因为它是这个匣子的门牌。</p>
+  </section>
+
+  <!-- ============ 按需写 ============ -->
+  <section id="p-make" hidden>
+    <div class="field">
+      <label for="topic">主题 / 关键词</label>
+      <input class="inp" id="topic" type="text" maxlength="24" autocomplete="off"
+        placeholder="旧书店关门 / 相亲 / 周一 / 我的猫" />
+    </div>
+
+    <div class="field">
+      <label>情绪</label>
+      <div class="chips" id="moods">
+        <button type="button" data-e="cold" aria-pressed="true">冷</button>
+        <button type="button" data-e="numb" aria-pressed="false">丧</button>
+        <button type="button" data-e="sarc" aria-pressed="false">讽</button>
+        <button type="button" data-e="mad" aria-pressed="false">疯</button>
+        <button type="button" data-e="soft" aria-pressed="false">温柔</button>
+        <button type="button" data-e="burn" aria-pressed="false">燃</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>用在哪</label>
+      <div class="chips" id="scenes">
+        <button type="button" data-s="moments" aria-pressed="true">朋友圈</button>
+        <button type="button" data-s="video" aria-pressed="false">短视频口播</button>
+        <button type="button" data-s="ad" aria-pressed="false">开业 / 广告</button>
+        <button type="button" data-s="bye" aria-pressed="false">告别</button>
+        <button type="button" data-s="self" aria-pressed="false">自嘲</button>
+        <button type="button" data-s="title" aria-pressed="false">标题</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn primary grow" type="button" id="gen">写三句</button>
+      <button class="btn" type="button" id="again" title="用同样的设定再写三句">换一批</button>
+    </div>
+
+    <ul class="out" id="out" hidden></ul>
+    <p class="hint" id="make-hint">不填主题也能写，它会自己挑一个。点每句下面的「复制」就能拿走。</p>
+  </section>
+
+  <footer class="ft">
+    <span>句匣 v1.0 · 爱偷懒的端</span>
+    <span>纯本地运行 · 不上传 · 不联网</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ================= 猎奇库 ================= */
+/* 每条：[情绪, 句子] */
+const HUNT = [
+  ['kan','所谓的美色，到头来不过是黄土一捧。'],
+  ['kan','百年之后，你我都是别人家花盆里的一捧土。'],
+  ['kan','再贵的胭脂，也盖不住骨头里的白。'],
+  ['kan','红颜是赊来的，迟早要还。'],
+  ['kan','人这一生，不过是给黄土交的押金。'],
+  ['kan','坟头的草，长得比坟前的话真。'],
+  ['kan','生前吵的那几句，墓碑上一个字也刻不下。'],
+  ['kan','我见过最好看的脸，最后也败给了一场雨。'],
+  ['kan','人到最后都很轻，轻得像没来过。'],
+  ['kan','花开时没人问根，谢了才有人嫌它脏。'],
+  ['kan','我们争了一辈子，争的是一块能躺平的地。'],
+  ['kan','镜子最诚实，它只肯借你几十年。'],
+  ['kan','灯灭的时候，谁也不比谁体面。'],
+  ['kan','黄土不分贵贱，只分先来后到。'],
+  ['kan','你以为你活过了，其实你只是在等一个日期。'],
+
+  ['huang','我在深夜数羊，数到第一千只，它们开始数我。'],
+  ['huang','月亮很圆，圆得像一张没人来收的欠条。'],
+  ['huang','梦是免费的，所以醒来要收房租。'],
+  ['huang','冰箱坏了以后，我听见它在里面叹气。'],
+  ['huang','我把心事放进洗衣机，甩干以后发现缩水了。'],
+  ['huang','停电那晚，我跟镜子对视，它先眨眼了。'],
+  ['huang','影子今天没跟来，我猜它先走了。'],
+  ['huang','我在电梯里按了十八楼，门开了，是昨天。'],
+  ['huang','我的骨头里住着一只闹钟，到点就疼。'],
+  ['huang','楼下的猫每天等我，不是为了我，是为了那口吃的——这点它比人诚实。'],
+  ['huang','我给孤独留了张床，它睡了以后我睡地板。'],
+  ['huang','我喂了三年的金鱼，昨天它开口说了句「够了」。'],
+  ['huang','我的手机比我先睡，它梦见的全是我。'],
+  ['huang','我把名字卖了，现在别人叫我，我不回头。'],
+  ['huang','我吃了颗安眠药，它失眠了。'],
+  ['huang','天气预报说今天有雨，下的全是别人的名字。'],
+  ['huang','我养的绿萝死了，它留了张字条：别浇了。'],
+
+  ['qing','他夸我好看，像屠夫夸刀磨得亮。'],
+  ['qing','我们相爱，像两节电池，正极对着正极，谁也不肯先低头。'],
+  ['qing','婚礼上的誓言是真的，离婚协议上的签名也是真的。'],
+  ['qing','他把爱分给很多人，剩下的那点，刚好够我感动。'],
+  ['qing','你走以后，门口的灯还亮着，电费算我的。'],
+  ['qing','我不恨你，只是把你归档了，不常打开。'],
+  ['qing','他说我是他的月亮，后来我才知道，月亮是公共的。'],
+  ['qing','爱情这东西，保质期比他的承诺短。'],
+  ['qing','我们之间最长的一次对话，是沉默。'],
+  ['qing','他记得我所有的好，就是不记得回来。'],
+  ['qing','分手那天他哭了，哭得很熟练。'],
+  ['qing','我原谅你了，但我不打算再认识你一次。'],
+  ['qing','你留下的那把伞，我拿去挡了别人的雨。'],
+  ['qing','我们都赢了，赢在没有一个人先低头。'],
+  ['qing','他说会一直爱我，一直到他遇到下一个人。'],
+
+  ['xing','失眠的人都有同一个债主，名字叫白天。'],
+  ['xing','葬礼上的花比婚礼上的贵，原来体面只看最后一次。'],
+  ['xing','所有人都在祝你成功，只有医生祝你睡眠充足。'],
+  ['xing','工资是精神损失费，只是赔得少。'],
+  ['xing','我对生活的要求不高：别在周一死就行。'],
+  ['xing','老板说公司是家，我信了，然后开始交房租。'],
+  ['xing','体检报告比任何情书都诚实。'],
+  ['xing','最贵的自由，是敢不敢不上班的那一秒。'],
+  ['xing','成年人的崩溃要预约，还得挑不耽误事的时间。'],
+  ['xing','我努力工作，是为了有一天能理直气壮地不努力。'],
+  ['xing','人情是笔糊涂账，最后都算在老实人头上。'],
+  ['xing','我没什么梦想，我的梦想是不用早起。'],
+  ['xing','钱不脏，脏的是数钱时想的那点事。'],
+  ['xing','都说要热爱生活，可生活从没问过我愿不愿意。'],
+  ['xing','我学会了闭嘴，省钱，也省命。'],
+
+  ['feng','昨天我做梦死了一次，回来第一件事是找手机。'],
+  ['feng','我家没有鬼，只有我，每天半夜起来跟它换班。'],
+  ['feng','我把闹钟调早了十年，它响了，我没醒。'],
+  ['feng','我跟冰箱谈了场恋爱，它比我冷。'],
+  ['feng','凌晨三点，我给月亮打了个电话，它把我拉黑了。'],
+  ['feng','我终于戒掉了睡眠，现在靠叹气续命。'],
+  ['feng','我的脑子租出去了，租客是个疯子。'],
+  ['feng','我在梦里死了，醒来还得上班，亏了。'],
+  ['feng','我瘦了，瘦得能钻进自己的影子里。'],
+  ['feng','医生说我没事，我说医生你错了，我事大了。'],
+  ['feng','我在阳台种了一整排钉子，等它们开花。'],
+  ['feng','凌晨四点，我和天花板互相凝视，它比我有耐心。'],
+  ['feng','我把每一天都过成加班，这样周末就不用难过。']
+];
+
+const MOOD_NAME = {kan:'看到底', huang:'荒诞', qing:'冷爱', xing:'清醒', feng:'发疯'};
+
+/* ================= 按需写：词库 ================= */
+const BANK = {
+  img: [
+    '黄土一捧','一张没人来收的欠条','停摆的钟','湿透的火柴','二手的月亮','隔夜的茶',
+    '漏水的屋顶','打折的墓碑','褪色的窗帘','没寄出去的信','断了电的路灯','别人家的灯',
+    '一只旧电池','门口的拖鞋','冷掉的饭','半包烟','生锈的锁','冰箱里的光','楼道的声控灯',
+    '一卷空胶带','被撕掉的那页','楼下的垃圾桶','没拧紧的瓶盖','过期的彩票','借来的雨伞'
+  ],
+  emo: {
+    cold: ['冷得很有礼貌','安静得像在等谁先走','客气得像陌生人'],
+    numb: ['丧得连叹气都省了','轻得像一句没说出口的话','淡得像白开水冲了第二遍'],
+    sarc: ['讽刺得像在夸你','体面得像一场彩排','真诚得让人想笑'],
+    mad:  ['疯得刚刚好','疯得很有条理','怪得像凌晨四点的梦'],
+    soft: ['温柔得像怕吵醒谁','软得像化了一半的糖','轻得像在哄一个要睡的人'],
+    burn: ['燃得像最后一根火柴','狠得像要跟谁同归于尽','急得像来不及了']
+  },
+  tpl: {
+    moments: [
+      '关于{t}，我最后只剩一句：{i}。',
+      '所谓{t}，到头来不过是{i}。',
+      '{t}，{e}。',
+      '我把{t}说给{i}听，它没回我。',
+      '{t}这件事，最后变成了{i}。',
+      '别人问我{t}怎么样，我说{i}。',
+      '今天又被{t}教育了，学费是{i}。',
+      '{t}，{i}，就这样吧。',
+      '我不评价{t}，我只负责{i}。'
+    ],
+    video: [
+      '今天说个事：{t}。说难听点，它就是{i}。',
+      '如果你也在{t}上栽过，记住一句：{i}。',
+      '别划走，{t}这事，我只说一遍——{i}。',
+      '{t}？呵，我见过的{t}，最后都成了{i}。',
+      '很多人问我{t}，我一般回：{i}。',
+      '{t}，{e}。这话不好听，但是真的。',
+      '我劝你别碰{t}，除非你想变成{i}。'
+    ],
+    ad: [
+      '{t}，开业不卖别的，只卖一种{i}。',
+      '本店没有会员卡，只有{i}。',
+      '别人家打折，我们做{i}。',
+      '{t}：把{i}摆到你面前，价钱另算。',
+      '开业三天，{t}照旧，{i}管够。',
+      '来{t}，带走{i}，别的不承诺。',
+      '{t}开张，第一件事是把{i}擦干净。'
+    ],
+    bye: [
+      '关于{t}，到此为止。{i}，你留着吧。',
+      '{t}这件事，我签了字，不后悔。',
+      '以后{t}是{t}，我是我。',
+      '我把{t}还给你，{i}我自己留着。',
+      '我不怪{t}，只怪{i}太长。',
+      '{t}，最后一次了，{i}。',
+      '你不用解释{t}，{i}已经解释完了。'
+    ],
+    self: [
+      '{t}是我唯一的特长，{i}是我的全部财产。',
+      '别人忙着成功，我忙着{t}，{e}。',
+      '我把{t}过成了日常，把{i}过成了理想。',
+      '关于{t}，我要求不高：{i}就行。',
+      '关于{t}，我最拿得出手的成绩是{i}。',
+      '{t}，我熟；{i}，我更熟。',
+      '我不擅长{t}，但我擅长把{i}说得很好听。'
+    ],
+    title: [
+      '{t}：{i}的一百种说法',
+      '当我决定{t}，{i}发生了',
+      '{t}之后，我学会了{i}',
+      '关于{i}的{t}',
+      '别在{t}上浪费{i}',
+      '「{t}」与{i}'
+    ]
+  }
+};
+
+/* 情绪尾句：给没用上 {e} 的句式补一句语气 */
+const TAIL = {
+  cold: ['就当我没说。', '我没意见。', '不必了。'],
+  numb: ['算了。', '不想说了。', '随便吧。'],
+  sarc: ['真好。', '你猜。', '有意思。'],
+  mad:  ['哈哈。', '别问我。', '我疯了。'],
+  soft: ['没事的。', '我在。', '慢一点。'],
+  burn: ['来。', '别等了。', '就现在。']
+};
+
+const TAIL_SCENES = ['moments', 'bye', 'self'];
+
+/* 场景提示 */
+const SCENE_HINT = {
+  moments: '朋友圈：主题填一件事或一个词，句子会短一点。',
+  video: '短视频口播：先勾一句，再落一个反转。',
+  ad: '开业 / 广告：主题填店名或品类，比如「句匣」「深夜豆浆」。',
+  bye: '告别：把它发给一个具体的对象，会更疼一点。',
+  self: '自嘲：主题填自己的毛病，比如「拖延」「穷」。',
+  title: '标题：适合公众号、视频、歌单名。'
+};
+
+const FALLBACK_TOPICS = ['这件事','这世道','人这一生','周一','相亲','上班','成年','爱情','我的猫','深夜'];
+/* ================= 按需写：词库结束 ================= */
+
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- toast ---------- */
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 1600);
+}
+
+/* ---------- 复制 ---------- */
+async function copyText(text, btn){
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch (err) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e2) { ok = false; }
+  }
+  if (ok) {
+    toast('已复制');
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = '已复制';
+      btn.classList.add('ok');
+      setTimeout(() => { btn.textContent = old; btn.classList.remove('ok'); }, 1500);
+    }
+  } else {
+    toast('复制被浏览器拦住了，长按选中文字手动复制');
+  }
+}
+
+/* ---------- 猎奇库 ---------- */
+const hunt = { mood: 'all', queue: [], shown: 0 };
+
+function huntPool(){
+  return HUNT.filter(x => hunt.mood === 'all' || x[0] === hunt.mood);
+}
+
+function fillHuntQueue(){
+  hunt.queue = huntPool().map((_, i) => i);
+  for (let i = hunt.queue.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [hunt.queue[i], hunt.queue[j]] = [hunt.queue[j], hunt.queue[i]];
+  }
+}
+
+function showHunt(){
+  const pool = huntPool();
+  if (!pool.length) return;
+  if (!hunt.queue.length) fillHuntQueue();
+  const k = hunt.queue.shift();
+  hunt.queue.push(k);
+  hunt.shown = (hunt.shown % pool.length) + 1;
+
+  const q = $('q');
+  q.textContent = pool[k][1];
+  q.classList.remove('pop');
+  void q.offsetWidth;
+  q.classList.add('pop');
+  $('q-tag').textContent = MOOD_NAME[pool[k][0]] || '杂';
+  $('q-idx').textContent = '第 ' + hunt.shown + ' / ' + pool.length + ' 句';
+  $('hunt-hint').textContent = '这类存了 ' + pool.length + ' 句。换一句，直到有一句戳到你。';
+}
+
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('button[data-m]');
+  if (!b) return;
+  hunt.mood = b.dataset.m;
+  $('chips').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  fillHuntQueue();
+  hunt.shown = 0;
+  showHunt();
+});
+
+$('shuffle').addEventListener('click', showHunt);
+
+$('copy-hunt').addEventListener('click', e => {
+  copyText($('q').textContent, e.currentTarget);
+});
+
+/* ---------- 按需写 ---------- */
+const make = { emo: 'cold', scene: 'moments' };
+
+function fill(tpl, topic){
+  const hadE = tpl.indexOf('{e}') !== -1;
+  let s = tpl
+    .replace(/\{t\}/g, topic)
+    .replace(/\{i\}/g, pick(BANK.img))
+    .replace(/\{j\}/g, pick(BANK.img))
+    .replace(/\{e\}/g, pick(BANK.emo[make.emo]));
+  if (!hadE && TAIL_SCENES.includes(make.scene) && Math.random() < 0.4) {
+    s += pick(TAIL[make.emo]);
+  }
+  return s;
+}
+
+function generate(){
+  const raw = $('topic').value.trim().replace(/[。！？，、,.!?；;：:]+$/, '');
+  const topic = raw || pick(FALLBACK_TOPICS);
+  const pool = BANK.tpl[make.scene].slice();
+
+  // 三种不同句式
+  const chosen = [];
+  while (chosen.length < 3 && pool.length) {
+    chosen.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+
+  const out = $('out');
+  out.innerHTML = chosen.map(tpl =>
+    '<li><p>' + escapeHTML(fill(tpl, topic)) + '</p>'
+    + '<button class="cp" type="button">复制</button></li>'
+  ).join('');
+  out.hidden = false;
+  $('out').querySelectorAll('li .cp').forEach((b, i) => {
+    b.addEventListener('click', () => {
+      copyText(out.querySelectorAll('li p')[i].textContent, b);
+    });
+  });
+  $('make-hint').textContent = SCENE_HINT[make.scene] + ' 当前主题：' + topic + '。';
+}
+
+function escapeHTML(s){
+  return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+$('moods').addEventListener('click', e => {
+  const b = e.target.closest('button[data-e]');
+  if (!b) return;
+  make.emo = b.dataset.e;
+  $('moods').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+
+$('scenes').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]');
+  if (!b) return;
+  make.scene = b.dataset.s;
+  $('scenes').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  if (!$('out').hidden) return;
+  $('make-hint').textContent = SCENE_HINT[make.scene] + ' 不填主题也能写，它会自己挑一个。';
+});
+
+$('gen').addEventListener('click', generate);
+$('again').addEventListener('click', () => {
+  if ($('out').hidden) { toast('先写三句'); return; }
+  generate();
+});
+$('topic').addEventListener('keydown', e => {
+  if (e.key === 'Enter') generate();
+});
+
+/* ---------- 切换 ---------- */
+let cur = 'hunt';
+function showTab(which){
+  cur = which;
+  $('tab-hunt').setAttribute('aria-pressed', String(which === 'hunt'));
+  $('tab-make').setAttribute('aria-pressed', String(which === 'make'));
+  $('p-hunt').hidden = which !== 'hunt';
+  $('p-make').hidden = which !== 'make';
+}
+$('tab-hunt').addEventListener('click', () => showTab('hunt'));
+$('tab-make').addEventListener('click', () => showTab('make'));
+
+/* ---------- 启动 ---------- */
+fillHuntQueue();
+hunt.queue = [0].concat(hunt.queue.filter(i => i !== 0));   // 首屏固定是那句门牌
+showHunt();
+</script>
+</body>
+</html>

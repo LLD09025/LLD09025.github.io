@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>句匣 · 文案生成器 · 爱偷懒的端</title>
+<meta name="description" content="一个纯本地的中文文案生成器：一半是猎奇句子库，一半是「你说需求，它来写」。6 种情绪、6 种场景，一键复制；不联网、不上传、不用登录。" />
+<meta name="theme-color" content="#08080b" />
+<meta property="og:title" content="句匣 · 文案生成器 · 爱偷懒的端" />
+<meta property="og:description" content="一半是猎奇句子，一半是你说需求它来写。纯本地，不联网。" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="爱偷懒的端" />
+<meta property="og:url" content="https://lld09025.github.io/apps/wenan.html" />
+<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:locale" content="zh_CN" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="canonical" href="https://lld09025.github.io/apps/wenan.html" />
+<link rel="icon" href="../assets/favicon.png" />
+<link rel="stylesheet" href="../assets/tool.css" />
+<style>
+  .wall{display:grid;gap:10px;margin:6px 0 0}
+  .wall p{margin:0;padding:15px 18px;border:1px solid var(--line);border-radius:13px;
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+    font-family:"Noto Serif SC","Songti SC","Source Han Serif SC",serif;
+    font-size:15.5px;line-height:1.85;color:var(--ink)}
+  .wall p b{display:block;font:400 10.5px/1 var(--mono);letter-spacing:.14em;
+    color:var(--faint);margin-top:10px;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="back" href="../index.html">← 返回作品列表</a>
+  <span class="who">爱偷懒的端</span>
+</div>
+
+<main>
+  <div class="hero-head">
+    <span class="icon violet" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M5 6h14M5 11h9M5 16h12M5 21h6"/></svg>
+    </span>
+    <div class="h1-wrap">
+      <span class="eyebrow">软件 · 网页小工具</span>
+      <h1>句匣</h1>
+      <div class="meta">
+        <span>v1.0</span><span>Web</span><span>25 KB</span><span>2026-12-05 更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="../downloads/wenan.html" target="_blank" rel="noopener">
+      打开就用
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="#try">
+      先玩一下
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="../downloads/wenan.html" download>
+      下载这个文件
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>为什么做它</h2>
+    <p>
+      现在的短文案越来越像批发：三行一个「治愈」，五行一个「人间值得」，
+      点开评论区全是同一句复制粘贴。
+    </p>
+    <p>
+      我想要的其实很简单——<strong>一个匣子，打开就有句子</strong>。
+      一半是那种听着不太舒服、但会让人停两秒的怪话；另一半是我说个主题，它替我搭几句子出来。
+      不登录、不联网、不给我推荐「爆款文案训练营」。
+    </p>
+    <p>
+      所以它只有一个 HTML 文件。关掉就结束，不留任何记录。
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>它能做什么</h2>
+    <ul class="feats">
+      <li><i></i>猎奇库里存了 75 句，分五类：看到底 / 荒诞 / 冷爱 / 清醒 / 发疯</li>
+      <li><i></i>点「换一句」洗牌抽，一类看完再换一类，不会连着重复</li>
+      <li><i></i>按需写：填一个主题（「旧书店关门」「相亲」「周一」都行）</li>
+      <li><i></i>6 种情绪 × 6 种场景，一次给三句，不满意就「换一批」</li>
+      <li><i></i>每句都能一键复制，手机上复制完直接去发</li>
+      <li><i></i>纯单文件、零依赖、断网也能用，界面里没有任何别的东西</li>
+    </ul>
+  </section>
+
+  <section id="try">
+    <h2><span class="n">03</span>就在下面玩</h2>
+    <p>下面这个框里跑的就是那个文件本身，不是截图。</p>
+    <div class="frame">
+      <div class="bar"><i></i><i></i><i></i><span>wenan.html</span></div>
+      <iframe src="../downloads/wenan.html" title="句匣在线预览" loading="lazy" sandbox="allow-scripts"></iframe>
+    </div>
+    <p class="hint">手机上点「打开就用」会新开一页，全屏用更舒服；觉得顺手就把文件下下来，断网也能开。</p>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>几句先看看</h2>
+    <div class="wall">
+      <p>所谓的美色，到头来不过是黄土一捧。<b>看到底</b></p>
+      <p>我在深夜数羊，数到第一千只，它们开始数我。<b>荒诞</b></p>
+      <p>他夸我好看，像屠夫夸刀磨得亮。<b>冷爱</b></p>
+      <p>失眠的人都有同一个债主，名字叫白天。<b>清醒</b></p>
+      <p>我跟冰箱谈了场恋爱，它比我冷。<b>发疯</b></p>
+      <p>他说会一直爱我，一直到他遇到下一个人。<b>冷爱</b></p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>怎么用</h2>
+    <ol class="steps">
+      <li><b>1</b><span>想不出话，就开「猎奇库」，按「换一句」直到有一句戳到你，复制走。</span></li>
+      <li><b>2</b><span>有主题了，切到「按需写」：填主题 → 选情绪和场景 → 点「写三句」。</span></li>
+      <li><b>3</b><span>三句里总有半句能用。不满意就「换一批」，或者把情绪换一个再写。</span></li>
+    </ol>
+    <div class="notice">
+      <b>说明：</b>「按需写」是按内置句式和词库拼的，不是 AI 生成，所以不用 Key、不联网、也不会突然收费。
+      它写不出你脑子里那句，但能给你一个起手式。
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>更新记录</h2>
+    <ul class="log">
+      <li><time>12-05</time><span>v1.0 第一版：75 句猎奇库（五类）+ 按需写（6 情绪 × 6 场景）</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲</span>
+    <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
+  </footer>
+</main>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>

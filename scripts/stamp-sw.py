@@ -31,6 +31,7 @@ WATCH = [
     "legal.html",
     "support.html",
     "404.html",
+    "downloads/wenan.html",
     "downloads/moyu-timer.html",
     "downloads/word-count.html",
     "downloads/goutoujunshi.html",

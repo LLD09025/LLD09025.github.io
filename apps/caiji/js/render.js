@@ -36,9 +36,9 @@ export class BattleRenderer {
     this.zoom = 1;
     this.time = 0;
     this.lightSpots = [
-      { x: 300, y: 200, r: 380, c: '#4aa8ff', s: 0.7, p: 0 },
-      { x: 980, y: 520, r: 420, c: '#a98bff', s: 0.5, p: 2 },
-      { x: 1500, y: 240, r: 360, c: '#5fe0a0', s: 0.6, p: 4 },
+      { x: 300, y: 200, r: 380, c: '#d9b45e', s: 0.7, p: 0 },
+      { x: 980, y: 520, r: 420, c: '#c8442e', s: 0.5, p: 2 },
+      { x: 1500, y: 240, r: 360, c: '#b8703f', s: 0.6, p: 4 },
     ];
     this.lastSnap = null;
     this.resize();
@@ -301,9 +301,9 @@ export class BattleRenderer {
   drawFloor(ctx, world, snap) {
     const W = world.w, H = world.h;
     const g = ctx.createRadialGradient(W / 2, H * 0.55, 40, W / 2, H * 0.55, Math.max(W, H) * 0.75);
-    g.addColorStop(0, '#13203a');
-    g.addColorStop(0.55, '#0b1424');
-    g.addColorStop(1, '#05080f');
+    g.addColorStop(0, '#2a1e14');
+    g.addColorStop(0.55, '#181109');
+    g.addColorStop(1, '#0b0705');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
@@ -312,13 +312,13 @@ export class BattleRenderer {
     for (let ty = 0; ty < H; ty += tile) {
       for (let tx = 0; tx < W; tx += tile) {
         if (((tx / tile) + (ty / tile)) % 2 === 0) {
-          ctx.fillStyle = 'rgba(120,170,255,0.022)';
+          ctx.fillStyle = 'rgba(214,178,110,0.026)';
           ctx.fillRect(tx, ty, tile, tile);
         }
       }
     }
     ctx.save();
-    ctx.strokeStyle = 'rgba(90,140,220,0.09)';
+    ctx.strokeStyle = 'rgba(198,162,98,0.085)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= W; x += tile) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
     for (let y = 0; y <= H; y += tile) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
@@ -398,10 +398,10 @@ export class BattleRenderer {
     }
     ctx.restore();
 
-    ctx.strokeStyle = 'rgba(110,170,255,0.35)';
+    ctx.strokeStyle = 'rgba(198,162,98,0.38)';
     ctx.lineWidth = 3;
     ctx.strokeRect(3, 3, W - 6, H - 6);
-    ctx.strokeStyle = 'rgba(77,255,195,0.12)';
+    ctx.strokeStyle = 'rgba(200,68,46,0.14)';
     ctx.lineWidth = 10;
     ctx.strokeRect(8, 8, W - 16, H - 16);
 
@@ -635,7 +635,9 @@ export class BattleRenderer {
     const img = this.images.get(p.id);
     const d = this.disp.get(p.id) || p;
     const prof = this.profile(p.id, p.chaos ?? 0.65);
-    const teamColor = snap.mode === 'arena' ? (p.team === 0 ? '#5aa8ff' : '#ff6e78') : (p.id === myId ? '#5affc0' : '#ffb85a');
+    const teamColor = (snap.mode === 'arena' || snap.mode === 'moba')
+      ? (p.team === 0 ? '#9fb08a' : '#c8442e')
+      : (p.id === myId ? '#9fb08a' : '#d9b45e');
     const t = this.time;
 
     ctx.save();
@@ -646,7 +648,7 @@ export class BattleRenderer {
 
     ctx.beginPath();
     ctx.ellipse(d.x, d.y + 2, 42, 15, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = hexA(teamColor, p.id === myId ? 0.85 : 0.4);
+    ctx.strokeStyle = hexA(teamColor, p.id === myId ? 0.8 : 0.36);
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -685,9 +687,9 @@ export class BattleRenderer {
     ctx.fill();
     const hpR = Math.max(0, p.hp / p.maxHp);
     const hpGrad = ctx.createLinearGradient(d.x - bw / 2, by, d.x + bw / 2, by);
-    if (p.id === myId) { hpGrad.addColorStop(0, '#1fbf85'); hpGrad.addColorStop(1, '#5dffc6'); }
-    else if (snap.mode === 'arena') { hpGrad.addColorStop(0, teamColor); hpGrad.addColorStop(1, '#ffffff88'); }
-    else { hpGrad.addColorStop(0, '#ff4d6d'); hpGrad.addColorStop(1, '#ff9a8b'); }
+    if (p.id === myId) { hpGrad.addColorStop(0, '#5f7a3f'); hpGrad.addColorStop(1, '#b6cd92'); }
+    else if (snap.mode === 'arena' || snap.mode === 'moba') { hpGrad.addColorStop(0, teamColor); hpGrad.addColorStop(1, '#ffffff77'); }
+    else { hpGrad.addColorStop(0, '#8a2a1e'); hpGrad.addColorStop(1, '#d4684a'); }
     ctx.fillStyle = hpGrad;
     roundRect(ctx, d.x - bw / 2, by, Math.max(0, bw * hpR), 10, 5);
     ctx.fill();
@@ -705,7 +707,7 @@ export class BattleRenderer {
     ctx.fillStyle = 'rgba(4,7,13,0.75)';
     roundRect(ctx, d.x - bw / 2, by + 17, bw, 4.5, 2.5);
     ctx.fill();
-    ctx.fillStyle = '#ffc860';
+    ctx.fillStyle = '#d9b45e';
     roundRect(ctx, d.x - bw / 2, by + 17, bw * Math.min(1, p.energy / p.maxEnergy), 4.5, 2.5);
     ctx.fill();
 
@@ -783,8 +785,8 @@ export class BattleRenderer {
     ctx.shadowBlur = 16;
     roundRect(ctx, -w / 2, -h, w, h, 12);
     const g = ctx.createLinearGradient(0, -h, 0, 0);
-    g.addColorStop(0, 'rgba(12,18,28,0.96)');
-    g.addColorStop(1, 'rgba(6,10,18,0.96)');
+    g.addColorStop(0, '#efe3c8');
+    g.addColorStop(1, '#dccaa4');
     ctx.fillStyle = g;
     ctx.fill();
     ctx.restore();
@@ -798,16 +800,17 @@ export class BattleRenderer {
     roundRect(ctx, -w / 2 + 5, -h + 5, w - 10, h - 10, 9);
     ctx.stroke();
     // 名字（竖排）
-    ctx.fillStyle = color;
+    ctx.fillStyle = '#2b1e12';
     ctx.textAlign = 'center';
-    ctx.font = '900 34px "Noto Sans SC", system-ui';
+    ctx.font = '900 34px "Noto Serif SC", "Songti SC", serif';
     const chars = [...(p.name || '将')].slice(0, 3);
     chars.forEach((ch, i) => ctx.fillText(ch, 0, -h + 44 + i * 36));
+    ctx.fillStyle = 'rgba(120,60,30,0.9)';
     // 头衔
     if (p.title) {
-      ctx.font = '600 10px system-ui';
-      ctx.fillStyle = hexA(color, 0.75);
-      ctx.fillText(p.title, 0, -10);
+      ctx.font = '600 11px "Noto Serif SC","Songti SC",serif';
+      ctx.fillStyle = 'rgba(122,35,24,0.85)';
+      ctx.fillText(p.title, 0, -12);
     }
     ctx.restore();
   }
@@ -846,8 +849,8 @@ export class BattleRenderer {
     ctx.save();
     ctx.shadowColor = hexA(el, 0.5 + prof.chaos * 0.3);
     ctx.shadowBlur = 16;
-    roundRect(ctx, -fw / 2, top, fw, fh, 18);
-    ctx.fillStyle = 'rgba(8,12,20,0.94)';
+    roundRect(ctx, -fw / 2, top, fw, fh, 10);
+    ctx.fillStyle = 'rgba(28,20,14,0.96)';
     ctx.fill();
     ctx.restore();
 
@@ -868,8 +871,13 @@ export class BattleRenderer {
 
     // 边框
     ctx.lineWidth = 3;
-    ctx.strokeStyle = hexA(el, 0.95);
-    roundRect(ctx, -fw / 2, top, fw, fh, 18);
+    ctx.strokeStyle = '#d9b45e';
+    ctx.lineWidth = 3;
+    roundRect(ctx, -fw / 2, top, fw, fh, 10);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,68,46,0.75)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, -fw / 2 + 4, top + 4, fw - 8, fh - 8, 7);
     ctx.stroke();
 
     // 受击白闪
@@ -894,15 +902,15 @@ export class BattleRenderer {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 0.92;
-    roundRect(ctx, x0, y0, mw, mh, 10);
-    ctx.fillStyle = 'rgba(6,10,18,0.8)';
+    roundRect(ctx, x0, y0, mw, mh, 6);
+    ctx.fillStyle = 'rgba(28,20,14,0.9)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(120,170,255,0.35)';
+    ctx.strokeStyle = 'rgba(198,162,98,0.45)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // 三路
-    ctx.strokeStyle = 'rgba(120,180,255,0.25)';
+    ctx.strokeStyle = 'rgba(198,162,98,0.3)';
     ctx.lineWidth = 1;
     for (const y of (snap.lanes || [])) {
       ctx.beginPath();
@@ -914,20 +922,20 @@ export class BattleRenderer {
       const px = x0 + s.x * sx, py = y0 + s.y * sy;
       ctx.beginPath();
       ctx.arc(px, py, s.kind === 'core' ? 4 : 2.6, 0, Math.PI * 2);
-      ctx.fillStyle = s.dead ? '#3a4356' : (s.team === 0 ? '#5aa8ff' : '#ff6e78');
+      ctx.fillStyle = s.dead ? '#3a3026' : (s.team === 0 ? '#9fb08a' : '#c8442e');
       ctx.fill();
     }
     for (const m of snap.minions || []) {
       ctx.beginPath();
       ctx.arc(x0 + m.x * sx, y0 + m.y * sy, 1.2, 0, Math.PI * 2);
-      ctx.fillStyle = m.team === 0 ? 'rgba(120,190,255,0.8)' : 'rgba(255,150,160,0.8)';
+      ctx.fillStyle = m.team === 0 ? 'rgba(180,205,160,0.85)' : 'rgba(220,140,110,0.85)';
       ctx.fill();
     }
     for (const p of snap.players) {
       if (p.dead) continue;
       ctx.beginPath();
       ctx.arc(x0 + p.x * sx, y0 + p.y * sy, p.id === myId ? 3.4 : 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = p.id === myId ? '#5affc0' : (p.team === 0 ? '#cfe4ff' : '#ffd2d8');
+      ctx.fillStyle = p.id === myId ? '#f0dca0' : (p.team === 0 ? '#cfe0b8' : '#e8a894');
       ctx.fill();
       if (p.id === myId) { ctx.strokeStyle = '#03140f'; ctx.lineWidth = 1; ctx.stroke(); }
     }

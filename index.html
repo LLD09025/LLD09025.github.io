@@ -1535,7 +1535,11 @@ footer .flinks a:hover{color:var(--ink)}
           <a href="https://wpa.qq.com/msgrd?v=3&amp;uin=3900178448&amp;site=qq&amp;menu=yes" target="_blank" rel="noopener">QQ</a>
           <button class="dy-copy" id="copy-douyin" type="button" title="点一下复制抖音号">抖音号 97110975680</button>
           <button class="dy-copy" id="copy-qq" type="button" title="点一下复制 QQ 号">QQ 3900178448</button>
+          <button class="dy-copy" id="copy-group" type="button" title="点一下复制群号，去 QQ 里搜">交流群 708488422</button>
         </div>
+        <p class="note" style="margin:14px 0 0;text-align:center">
+          交流群：手机 QQ 搜群号 <b style="color:var(--muted);font-variant-numeric:tabular-nums">708488422</b> 加入，<br />有 bug、想要功能、想催更新，都来群里说。
+        </p>
       </div>
     </div>
   </section>
@@ -2035,7 +2039,8 @@ document.getElementById('copy-mail').addEventListener('click', async () => {
 /* ---------- 社交号：点一下复制 ---------- */
 (function copyIds() {
   [['copy-douyin', '97110975680', '抖音号'],
-   ['copy-qq', '3900178448', 'QQ 号']].forEach(([id, num, label]) => {
+   ['copy-qq', '3900178448', 'QQ 号'],
+   ['copy-group', '708488422', '群号']].forEach(([id, num, label]) => {
     const b = document.getElementById(id);
     if (!b) return;
     b.addEventListener('click', async () => {

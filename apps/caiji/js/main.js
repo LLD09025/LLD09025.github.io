@@ -13,7 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v2.4';
+const VERSION = 'v2.6';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');

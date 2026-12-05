@@ -153,6 +153,7 @@
       <button type="button" data-m="xing" aria-pressed="false">清醒</button>
       <button type="button" data-m="feng" aria-pressed="false">发疯</button>
       <button type="button" data-m="gan" aria-pressed="false">伤感</button>
+      <button type="button" data-m="shejiao" aria-pressed="false">交际</button>
     </div>
 
     <div class="quote">
@@ -198,6 +199,7 @@
         <button type="button" data-s="self" aria-pressed="false">自嘲</button>
         <button type="button" data-s="title" aria-pressed="false">标题</button>
         <button type="button" data-s="night" aria-pressed="false">深夜</button>
+        <button type="button" data-s="shejiao" aria-pressed="false">交际</button>
       </div>
     </div>
 
@@ -223,7 +225,7 @@
   </section>
 
   <footer class="ft">
-    <span>句匣 v2.0 · 爱偷懒的端</span>
+    <span>句匣 v2.1 · 爱偷懒的端</span>
     <span>纯本地运行 · 不上传 · 只有下载模型时联网</span>
   </footer>
 </div>
@@ -234,6 +236,43 @@
 /* ================= 猎奇库 ================= */
 /* 每条：[情绪, 句子] */
 const HUNT = [
+  /* ---- 交际：能直接发出去的话 ---- */
+  ['shejiao','在吗？不是催你，是想起你上次说的事。'],
+  ['shejiao','突然想到你，就发个消息，不用回。'],
+  ['shejiao','好久没聊了，先问一句：最近还顺利吗。'],
+  ['shejiao','上次那顿饭我一直记着，改天我请。'],
+  ['shejiao','你上次提的那个事，后来怎么样了？'],
+  ['shejiao','不是有事才找你，就是单纯想聊两句。'],
+  ['shejiao','如果打扰到你，直接说，我不会多想。'],
+  ['shejiao','这句话我打了删、删了打，最后还是发了。'],
+  ['shejiao','我不太会开场，所以直接说：想认识你。'],
+  ['shejiao','先别急着回，想清楚再说也行。'],
+  ['shejiao','你认真做事的样子，挺好看的。'],
+  ['shejiao','不是客套，你这次确实做得比我好。'],
+  ['shejiao','跟你说话不用想太多，这点很难得。'],
+  ['shejiao','你身上有个地方我一直很羡慕，今天说出来。'],
+  ['shejiao','你今天状态不错，眼睛是亮的。'],
+  ['shejiao','想约你吃个饭，时间你定，地方你挑。'],
+  ['shejiao','周末有个展，我第一反应是想问你有没有空。'],
+  ['shejiao','不用现在答复，你什么时候方便什么时候说。'],
+  ['shejiao','你要是不想来，直接说，我不会追问。'],
+  ['shejiao','这次我就不勉强了，下次你想起来再叫我。'],
+  ['shejiao','谢谢你，不是客气的那种谢。'],
+  ['shejiao','这事没有你，我大概撑不到现在。'],
+  ['shejiao','我记住了，下次换我。'],
+  ['shejiao','上次是我话说重了，对不起。'],
+  ['shejiao','我不解释，只道歉：那件事是我不好。'],
+  ['shejiao','你不用原谅我，但我得把这句话说出口。'],
+  ['shejiao','这件事我想了很久，还是想跟你当面说。'],
+  ['shejiao','我知道你现在不想聊，我不催，等你想说。'],
+  ['shejiao','今天不聊了，你早点休息，明天再说。'],
+  ['shejiao','先这样，剩下的等你状态好一点再讲。'],
+  ['shejiao','我不是要结束对话，是怕你累。'],
+  ['shejiao','那我们下次再约，这次先到这。'],
+  ['shejiao','有件事我得说清楚，免得你误会。'],
+  ['shejiao','我不太会表达，但你是重要的。'],
+  ['shejiao','认识你之后，我说话变慢了一点。'],
+  ['shejiao','这话只对你说，别的地方我说不出口。'],
   ['kan','所谓的美色，到头来不过是黄土一捧。'],
   ['kan','百年之后，你我都是别人家花盆里的一捧土。'],
   ['kan','再贵的胭脂，也盖不住骨头里的白。'],
@@ -341,7 +380,7 @@ const HUNT = [
   ['gan','我以为时间会替我说话，结果它什么都没说。']
 ];
 
-const MOOD_NAME = {kan:'看到底', huang:'荒诞', qing:'冷爱', xing:'清醒', feng:'发疯', gan:'伤感'};
+const MOOD_NAME = {kan:'看到底', huang:'荒诞', qing:'冷爱', xing:'清醒', feng:'发疯', gan:'伤感', shejiao:'交际'};
 
 /* ================= 按需写：词库 ================= */
 const BANK = {
@@ -424,6 +463,18 @@ const BANK = {
       '{t}，我不敢跟人说，只能说给{i}。',
       '我不是睡不着，我是在等{t}自己过去。',
       '把{t}发在半夜，是因为知道没人会真的问。'
+    ],
+    shejiao: [
+      '关于{t}，我不绕了，直接说：{e}。',
+      '{t}这件事，我想了三天才决定开口。',
+      '如果{t}让你为难，就当我没问过。',
+      '想跟你说{t}，不用马上回，想清楚再说。',
+      '{t}，我先说清楚，免得你不好拒绝。',
+      '我不太会说话，所以{t}这句，我尽量说直白。',
+      '谢谢你{t}，不是客气，是真的记着。',
+      '上次{t}是我不好，这次我想认真道个歉。',
+      '{t}，我尊重你的答案，包括拒绝。',
+      '关于{t}，我只有一个请求：别为难自己。'
     ]
   }
 };
@@ -450,6 +501,7 @@ const SCENE_HINT = {
   self: '自嘲：主题填自己的毛病，比如「拖延」「穷」。',
   title: '标题：适合公众号、视频、歌单名。',
   night: '深夜：主题填那个让你睡不着的词，句子会自动变轻。'
+  ,shejiao: '交际：主题填要说的事，比如「想约你吃饭」「上次那句对不起」，出来的话可以直接发。'
 };
 
 const FALLBACK_TOPICS = ['这件事','这世道','人这一生','周一','相亲','上班','成年','爱情','我的猫','深夜'];

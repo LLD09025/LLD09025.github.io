@@ -1,0 +1,216 @@
+/* ============================================================
+   电脑版增强：命令面板 + 键盘可达
+   只在细指针（鼠标 / 触控板）设备上出现，手机不受影响。
+   本文件不改任何现有布局，只新增浮层和焦点样式。
+   想撤掉：删掉 index.html 里引用它的那一行（和 desk.js）即可。
+   ============================================================ */
+
+/* ---------- 1. 键盘焦点：让 Tab 能看清走到哪了 ---------- */
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---------- 2. 右下角触发按钮（只在鼠标设备上出现） ---------- */
+.desk-trigger {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .desk-trigger {
+    position: fixed;
+    right: clamp(16px, 2.4vw, 34px);
+    bottom: clamp(16px, 2.4vw, 34px);
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px 9px 12px;
+    font: 500 13px/1 var(--sans);
+    color: var(--muted);
+    background: rgba(13, 13, 20, .92);
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    cursor: pointer;
+    transition: color .2s var(--ease), border-color .2s var(--ease), transform .2s var(--ease);
+  }
+  .desk-trigger:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--violet) 55%, var(--line));
+    transform: translateY(-1px);
+  }
+  .desk-trigger svg {
+    width: 14px;
+    height: 14px;
+    opacity: .8;
+  }
+  .desk-trigger kbd {
+    font: 600 11px/1 var(--mono);
+    color: var(--faint);
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+}
+
+/* ---------- 3. 命令面板 ---------- */
+.desk-dlg {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 11vh 16px 16px;
+  background: rgba(4, 4, 9, .58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: desk-fade .16s var(--ease-out) both;
+}
+.desk-dlg[hidden] {
+  display: none;
+}
+@keyframes desk-fade {
+  from { opacity: 0 }
+  to   { opacity: 1 }
+}
+
+.desk-panel {
+  width: min(680px, 100%);
+  max-height: 68vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0c0c12;
+  background: color-mix(in srgb, var(--bg) 88%, #ffffff);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .62), 0 0 0 1px rgba(255, 255, 255, .04) inset;
+  animation: desk-pop .18s var(--ease-out) both;
+}
+@keyframes desk-pop {
+  from { transform: translateY(-8px) scale(.985); opacity: 0 }
+  to   { transform: none; opacity: 1 }
+}
+
+.desk-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.desk-input-wrap svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  color: var(--faint);
+}
+.desk-input {
+  flex: 1;
+  min-width: 0;
+  font: 400 15px/1.4 var(--sans);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  outline: none;
+}
+.desk-input::placeholder {
+  color: var(--faint);
+}
+
+.desk-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  scrollbar-width: thin;
+}
+.desk-group {
+  font: 600 11px/1 var(--sans);
+  letter-spacing: .08em;
+  color: var(--faint);
+  padding: 12px 10px 6px;
+  text-transform: uppercase;
+}
+.desk-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--ink);
+  text-decoration: none;
+}
+.desk-item[data-active="1"] {
+  background: rgba(124, 92, 255, .16);
+  background: color-mix(in srgb, var(--violet) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet) 34%, transparent);
+}
+.desk-item-title {
+  flex: 1;
+  min-width: 0;
+  font: 500 14px/1.35 var(--sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk-item-hint {
+  flex: 0 0 auto;
+  font: 400 11px/1 var(--mono);
+  color: var(--faint);
+  white-space: nowrap;
+}
+.desk-item-sub {
+  display: block;
+  font: 400 12px/1.4 var(--sans);
+  color: var(--muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk-empty {
+  padding: 26px 14px 30px;
+  text-align: center;
+  color: var(--faint);
+  font: 400 13px/1.6 var(--sans);
+}
+
+.desk-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--line-soft);
+  font: 400 11px/1 var(--sans);
+  color: var(--faint);
+}
+.desk-foot kbd {
+  font: 600 10px/1 var(--mono);
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  margin-right: 4px;
+}
+.desk-foot .desk-spacer {
+  flex: 1;
+}
+
+/* 面板开着的时候，别让底下的页面跟着滚 */
+body.desk-locked {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-dlg,
+  .desk-panel {
+    animation: none;
+  }
+}

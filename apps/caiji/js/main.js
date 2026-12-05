@@ -13,7 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v2.7';
+const VERSION = 'v2.8';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -748,9 +748,10 @@ let aiNext = 0;
 const SEL = { me: null, foe: null };
 function openSelect() {
   preloadCardArt();
-  if (!S.char) return toast('先去「创建/修改角色」捏一个，或选一个战国武将');
-  SEL.me = { kind: 'photo' };
-  SEL.foe = HEROES[Math.floor(Math.random() * HEROES.length)];
+  // 没有自己的角色也能玩：直接选一个战国武将
+  if (S.char) SEL.me = { kind: 'photo' };
+  else if (!SEL.me || SEL.me.kind === 'photo') SEL.me = { kind: 'hero', id: HEROES[Math.floor(Math.random() * HEROES.length)].id };
+  if (!SEL.foe) SEL.foe = HEROES[Math.floor(Math.random() * HEROES.length)];
   renderSelect();
   showScreen('select');
 }
@@ -773,7 +774,8 @@ function heroTileHTML(hero, selected, mine) {
 }
 
 function renderSelect() {
-  $('#sel-grid').innerHTML = [heroTileHTML('__photo', SEL.me?.kind === 'photo')]
+  const mineTile = S.char ? heroTileHTML('__photo', SEL.me?.kind === 'photo') : '';
+  $('#sel-grid').innerHTML = [mineTile]
     .concat(HEROES.map(h => heroTileHTML(h, SEL.me?.kind === 'hero' && SEL.me.id === h.id)))
     .join('');
   $$('.sel-tile', $('#sel-grid')).forEach(b => {
@@ -784,6 +786,10 @@ function renderSelect() {
       renderSelect();
     };
   });
+  const tip = $('#sel-tip');
+  if (tip) {
+    tip.textContent = S.char ? '' : '还没有自己的角色 —— 先用下面的战国武将开打，或回首页「创建/修改角色」上传朋友的照片';
+  }
   const meHero = SEL.me?.kind === 'hero' ? HEROES.find(h => h.id === SEL.me.id) : null;
   $('#sel-me').innerHTML = meHero
     ? `<div class="sel-card" style="--c:${STATES[meHero.state]?.color || '#8fa0c0'}">

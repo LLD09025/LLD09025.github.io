@@ -883,3 +883,7 @@ html,body{background:#0c0906}
 .crop-btns .btn{flex:1}
 
 .sel-grid{overflow-y:auto}
+.sel-tip{font-size:10.5px;color:var(--gold);font-family:var(--serif);line-height:1.5;
+  margin:0 0 8px;padding:7px 10px;border-radius:9px;background:rgba(217,180,94,.1);
+  border:1px solid rgba(217,180,94,.26)}
+.sel-tip:empty{display:none}

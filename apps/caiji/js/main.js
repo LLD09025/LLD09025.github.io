@@ -532,6 +532,7 @@ function randomAiChar() {
 
 function startSolo(mode) {
   if (mode === 'card') return openSelect();
+  if (mode === 'moba') return startSoloMoba();
   const mine = S.char || compileCharacter({
     id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
     chaos: S.build.chaos, stats: S.build.stats, skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
@@ -600,6 +601,24 @@ function renderSelect() {
   $('#sel-foe').innerHTML = `<div class="sel-card" style="--c:${STATES[f.state]?.color || '#8fa0c0'}">
     <span class="st-top"><i>${f.state}</i><em>${f.title}</em></span>
     <b>${f.name}</b><small>${f.desc}</small></div>`;
+}
+
+function startSoloMoba() {
+  const mine = S.char || compileCharacter({ ...heroToChar(HEROES[0]), id: 'me' });
+  const players = [{ id: 'me', name: mine.name, char: mine }];
+  const seen = new Set([mine.name]);
+  for (let i = 0; i < 5; i++) {
+    let c = randomAiChar(), guard = 0;
+    while (seen.has(c.name) && guard++ < 10) c = randomAiChar();
+    seen.add(c.name);
+    players.push({ id: 'ai' + i, name: c.name, char: c });
+  }
+  S.local = createMatch({ mode: 'moba', seed: Date.now(), players });
+  S.localId = 'me';
+  S.acc = 0;
+  startGame({ mode: 'moba', local: true, roster: players.map(p => ({
+    id: p.id, name: p.name, sprite: p.char.sprite, avatar: p.char.avatar,
+  })) });
 }
 
 function startSoloCard() {
@@ -704,35 +723,52 @@ function stepCardLocal(dt) {
 
 function aiAct() {
   const sim = S.local;
-  const ai = sim.players.find(p => p.id === 'ai');
-  const me = sim.players.find(p => p.id === 'me');
-  if (!ai || !me || ai.dead) return;
   const cfg = diffCfg();
   const now = sim.t;
-  if (now < aiNext) {
-    simSetInput(sim, 'ai', { mx: 0, my: 0, atk: 0, heavy: 0, skills: [] });
-    return;
+  for (const ai of sim.players) {
+    if (ai.id === S.localId) continue;
+    if (ai.dead) { if (ai._aiNext) ai._aiNext = 0; continue; }
+    if (ai._aiNext && now < ai._aiNext) continue;
+    // 找最近的敌人：有玩家优先，其次小兵/塔
+    let target = null, bd = 1e9;
+    for (const o of sim.players) {
+      if (o.dead || o.team === ai.team) continue;
+      const d = Math.hypot(o.x - ai.x, o.y - ai.y);
+      if (d < bd) { bd = d; target = o; }
+    }
+    if (sim.mode === 'moba') {
+      for (const m of sim.minions) {
+        if (m.dead || m.team === ai.team) continue;
+        const d = Math.hypot(m.x - ai.x, m.y - ai.y);
+        if (d < bd * 0.7) { bd = d; target = m; }
+      }
+      if (!target || bd > 420) {
+        const st = (sim.structures || []).find(s => !s.dead && s.team !== ai.team);
+        if (st) { const d = Math.hypot(st.x - ai.x, st.y - ai.y); if (d < bd) { bd = d; target = st; } }
+      }
+    }
+    if (!target) continue;
+    const d = Math.hypot(target.x - ai.x, target.y - ai.y);
+    const skills = [];
+    const actives = ai.char.skills.filter(s => s.type !== 'passive');
+    for (let i = 0; i < actives.length; i++) {
+      const sk = actives[i];
+      if ((ai.cds[sk.id] || 0) > 0 || ai.energy < sk.energy) continue;
+      const range = sk.range || (sk.kind === 'dash' ? 280 : 220);
+      if (d < range + 40) { skills.push(i); break; }
+    }
+    const wantSkill = Math.random() < cfg.skillChance;
+    const wantAtk = d < 125 && Math.random() < cfg.atkChance;
+    simSetInput(sim, ai.id, {
+      mx: d > 110 ? Math.sign(target.x - ai.x) : 0,
+      my: d > 70 ? Math.sign(target.y - ai.y) : 0,
+      atk: wantAtk ? 1 : 0,
+      heavy: d < 130 && Math.random() < 0.08 ? 1 : 0,
+      dash: d > 340 && Math.random() < 0.02 ? 1 : 0,
+      skills: wantSkill ? skills : [],
+    });
+    ai._aiNext = now + cfg.react * (0.6 + Math.random() * 0.8);
   }
-  const d = Math.hypot(me.x - ai.x, me.y - ai.y);
-  const skills = [];
-  const actives = ai.char.skills.filter(s => s.type !== 'passive');
-  for (let i = 0; i < actives.length; i++) {
-    const sk = actives[i];
-    if ((ai.cds[sk.id] || 0) > 0 || ai.energy < sk.energy) continue;
-    const range = sk.range || (sk.kind === 'dash' ? 280 : 220);
-    if (d < range + 40) { skills.push(i); break; }
-  }
-  const wantSkill = Math.random() < cfg.skillChance;
-  const wantAtk = d < 125 && Math.random() < cfg.atkChance;
-  simSetInput(sim, 'ai', {
-    mx: d > 120 ? Math.sign(me.x - ai.x) : 0,
-    my: d > 80 ? Math.sign(me.y - ai.y) : 0,
-    atk: wantAtk ? 1 : 0,
-    heavy: d < 130 && Math.random() < 0.08 ? 1 : 0,
-    dash: d > 340 && Math.random() < 0.02 ? 1 : 0,
-    skills: wantSkill ? skills : [],
-  });
-  aiNext = now + cfg.react * (0.6 + Math.random() * 0.8);
 }
 
 function stepLocal(dt) {

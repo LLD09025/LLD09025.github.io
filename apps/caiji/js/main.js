@@ -13,7 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v3.1';
+const VERSION = 'v3.2';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -747,6 +747,7 @@ let aiNext = 0;
 // ---------- 战国杀选将 ----------
 const SEL = { me: null, foe: null };
 function openSelect() {
+  preloadHeroArt();
   preloadCardArt();
   // 没有自己的角色也能玩：直接选一个战国武将
   if (S.char) SEL.me = { kind: 'photo' };
@@ -823,9 +824,26 @@ function startSoloMoba() {
   })) });
 }
 
+const HERO_ART = new Set();
+function preloadHeroArt() {
+  for (const h of HEROES) {
+    if (HERO_ART.has(h.id)) continue;
+    HERO_ART.add(h.id);
+    const im = new Image();
+    im.src = `art/heroes/${h.id}.jpg`;
+  }
+}
+
 const ART_SET = new Set();
 function preloadCardArt() {
   // 手牌用到的 + 常见牌，提前加载，避免发牌时才下载
+  for (const sk of SKILLS) {
+    const key = 'sk_' + sk.id;
+    if (ART_SET.has(key)) continue;
+    ART_SET.add(key);
+    const im = new Image();
+    im.src = `art/skills/${sk.id}.jpg`;
+  }
   const keys = ['sha','shan','tao','jiu','wuzhong','juedou','guohe','shunshou','nanman','wanjian',
     'taoyuan','lebu','bingliang','shandian','wanbi','changping','hezong','lianheng','hufu','tuntian',
     'jitun','zongheng','shuanggou','shenniu','crossbow','qinggang','bagua','renwang','dilu','chitu',

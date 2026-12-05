@@ -890,12 +890,12 @@ html,body{background:#0c0906}
 .sel-tip:empty{display:none}
 
 /* 武将徽章 + 技能图标 */
-.sel-tile.has-img{display:flex;gap:8px;align-items:center;padding:7px 8px}
-.st-img{width:46px;height:46px;border-radius:50%;flex:none;border:2px solid var(--c,#d9b45e);
+.sel-tile.has-img{display:flex;flex-direction:row;gap:9px;align-items:center;padding:9px 9px}
+.st-img{width:50px;height:50px;border-radius:50%;flex:none;border:2px solid var(--c,#d9b45e);
   box-shadow:0 3px 10px -4px #000}
 .st-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.sel-card.has-img{display:flex;gap:9px;align-items:center}
-.sc-img{width:54px;height:54px;border-radius:50%;flex:none;border:2px solid var(--c,#d9b45e);
+.sel-card.has-img{display:flex;flex-direction:row;gap:10px;align-items:center}
+.sc-img{width:58px;height:58px;border-radius:50%;flex:none;border:2px solid var(--c,#d9b45e);
   box-shadow:0 4px 12px -5px #000}
 .sgs-avatar{border-radius:50%}
 .sgs-portrait{border-radius:50%;border-width:2px}

@@ -36,7 +36,7 @@
 | **墨匣** | 安卓 | 本地阅读器，只读你自己导入的 txt / epub。自动分章、划词翻译、整章连播朗读，v4.2 还能两台设备点对点加密传书，不经过服务器。 | [看](https://lld09025.github.io/apps/moxia.html) |
 | **图匣** | 网页 · 安卓 | 手机上的本地图片工具箱：证件照自动抠图换底色、按规格裁切、6 寸相纸拼版；HEIC 转 JPG、批量压体积。全程在浏览器里算，照片一张都不上传。 | [用](https://lld09025.github.io/picbox/) |
 | **夏洛克** | 安卓 · Windows | 输一个用户名，一口气查它在 482 个网站有没有注册过；还能框选屏幕任意区域直接翻译。站点库随包内置，不上传数据。 | [看](https://lld09025.github.io/apps/sherlock.html) |
-| **小鱼** | 安卓 | 桌面宠物：会记住你说过的话、会闹脾气，也能陪你写代码。自带模型配置，不收集数据。 | [看](https://lld09025.github.io/apps/xiaoyu.html) |
+| **小鱼** | 安卓 · Windows | 桌面宠物：会记住你说过的话、会闹脾气，也能陪你写代码。自带模型配置，不收集数据。 | [看](https://lld09025.github.io/apps/xiaoyu.html) |
 | **Folia 背屏版** | 安卓 | 给 Folia 加上小米背屏歌词：封面模糊底、逐行上浮、底部进度条。精简加速版，旧机更顺。 | [看](https://lld09025.github.io/apps/folia.html) |
 | **背面工坊** | 安卓 | 小米 17 Pro / Pro Max 的背屏工坊：换壁纸时钟、把通知送到背面、插线上电有充电动画，划一下开相机。 | [看](https://lld09025.github.io/apps/backsmith.html) |
 | **DSH** | 安卓 · 网页 | 手机上独立运行的 AI 助手，安装包自带运行时，不用另装别的 App。原生界面、手机操控、后台安装。 | [看](https://lld09025.github.io/apps/dsh.html) |

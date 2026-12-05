@@ -353,3 +353,35 @@
 
 - **小鱼 Windows**：素材在本地 APK 里（106 个 webp，422 MB），工程要 Electron 壳；
   这台机器出不了 Windows 安装包（没有 Windows 环境），只能交工程 + 打包脚本。
+
+---
+
+## 十二、小鱼 Windows 桌宠版上架（2026-12-05 23:20）
+
+用户要求「像墨匣那样选版本再下载」。小鱼页现在有三种拿法。
+
+### 上架的东西
+
+| 版本 | 形态 | 链接 |
+| --- | --- | --- |
+| **Windows 桌宠版 v0.1** | Electron 工程包（22 MB zip，含 5 个动画） | Release `win-xiaoyu-0.1` 的 `xiaoyu-win-0.1.zip` |
+| **在线预览** | 网页版，免下载，点开就看它动 | `apps/xiaoyu-preview.html` |
+| 安卓完整版 | 原 APK（428 MB） | Release `xiaoyu-32.4-share` |
+
+### 改了哪些
+
+- `apps/xiaoyu.html`：顶部三个按钮（安卓 APK / Windows 桌宠版 / 在线预览），新增「05 版本下载」段（三条记录，`#versions` 锚点），信息表补 Windows
+- **新页面 `apps/xiaoyu-preview.html`**：在线预览，动画素材从 Release 直链取（跨域 img 没问题），**不往仓库塞 22 MB 的 webp**
+- `sitemap.xml` 加了预览页
+- `index.html` 的 `const APPS`：小鱼 `platforms` → `['android','windows']`
+- `README.md`：小鱼平台改「安卓 · Windows」
+
+### 诚实说明（页面上也写了）
+
+Windows 桌宠版是 **v0.1 工程包，不是双击能跑的 exe**：要在电脑上装 Node，`npm i` → `npm start`，或者 `npm run dist` 自己出安装包。
+打 Windows 包必须在 Windows 上，这台机器做不了。缺的功能列在包里的 `PORT-STATUS.md`。
+
+### Release 约定补充
+
+- `win-<名字>-<版本>`：桌面版套件（exe 或工程 zip）
+- 动画素材也可以挂在这个 Release 下当在线资源用（预览页就是这么取的）

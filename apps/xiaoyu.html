@@ -50,6 +50,14 @@
       下载安装包（428 MB）
       <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
     </a>
+    <a class="btn" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/win-xiaoyu-0.1/xiaoyu-win-0.1.zip" download rel="noopener">
+      Windows 桌宠版 · 22 MB
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="xiaoyu-preview.html">
+      在线预览
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
     <a class="btn btn-ghost" href="#how">
       怎么装
       <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -105,14 +113,32 @@
     <dl class="kv">
       <dt>包名</dt><dd>com.dsh.pet</dd>
       <dt>版本</dt><dd>32.4-share（versionCode 357）</dd>
-      <dt>系统</dt><dd>Android 8.0 及以上</dd>
+      <dt>系统</dt><dd>Android 8.0 及以上 · Windows 10/11（桌宠版，v0.1）</dd>
       <dt>权限</dt><dd>悬浮窗、通知；联网只用于你自己的 AI 接口和天气</dd>
       <dt>更新</dt><dd>2026-11-28</dd>
     </dl>
   </section>
 
+  <section id="versions">
+    <h2><span class="n">05</span>版本下载</h2>
+    <p>同一个作品，三种拿法。安卓的是完整版；Windows 桌宠版是重写的桌面壳（工程包，要在你电脑上跑起来）；不想装东西就先在网页里看。</p>
+    <ul class="log">
+      <li><time>Windows</time><span><strong>22 MB</strong> · 2026-12-05 · <b>桌宠版 v0.1（工程包）</b>：透明置顶窗、5 个动画素材、点击有反应、双击聊天、托盘与右键菜单。
+        解压后 <code>npm i</code> → <code>npm start</code> 就能跑，<code>npm run dist</code> 出安装包 · 
+        <a href="https://github.com/LLD09025/LLD09025.github.io/releases/download/win-xiaoyu-0.1/xiaoyu-win-0.1.zip" download rel="noopener">下载 zip</a></span></li>
+      <li><time>网页</time><span><strong>免下载</strong> · 在线预览：不用装任何东西，点开就能看它动、点着玩 ·
+        <a href="xiaoyu-preview.html">打开预览</a></span></li>
+      <li><time>v32.4</time><span><strong>428 MB</strong> · 2026-11-28 · <b>安卓完整版</b>：桌宠悬浮窗、AI 对话、番茄钟、小游戏、背屏那一套 ·
+        <a href="https://github.com/LLD09025/LLD09025.github.io/releases/download/xiaoyu-32.4-share/xiaoyu-32.4-share.apk" download rel="noopener">下载 APK</a></span></li>
+    </ul>
+    <p style="margin-top:14px;font-size:13px;color:var(--muted)">
+      ⚠️ Windows 桌宠版是 v0.1，<b>还不能直接双击运行</b>：需要电脑装 Node.js，按包里的 README 三步跑起来。
+      现成 exe 要在 Windows 上自己打包（打 Windows 包必须在 Windows 上）。差哪些功能，包里 `PORT-STATUS.md` 写了。
+    </p>
+  </section>
+
   <section>
-    <h2><span class="n">05</span>更新记录</h2>
+    <h2><span class="n">06</span>更新记录</h2>
     <ul class="log">
       <li><time>11-28</time><span>32.4-share 公测版：动画补全到 129 段，加天气与 AI 接口配置</span></li>
       <li><time>11-20</time><span>32.1 修掉悬浮窗在某些机型上被系统回收的问题</span></li>

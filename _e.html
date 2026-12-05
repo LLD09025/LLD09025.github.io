@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#000">
+<iframe id=f src="/index.html" style="width:1440px;height:900px;border:0"></iframe>
+<script>
+setTimeout(function(){
+  var f=document.getElementById('f'), d=f.contentDocument;
+  document.body.setAttribute('data-out', JSON.stringify({
+    bars: d.querySelectorAll('.hs-bars i').length,
+    views: (d.getElementById('stat-views')||{}).textContent,
+    dl: (d.getElementById('stat-downloads')||{}).textContent,
+    clock: (d.getElementById('hsClock')||{}).textContent,
+    err: d.documentElement.className
+  }));
+},5000);
+</script></body></html>

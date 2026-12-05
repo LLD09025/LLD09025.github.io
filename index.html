@@ -504,6 +504,9 @@ button.dl{font-family:inherit;cursor:pointer}
 .socials{display:flex;justify-content:center;gap:22px;margin-top:30px;font-size:13px;color:var(--faint)}
 .socials a{transition:color .25s}
 .socials a:hover{color:var(--ink)}
+.socials .dy-copy{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;
+  font-variant-numeric:tabular-nums;transition:color .25s}
+.socials .dy-copy:hover{color:var(--ink)}
 
 footer{padding:34px 0 46px;border-top:1px solid var(--line-soft)}
 footer .row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
@@ -923,7 +926,8 @@ footer .flinks a:hover{color:var(--ink)}
         "addressCountry": "CN"
       },
       "sameAs": [
-        "https://github.com/LLD09025"
+        "https://github.com/LLD09025",
+        "https://www.douyin.com/search/97110975680"
       ]
     }
   ]
@@ -1525,13 +1529,11 @@ footer .flinks a:hover{color:var(--ink)}
           与
           <a href="legal.html#privacy" style="color:var(--muted);border-bottom:1px solid rgba(255,255,255,.2)">隐私政策</a>。
         </p>
-        <!-- 有社交账号了就取消下面注释，把 # 换成真实链接 -->
-        <!--
         <div class="socials">
-          <a href="https://github.com/你的用户名" rel="noopener">GitHub</a>
-          <a href="#" rel="noopener">小红书</a>
+          <a href="https://github.com/LLD09025" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://www.douyin.com/search/97110975680" target="_blank" rel="noopener">抖音</a>
+          <button class="dy-copy" id="copy-douyin" type="button" title="点一下复制抖音号">抖音号 97110975680</button>
         </div>
-        -->
       </div>
     </div>
   </section>
@@ -2027,6 +2029,26 @@ document.getElementById('copy-mail').addEventListener('click', async () => {
     ta.remove();
   }
 });
+
+/* ---------- 抖音号：点一下复制 ---------- */
+(function douyin() {
+  const b = document.getElementById('copy-douyin');
+  if (!b) return;
+  const id = '97110975680';
+  b.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(id);
+      showToast('抖音号已复制：' + id);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = id; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('抖音号已复制：' + id); }
+      catch { showToast('复制失败，手动记一下：' + id); }
+      ta.remove();
+    }
+  });
+})();
 
 /* ---------- 作者状态：每几秒换一句（幽默但在分寸内） ---------- */
 const STATUS_WORDS = ['正在偷懒', '假装在写代码', '给自己找 bug', '泡茶中', '在删代码', '读 README 求安慰', '上课中，周末才回信'];

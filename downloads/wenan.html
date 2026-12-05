@@ -111,7 +111,7 @@
     <h1>句<i>匣</i></h1>
     <span>· 文案生成器</span>
   </header>
-  <p class="sub">两半：一半是猎奇句子，一半是「你说需求，它来写」。纯本地，不联网。</p>
+  <p class="sub">两半：一半是猎奇和 emo 伤感句子，一半是「你说需求，它来写」。纯本地，不联网。</p>
 
   <nav class="tabs" role="tablist">
     <button type="button" id="tab-hunt" aria-pressed="true">猎奇库</button>
@@ -127,6 +127,7 @@
       <button type="button" data-m="qing" aria-pressed="false">冷爱</button>
       <button type="button" data-m="xing" aria-pressed="false">清醒</button>
       <button type="button" data-m="feng" aria-pressed="false">发疯</button>
+      <button type="button" data-m="gan" aria-pressed="false">伤感</button>
     </div>
 
     <div class="quote">
@@ -158,6 +159,7 @@
         <button type="button" data-e="mad" aria-pressed="false">疯</button>
         <button type="button" data-e="soft" aria-pressed="false">温柔</button>
         <button type="button" data-e="burn" aria-pressed="false">燃</button>
+        <button type="button" data-e="emo" aria-pressed="false">emo</button>
       </div>
     </div>
 
@@ -170,6 +172,7 @@
         <button type="button" data-s="bye" aria-pressed="false">告别</button>
         <button type="button" data-s="self" aria-pressed="false">自嘲</button>
         <button type="button" data-s="title" aria-pressed="false">标题</button>
+        <button type="button" data-s="night" aria-pressed="false">深夜</button>
       </div>
     </div>
 
@@ -183,7 +186,7 @@
   </section>
 
   <footer class="ft">
-    <span>句匣 v1.0 · 爱偷懒的端</span>
+    <span>句匣 v1.1 · 爱偷懒的端</span>
     <span>纯本地运行 · 不上传 · 不联网</span>
   </footer>
 </div>
@@ -272,10 +275,36 @@ const HUNT = [
   ['feng','医生说我没事，我说医生你错了，我事大了。'],
   ['feng','我在阳台种了一整排钉子，等它们开花。'],
   ['feng','凌晨四点，我和天花板互相凝视，它比我有耐心。'],
-  ['feng','我把每一天都过成加班，这样周末就不用难过。']
+  ['feng','我把每一天都过成加班，这样周末就不用难过。'],
+  ['gan','凌晨两点，我把想说的话打了一遍，又删了。'],
+  ['gan','手机亮了，我以为是你的消息，拿起来是电量提醒。'],
+  ['gan','我把房间的灯全开着，这样就不像一个人了。'],
+  ['gan','睡不着的时候，我会把聊天记录从头翻到尾，像在确认一件很久以前的事。'],
+  ['gan','一个人吃饭久了，会习惯点两人份，然后吃到凉。'],
+  ['gan','深夜最吵的声音，是自己翻身。'],
+  ['gan','我给窗户留了条缝，风进来的时候，像有人回来过。'],
+  ['gan','我把「晚安」发给了很多人，只等一个人的回复。'],
+  ['gan','我们不是没爱过，只是爱得比谁先累了。'],
+  ['gan','那天我差一点就回头了，只差一点。'],
+  ['gan','后来我把合照全删了，又一张张从「最近删除」里找回来。'],
+  ['gan','你说会等我，我信了，等到你换了新的头像。'],
+  ['gan','我们的故事没有结局，只有某一天突然停止更新。'],
+  ['gan','我学会了你爱吃的菜，可你已经不吃我做的饭了。'],
+  ['gan','通讯录里几百个人，感冒的时候不知道打给谁。'],
+  ['gan','我把自己照顾得很好，好到没人觉得我需要被照顾。'],
+  ['gan','生日那天我给自己买了块蛋糕，插完蜡烛才发现没有愿望。'],
+  ['gan','我跟所有人说没事，然后一个人在楼梯间坐了半小时。'],
+  ['gan','我以为我习惯了一个人，直到看见别人有人接。'],
+  ['gan','我已经很久没跟谁说过「我今天不太好」。'],
+  ['gan','我删掉了你的号码，却还是背得出。'],
+  ['gan','我把「我们」改成了「我」，改了很多次才不别扭。'],
+  ['gan','我没有在等你，只是还没找到下一个可以等的人。'],
+  ['gan','原来放下不是忘了，是想起来的时候不那么疼了。'],
+  ['gan','你走后的第一个冬天，我才知道暖气片不会自己响。'],
+  ['gan','我以为时间会替我说话，结果它什么都没说。']
 ];
 
-const MOOD_NAME = {kan:'看到底', huang:'荒诞', qing:'冷爱', xing:'清醒', feng:'发疯'};
+const MOOD_NAME = {kan:'看到底', huang:'荒诞', qing:'冷爱', xing:'清醒', feng:'发疯', gan:'伤感'};
 
 /* ================= 按需写：词库 ================= */
 const BANK = {
@@ -291,7 +320,8 @@ const BANK = {
     sarc: ['讽刺得像在夸你','体面得像一场彩排','真诚得让人想笑'],
     mad:  ['疯得刚刚好','疯得很有条理','怪得像凌晨四点的梦'],
     soft: ['温柔得像怕吵醒谁','软得像化了一半的糖','轻得像在哄一个要睡的人'],
-    burn: ['燃得像最后一根火柴','狠得像要跟谁同归于尽','急得像来不及了']
+    burn: ['燃得像最后一根火柴','狠得像要跟谁同归于尽','急得像来不及了'],
+    emo:  ['轻得像一碰就碎','安静得像哭过一场','软得像没说完的话']
   },
   tpl: {
     moments: [
@@ -348,6 +378,15 @@ const BANK = {
       '关于{i}的{t}',
       '别在{t}上浪费{i}',
       '「{t}」与{i}'
+    ],
+    night: [
+      '凌晨了，{t}这件事还是没放过我。',
+      '如果{t}也让你睡不着，那我们其实是一类人。',
+      '深夜不适合想{t}，可我只在深夜有空。',
+      '关于{t}，我白天说没关系，晚上说给{i}听。',
+      '{t}，我不敢跟人说，只能说给{i}。',
+      '我不是睡不着，我是在等{t}自己过去。',
+      '把{t}发在半夜，是因为知道没人会真的问。'
     ]
   }
 };
@@ -359,10 +398,11 @@ const TAIL = {
   sarc: ['真好。', '你猜。', '有意思。'],
   mad:  ['哈哈。', '别问我。', '我疯了。'],
   soft: ['没事的。', '我在。', '慢一点。'],
-  burn: ['来。', '别等了。', '就现在。']
+  burn: ['来。', '别等了。', '就现在。'],
+  emo:  ['算了。', '不说了。', '会好的吧。']
 };
 
-const TAIL_SCENES = ['moments', 'bye', 'self'];
+const TAIL_SCENES = ['moments', 'bye', 'self', 'night'];
 
 /* 场景提示 */
 const SCENE_HINT = {
@@ -371,7 +411,8 @@ const SCENE_HINT = {
   ad: '开业 / 广告：主题填店名或品类，比如「句匣」「深夜豆浆」。',
   bye: '告别：把它发给一个具体的对象，会更疼一点。',
   self: '自嘲：主题填自己的毛病，比如「拖延」「穷」。',
-  title: '标题：适合公众号、视频、歌单名。'
+  title: '标题：适合公众号、视频、歌单名。',
+  night: '深夜：主题填那个让你睡不着的词，句子会自动变轻。'
 };
 
 const FALLBACK_TOPICS = ['这件事','这世道','人这一生','周一','相亲','上班','成年','爱情','我的猫','深夜'];

@@ -1,0 +1,56 @@
+name: stamp-sw
+
+# 谁改页面谁要跑 stamp-sw.py，但总有人忘。
+# 这个工作流兜底：推到 main 之后自动算一次，版本落后就自己提交。
+# 自己的提交带 [skip ci]，不会无限套娃。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.html'
+      - 'sw.js'
+      - 'scripts/stamp-sw.py'
+      - 'novels/*.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stamp-sw
+  cancel-in-progress: false
+
+jobs:
+  stamp:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+
+      - name: 算并写版本号
+        run: python3 scripts/stamp-sw.py
+
+      - name: 有变化就提交
+        run: |
+          if git diff --quiet -- sw.js; then
+            echo "sw.js 已经是最新，不用动"
+            exit 0
+          fi
+          echo "版本落后，提交修正："
+          git diff --unified=0 -- sw.js | head -20
+          git config user.name  "lld-bot"
+          git config user.email "3900178448@qq.com"
+          git add sw.js
+          git commit -m "自动同步 sw 版本号 [skip ci]"
+          for i in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main || { echo "rebase 冲突，放弃，等下一个人手动跑"; exit 1; }
+            if git push origin HEAD:main; then
+              echo "已推送"; exit 0
+            fi
+            sleep 3
+          done
+          echo "推了三次没成功"; exit 1

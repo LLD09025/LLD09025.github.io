@@ -49,8 +49,8 @@
     laneWidth: 180,
     roadLeft: 90,
     hero: { speedStart: 420, speedMax: 1000, accel: 7.5, laneEase: 13, y: 930, halfW: 30, halfH: 44 },
-    spawn: { gapStart: 640, gapEnd: 340, minGapDistance: 4000 },
-    run: { invulnAfterRevive: 2.2, nitroTime: 4.5, magnetTime: 6, shieldFlash: 1.2 },
+    spawn: { gapStart: 700, gapEnd: 500, minGapDistance: 4000 },
+    run: { invulnAfterRevive: 2.2, nitroTime: 4.5, magnetTime: 6, ghostTime: 3, doubleTime: 8, slowTime: 6, shieldFlash: 1.2 },
     adUnits: { revive: '' },
     storageKey: 'hero-drive-v2',
   };
@@ -258,6 +258,69 @@
         r.text('它在跳，你也在等复活', DESIGN_W / 2, 1010, 24, '#9b8fc0', 'center', 'normal');
       },
     },
+    {
+      id: 'disco',
+      bg: '#12001f',
+      label: '亮 就 完 事',
+      draw: function (ctx, t, t2, r) {
+        ctx.fillStyle = t2 % 0.28 < 0.14 ? '#12001f' : '#2a0040';
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        // 旋转彩灯
+        for (var i = 0; i < 10; i++) {
+          var a = t * 0.9 + (i * 6.283) / 10;
+          ctx.globalAlpha = 0.16;
+          ctx.fillStyle = ['#ff4d9d', '#4ecdc4', '#ffd54a', '#7b5cff'][i % 4];
+          ctx.beginPath();
+          ctx.moveTo(DESIGN_W / 2, 520);
+          ctx.lineTo(DESIGN_W / 2 + Math.cos(a - 0.18) * 900, 520 + Math.sin(a - 0.18) * 900);
+          ctx.lineTo(DESIGN_W / 2 + Math.cos(a + 0.18) * 900, 520 + Math.sin(a + 0.18) * 900);
+          ctx.closePath();
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        // 迪斯科球
+        var cx = DESIGN_W / 2 + Math.sin(t * 1.3) * 90;
+        var cy = 500 + Math.cos(t * 1.1) * 30;
+        ctx.fillStyle = '#d9ecff';
+        ctx.beginPath(); ctx.arc(cx, cy, 96, 0, 6.284); ctx.fill();
+        ctx.strokeStyle = 'rgba(60,90,140,0.55)';
+        ctx.lineWidth = 3;
+        for (var k = -2; k <= 2; k++) {
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 8 + 88 * Math.sqrt(1 - (k * k) / 12), 96 * Math.sqrt(1 - (k * k) / 12), 0, 0, 6.284);
+          ctx.stroke();
+        }
+        if (t2 % 0.22 < 0.11) r.text('亮 瞎 了', DESIGN_W / 2, 220, 64, '#ff4d9d', 'center');
+        r.text('（灯球没电了也不关）', DESIGN_W / 2, 1000, 22, '#8f7fa8', 'center', 'normal');
+      },
+    },
+    {
+      id: 'tunnel',
+      bg: '#001018',
+      label: '快 到 了',
+      draw: function (ctx, t, t2, r) {
+        ctx.fillStyle = '#001018';
+        ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+        var cx = DESIGN_W / 2, cy = 620;
+        for (var i = 0; i < 9; i++) {
+          var phase = (t * 0.55 + i / 9) % 1;
+          var rad = 40 + phase * 620;
+          ctx.globalAlpha = Math.min(0.9, (1 - phase) * 1.1);
+          ctx.strokeStyle = i % 2 === 0 ? '#4ecdc4' : '#7b5cff';
+          ctx.lineWidth = 8 + phase * 10;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, 6.284);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = 'rgba(0,16,24,0.72)';
+        ctx.beginPath(); ctx.arc(cx, cy, 150, 0, 6.284); ctx.fill();
+        var num = 99 - Math.floor(t * 3) % 9;
+        r.text(num + '+', cx, cy + 4, 76, '#ffd54a', 'center');
+        r.text('快 到 了', DESIGN_W / 2, 220 + Math.sin(t * 4) * 10, 62, '#9fe8ff', 'center');
+        r.text('（你永远也到不了）', DESIGN_W / 2, 1000, 22, '#4f6d80', 'center', 'normal');
+      },
+    },
   ];
   var AD_SECONDS = 3.8;
 
@@ -363,6 +426,7 @@
       game.run = {
         coins: 0, bonus: 0, combo: 0, comboTimer: 0, maxCombo: 0,
         reviveUsed: false, invuln: 0.8, nitro: 0, magnet: 0, shield: false,
+        ghost: 0, double: 0, slow: 0,
         nextMilestone: 800, tutorial: !save.tutorialSeen,
         tasks: [
           { id: 'coins', label: '收集 15 金币', target: 15, progress: 0, done: false },
@@ -418,9 +482,21 @@
         var tmp = lanes[i]; lanes[i] = lanes[j]; lanes[j] = tmp;
       }
       var hard = clamp(game.distance / 2600, 0, 1);
-      var blockCount = Math.random() < 0.35 + hard * 0.35 ? 2 : 1;
-      var blocked = lanes.slice(0, blockCount);
-      var free = lanes.slice(blockCount);
+      var newY = -rand(180, 340);
+      // 已经挡住这一带的车道不再堵：保证新刷的这一排至少留一条活路
+      var nearBlocked = [false, false, false];
+      for (var q = 0; q < game.obstacles.length; q++) {
+        var other = game.obstacles[q];
+        if (Math.abs(other.y - newY) < 260) nearBlocked[other.lane] = true;
+      }
+      var options = [];
+      for (var l = 0; l < 3; l++) if (!nearBlocked[l]) options.push(l);
+      if (options.length === 0) options = lanes.slice(0, 1); // 理论上不会发生
+      var wantBlock = Math.random() < 0.32 + hard * 0.3 ? 2 : 1;
+      var blockCount = Math.min(wantBlock, Math.max(1, options.length - 1));
+      var blocked = options.slice(0, blockCount);
+      var free = [];
+      for (var fl = 0; fl < 3; fl++) if (blocked.indexOf(fl) < 0) free.push(fl);
       var colors = ['#ff6b6b', '#ffd166', '#4ecdc4', '#c7b8ff', '#ff9f68', '#9ad0ff'];
       for (var b = 0; b < blocked.length; b++) {
         var roll = Math.random();
@@ -429,7 +505,7 @@
           kind: kind,
           lane: blocked[b],
           x: laneX(blocked[b]),
-          y: -rand(140, 320) - (kind === 'truck' ? 60 : 0),
+          y: newY + b * 90 + (kind === 'truck' ? -60 : 0),
           own: kind === 'truck' ? rand(60, 130) : kind === 'van' ? rand(90, 190) : rand(120, 300),
           color: kind === 'truck' ? '#5b6472' : pick(colors),
           passed: false,
@@ -445,14 +521,52 @@
           game.coins.push({ x: laneX(coinLane), y: startY - c * 78, taken: false, phase: Math.random() * 6.28 });
         }
       }
-      // 道具
+      // 道具（越往后越容易刷）
       var powerLane = free.length > 0 ? pick(free) : pick(lanes);
-      if (Math.random() < 0.12) {
+      if (Math.random() < 0.16 + hard * 0.1) {
         game.powerups.push({
           x: laneX(powerLane), y: -rand(200, 380),
-          type: pick(['nitro', 'shield', 'magnet']), taken: false, phase: Math.random() * 6.28,
+          type: pickPowerup(), taken: false, phase: Math.random() * 6.28,
         });
       }
+      ensureLaneOpen();
+    }
+
+    function pickPowerup() {
+      var pool = ['nitro', 'nitro', 'shield', 'shield', 'magnet', 'ghost', 'double', 'slow'];
+      return pick(pool);
+    }
+
+    // 任何高度带上如果三条道都被堵死，就拆掉最近的一辆，保证一直有路
+    function ensureLaneOpen() {
+      var band = 150;
+      for (var y = -1000; y <= 500; y += band) {
+        var lanesBlocked = [false, false, false];
+        var victims = [];
+        for (var i = 0; i < game.obstacles.length; i++) {
+          var ob = game.obstacles[i];
+          if (Math.abs(ob.y - y) > band) continue;
+          lanesBlocked[ob.lane] = true;
+          victims.push(i);
+        }
+        if (!lanesBlocked[0] || !lanesBlocked[1] || !lanesBlocked[2]) continue;
+        // 优先拆最新刷出来的那辆
+        var drop = victims[victims.length - 1];
+        game.obstacles.splice(drop, 1);
+      }
+    }
+
+    function auditLanes() {
+      for (var y = -1200; y <= 900; y += 60) {
+        var blocked = [false, false, false];
+        for (var i = 0; i < game.obstacles.length; i++) {
+          var ob = game.obstacles[i];
+          if (Math.abs(ob.y - y) > 110) continue;
+          blocked[ob.lane] = true;
+        }
+        if (blocked[0] && blocked[1] && blocked[2]) return false;
+      }
+      return true;
     }
 
     function spawnGap() {
@@ -494,11 +608,17 @@
       var hero = game.hero;
       var speedCap = CONFIG.hero.speedMax + (run.nitro > 0 ? 260 : 0);
       game.speed = Math.min(speedCap, game.speed + CONFIG.hero.accel * dt * (run.nitro > 0 ? 3 : 1));
-      game.distance += game.speed * dt;
-      game.scroll += game.speed * dt;
+      // 减速道具只降"实际推进速度"，引擎速度照常涨
+      var v = game.speed * (run.slow > 0 ? 0.62 : 1);
+      game.speedEffective = v;
+      game.distance += v * dt;
+      game.scroll += v * dt;
       run.invuln = Math.max(0, run.invuln - dt);
       run.nitro = Math.max(0, run.nitro - dt);
       run.magnet = Math.max(0, run.magnet - dt);
+      run.ghost = Math.max(0, run.ghost - dt);
+      run.double = Math.max(0, run.double - dt);
+      run.slow = Math.max(0, run.slow - dt);
       if (run.comboTimer > 0) {
         run.comboTimer -= dt;
         if (run.comboTimer <= 0) run.combo = 0;
@@ -519,7 +639,7 @@
       // 障碍
       for (var i = game.obstacles.length - 1; i >= 0; i--) {
         var ob = game.obstacles[i];
-        ob.y += (game.speed - ob.own) * dt;
+        ob.y += (v - ob.own) * dt;
         if (ob.y > DESIGN_H + 220) { game.obstacles.splice(i, 1); continue; }
         if (!ob.passed && ob.y > hero.y + 40) {
           ob.passed = true;
@@ -536,7 +656,7 @@
       // 金币
       for (var c = game.coins.length - 1; c >= 0; c--) {
         var coin = game.coins[c];
-        coin.y += game.speed * dt;
+        coin.y += v * dt;
         if (run.magnet > 0) {
           var dx = hero.x - coin.x;
           var dy = hero.y - coin.y;
@@ -550,8 +670,10 @@
         if (Math.abs(coin.x - hero.x) < 64 && Math.abs(coin.y - hero.y) < 74) {
           coin.taken = true;
           game.coins.splice(c, 1);
-          run.coins += 1;
+          var worth = run.double > 0 ? 2 : 1;
+          run.coins += worth;
           burst(coin.x, coin.y, '#ffd54a', 7, 160);
+          if (worth > 1) floatText(coin.x, coin.y, '+2', '#ffd54a', 26);
           sound.play('coin');
           if (run.coins % 10 === 0) { run.coins += 2; toast('金币 x10，多给 2 个！', 1.2); }
         }
@@ -560,7 +682,7 @@
       // 道具
       for (var p = game.powerups.length - 1; p >= 0; p--) {
         var pu = game.powerups[p];
-        pu.y += game.speed * dt;
+        pu.y += v * dt;
         if (pu.y > DESIGN_H + 120) { game.powerups.splice(p, 1); continue; }
         if (Math.abs(pu.x - hero.x) < 62 && Math.abs(pu.y - hero.y) < 72) {
           game.powerups.splice(p, 1);
@@ -616,6 +738,27 @@
     }
 
     function applyPowerup(type) {
+      if (type === 'ghost') {
+        game.run.ghost = CONFIG.run.ghostTime;
+        burst(game.hero.x, game.hero.y, '#c7b8ff', 20, 240);
+        sound.play('shield');
+        toast('幽灵形态：3 秒穿车', 1.4);
+        return;
+      }
+      if (type === 'double') {
+        game.run.double = CONFIG.run.doubleTime;
+        burst(game.hero.x, game.hero.y, '#ffd54a', 20, 240);
+        sound.play('goal');
+        toast('双倍金币：8 秒', 1.4);
+        return;
+      }
+      if (type === 'slow') {
+        game.run.slow = CONFIG.run.slowTime;
+        burst(game.hero.x, game.hero.y, '#9fe8ff', 18, 220);
+        sound.play('shield');
+        toast('时间变慢：6 秒', 1.4);
+        return;
+      }
       if (type === 'nitro') {
         game.run.nitro = CONFIG.run.nitroTime;
         burst(game.hero.x, game.hero.y, '#4ecdc4', 16, 240);
@@ -635,7 +778,7 @@
     }
 
     function checkCrash() {
-      if (game.run.invuln > 0) return;
+      if (game.run.invuln > 0 || game.run.ghost > 0) return;
       var hero = game.hero;
       for (var i = 0; i < game.obstacles.length; i++) {
         var ob = game.obstacles[i];
@@ -1106,8 +1249,16 @@
       var car = carOf(save.equipped);
       var hero = game.hero;
       if (game.run.invuln > 0 && Math.floor(game.time * 12) % 2 === 0) ctx.globalAlpha = 0.55;
+      if (game.run.ghost > 0) ctx.globalAlpha = 0.5;
       drawCarShape(hero.x, hero.y, car.body, car.cape, true, hero.tilt * 0.22, 1.05);
       ctx.globalAlpha = 1;
+      if (game.run.double > 0) {
+        ctx.strokeStyle = 'rgba(255,179,0,' + (0.6 + Math.sin(game.time * 10) * 0.25) + ')';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(hero.x, hero.y, 66, 0, 6.284);
+        ctx.stroke();
+      }
       if (game.run.shield) {
         ctx.strokeStyle = 'rgba(123,92,255,' + (0.55 + Math.sin(game.time * 8) * 0.2) + ')';
         ctx.lineWidth = 6;
@@ -1173,8 +1324,8 @@
     function drawPowerups() {
       for (var i = 0; i < game.powerups.length; i++) {
         var pu = game.powerups[i];
-        var colors = { nitro: '#4ecdc4', shield: '#7b5cff', magnet: '#ffd54a' };
-        var labels = { nitro: 'N', shield: 'S', magnet: 'M' };
+        var colors = { nitro: '#4ecdc4', shield: '#7b5cff', magnet: '#ffd54a', ghost: '#c7b8ff', double: '#ffb300', slow: '#9fe8ff' };
+        var labels = { nitro: 'N', shield: '盾', magnet: 'M', ghost: '魂', double: '×2', slow: '慢' };
         ctx.save();
         ctx.translate(pu.x, pu.y + Math.sin(game.time * 5 + pu.phase) * 8);
         ctx.fillStyle = 'rgba(255,255,255,0.18)';
@@ -1220,7 +1371,7 @@
       ctx.fillStyle = 'rgba(10,16,24,0.62)';
       renderer.roundRect(DESIGN_W - 174, top, 150, 64, 18);
       ctx.fill();
-      renderer.text(Math.round(game.speed / 10) + ' km/h', DESIGN_W - 99, top + 33, 22, '#9fe8ff', 'center', 'bold');
+      renderer.text(Math.round((game.speedEffective || game.speed) / 10) + ' km/h', DESIGN_W - 99, top + 33, 22, '#9fe8ff', 'center', 'bold');
       // 任务进度
       var done = 0;
       for (var i = 0; i < game.run.tasks.length; i++) if (game.run.tasks[i].done) done += 1;
@@ -1237,6 +1388,9 @@
       if (game.run.nitro > 0) effects.push(['氮气 ' + game.run.nitro.toFixed(1) + 's', '#4ecdc4']);
       if (game.run.magnet > 0) effects.push(['磁铁 ' + game.run.magnet.toFixed(1) + 's', '#ffd54a']);
       if (game.run.shield) effects.push(['护盾', '#7b5cff']);
+      if (game.run.ghost > 0) effects.push(['幽灵 ' + game.run.ghost.toFixed(1) + 's', '#c7b8ff']);
+      if (game.run.double > 0) effects.push(['双倍 ' + game.run.double.toFixed(1) + 's', '#ffb300']);
+      if (game.run.slow > 0) effects.push(['变慢 ' + game.run.slow.toFixed(1) + 's', '#9fe8ff']);
       if (effects.length > 0) {
         var chipW = 150;
         var total = effects.length * chipW + (effects.length - 1) * 10;
@@ -1522,7 +1676,7 @@
       config: CONFIG,
       platform: platform,
       score: score,
-      _internals: { spawnRow: spawnRow, burst: burst, toast: toast, playAbstractAd: playAbstractAd, applyPowerup: applyPowerup },
+      _internals: { spawnRow: spawnRow, burst: burst, toast: toast, playAbstractAd: playAbstractAd, applyPowerup: applyPowerup, auditLanes: auditLanes, ensureLaneOpen: ensureLaneOpen },
     };
   }
 

@@ -13,7 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v3.2';
+const VERSION = 'v3.3';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -1066,6 +1066,9 @@ function startGame(m) {
   $('#result').classList.remove('on');
   if (m.mode !== 'card') {
     S.renderer = new BattleRenderer($('#cv'));
+    const qt = localStorage.getItem('cc_q') || 'auto';
+    if (qt === 'low') S.renderer.setQuality(true);
+    else if (qt === 'high') S.lowQ = false;
     S.renderer.setAvatars(m.roster || S.room?.players || []);
     startInputLoop();
   } else {
@@ -1096,12 +1099,23 @@ function loop(ts) {
     S.renderer?.setQuality(true);
     toast('帧率偏低，已自动降低画质');
   }
-  if (S.local && !S.localDone) {
-    if (S.local.mode === 'card') stepCardLocal(dt);
-    else stepLocal(dt);
-    if (S.renderer && S.snapLocal) S.renderer.render(S.snapLocal, S.localId, dt);
-  } else if (S.renderer && S.snap?.world) {
-    S.renderer.render(S.snap, S.id, dt);
+  try {
+    if (S.local && !S.localDone) {
+      if (S.local.mode === 'card') stepCardLocal(dt);
+      else stepLocal(dt);
+      if (S.renderer && S.snapLocal) S.renderer.render(S.snapLocal, S.localId, dt);
+    } else if (S.renderer && S.snap?.world) {
+      S.renderer.render(S.snap, S.id, dt);
+    }
+    S.errCount = 0;
+  } catch (e) {
+    S.errCount = (S.errCount || 0) + 1;
+    console.warn('渲染异常', e);
+    if (S.errCount === 12) {
+      toast('画面出错，已尝试自动恢复');
+      try { S.renderer = new BattleRenderer($('#cv')); } catch {}
+    }
+    if (S.errCount > 60) { S.loopOn = false; toast('渲染持续失败，请退出重进'); return; }
   }
   requestAnimationFrame(loop);
 }
@@ -1723,6 +1737,14 @@ function boot() {
   bind();
   $('#srv-host').textContent = SERVER;
   $('#ver').textContent = VERSION;
+  const qt = localStorage.getItem('cc_q') || 'auto';
+  const qLabel = { auto: '画质 自动', low: '画质 流畅', high: '画质 精细' };
+  $('#btn-quality').textContent = qLabel[qt] || qLabel.auto;
+  $('#btn-quality').onclick = () => {
+    const next = qt === 'auto' ? 'low' : qt === 'low' ? 'high' : 'auto';
+    localStorage.setItem('cc_q', next);
+    location.reload();
+  };
   if (ON_SITE) {
     const back = $('#back-home');
     back.classList.add('on');

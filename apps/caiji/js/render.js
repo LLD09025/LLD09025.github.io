@@ -48,22 +48,50 @@ export class BattleRenderer {
     ];
     this.lastSnap = null;
     this.resize();
-    addEventListener('resize', () => this.resize());
+    addEventListener('resize', () => this.scheduleResize());
+    // 真机 GPU 内存吃紧会丢上下文：清缓存并重新烘焙
+    this.canvas.addEventListener('contextlost', (e) => {
+      e.preventDefault();
+      this.bgCache = null; this.bgKey = null; this.images.clear();
+    });
+    this.canvas.addEventListener('contextrestored', () => {
+      this.bgCache = null; this.bgKey = null;
+    });
+    // 卡面/武将贴图缓存也做上限，避免长期占用
+    this.lastGoodFrame = 0;
   }
 
   setQuality(low) {
     this.lowQ = low;
+    this.noCache = low;          // 低画质下彻底不用离屏缓存
     this.resize();
     this.bgKey = null;
+    this.badFrames = 0;
   }
 
   resize() {
     const cap = this.lowQ ? 1.0 : 1.4;
     const dpr = Math.min(cap, devicePixelRatio || 1);
     const r = this.canvas.getBoundingClientRect();
-    this.canvas.width = Math.max(1, Math.round(r.width * dpr));
-    this.canvas.height = Math.max(1, Math.round(r.height * dpr));
+    let w = Math.max(1, Math.round(r.width * dpr));
+    let h = Math.max(1, Math.round(r.height * dpr));
+    // 钳制 backing store 尺寸：真机上过大的画布会导致 GPU 纹理分配失败（整片变色）
+    const MAXPX = 1_600_000;                       // 约 160 万像素上限
+    const px = w * h;
+    if (px > MAXPX) {
+      const k = Math.sqrt(MAXPX / px);
+      w = Math.max(1, Math.round(w * k));
+      h = Math.max(1, Math.round(h * k));
+    }
+    if (this.canvas.width === w && this.canvas.height === h) { this.dpr = dpr; return; }
+    this.canvas.width = w;
+    this.canvas.height = h;
     this.dpr = dpr;
+  }
+
+  scheduleResize() {
+    if (this._rt) clearTimeout(this._rt);
+    this._rt = setTimeout(() => { this._rt = null; this.resize(); }, 180);
   }
 
   setAvatars(list) {
@@ -347,6 +375,30 @@ export class BattleRenderer {
       if (this.flash.a <= 0) this.flash = null;
     }
     this.stepEntities();
+    this.selfCheck(ctx, W, H);
+  }
+
+  // 自检：画面变成一片纯色（通常是画布出问题），重建背景缓存
+  selfCheck(ctx, W, H) {
+    if (this.lowQ) return;
+    this.checkTick = (this.checkTick || 0) + 1;
+    if (this.checkTick % 90 !== 0) return;
+    try {
+      const d = ctx.getImageData(Math.round(W * 0.3), Math.round(H * 0.35), 24, 24).data;
+      let same = true;
+      const r0 = d[0], g0 = d[1], b0 = d[2];
+      for (let i = 4; i < d.length; i += 4) {
+        if (d[i] !== r0 || d[i + 1] !== g0 || d[i + 2] !== b0) { same = false; break; }
+      }
+      if (same) {
+        this.badFrames = (this.badFrames || 0) + 1;
+        console.warn('画面疑似异常', this.badFrames);
+        this.bgCache = null; this.bgKey = null;
+        if (this.badFrames === 2) { this.lowQ = true; this.noCache = true; this.resize(); }
+      } else {
+        this.badFrames = 0;
+      }
+    } catch {}
   }
 
   stepEntities() {
@@ -369,16 +421,36 @@ export class BattleRenderer {
 
   drawFloor(ctx, world, snap) {
     const key = snap.mode + ':' + world.w + 'x' + world.h;
-    if (this.bgKey !== key) {
+    if (this.noCache) {
+      this.paintSimpleFloor(ctx, world, snap);
+    } else {
+      if (this.bgKey !== key || !this.bgCache) this.bakeFloor(world, snap);
+      if (this.bgCache) ctx.drawImage(this.bgCache, 0, 0, world.w, world.h);
+      else this.paintStaticFloor(ctx, world, snap);
+    }
+    this.paintDynamicFloor(ctx, world, snap);
+  }
+
+  bakeFloor(world, snap) {
+    // 背景缓存用固定尺寸，避免真机 GPU 内存吃紧导致画布丢失（画布会整片变色）
+    const MAXW = 1024;
+    const k = Math.min(1, MAXW / world.w);
+    const bw = Math.max(64, Math.round(world.w * k));
+    const bh = Math.max(64, Math.round(world.h * k));
+    try {
       const cv = document.createElement('canvas');
-      cv.width = world.w; cv.height = world.h;
+      cv.width = bw; cv.height = bh;
       const c2 = cv.getContext('2d');
+      if (!c2) { this.bgCache = null; this.bgKey = world.mode + ':fail'; return; }
+      c2.scale(k, k);
       this.paintStaticFloor(c2, world, snap);
       this.bgCache = cv;
-      this.bgKey = key;
+      this.bgKey = snap.mode + ':' + world.w + 'x' + world.h;
+    } catch (e) {
+      console.warn('背景缓存失败，改用每帧直绘', e);
+      this.bgCache = null;
+      this.bgKey = snap.mode + ':fail';
     }
-    ctx.drawImage(this.bgCache, 0, 0);
-    this.paintDynamicFloor(ctx, world, snap);
   }
 
   paintStaticFloor(ctx, world, snap) {
@@ -491,6 +563,31 @@ export class BattleRenderer {
     im.src = `art/scene/${key}.jpg`;
     this.scenes[mode] = im;
     return im;
+  }
+
+  // 不用任何离屏缓存的简化地面（真机 GPU 吃紧时的兜底）
+  paintSimpleFloor(ctx, world, snap) {
+    const W = world.w, H = world.h;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#3a2b1c');
+    g.addColorStop(0.36, '#241a10');
+    g.addColorStop(1, '#0f0a06');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(198,162,98,0.12)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+    if (snap.mode === 'moba') {
+      ctx.setLineDash([22, 20]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(214,178,110,0.18)';
+      for (const y of (snap.lanes || [])) {
+        ctx.beginPath(); ctx.moveTo(180, y); ctx.lineTo(W - 180, y); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    const scene = this.scenes && this.scenes[snap.mode];
+    if (scene && scene.ready) ctx.drawImage(scene, 0, 0, W, Math.round(H * 0.42));
   }
 
   paintDynamicFloor(ctx, world, snap) {

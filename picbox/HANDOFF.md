@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-05 23:55
+> 最后更新：2026-12-06 00:20
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v33`（`picbox/public/sw.js`）· APK `versionCode 24 / versionName 0.1.33`
+**当前版本**：web `CACHE_VERSION = picbox-v34`（`picbox/public/sw.js`）· APK `versionCode 25 / versionName 0.1.34`
 
 ---
 
@@ -132,7 +132,30 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 
 ---
 
-## 五、0.1.33：前后置切换专项（2026-12-05 深夜）
+## 五、0.1.34：「切换卡住」专项（2026-12-06 凌晨）
+
+用户反馈切换前后置会**卡住**（不是黑屏，是界面停在「正在打开相机」不动）。真机上最可能是
+`getUserMedia()` 切镜头时**永远不 resolve 也不 reject**（WebView 常见），以前代码直接 `await`，
+于是 `busyOpen`/`switching` 永远为 true，界面就一直卡着。
+
+修法：
+
+1. **给 getUserMedia / video.play 加超时**（切镜头 3.5s、平时 4.5s；play 3s），超时按失败处理，
+   继续试下一档约束。
+2. **整个打开过程有截止时间**：切镜头 8 秒、平时 12 秒，到点就认输，绝不再无限等。
+3. **拿到流还要验出帧**：`videoWidth === 0` 再等 1.2 秒，还是 0 就当失败（有些机型流回来了但没画面）。
+4. **切换有看门狗**：`switchCamera` 外面再包 20 秒 race + `finally` 保证「切换中…」按钮一定恢复；
+   失败自动 `openCamera(上一个镜头)` 回滚，并 toast「这个镜头打不开，已切回」。
+5. **stopStream 里补 `video.load()`**：不少 WebView 把 `srcObject` 置空后不重置媒体元素，
+   再换流会一直卡着不出帧。
+6. 界面提示：切换期间取景器显示「正在切换镜头…」。
+7. 诊断新增：`camera-play-timeout`、`camera-open-done`（含 mode/耗时/ok）、
+   `switch-camera`（含 stuck: 是否超过 18 秒）。
+
+**模拟验证**：在页面里把 `facingMode:'user'` 的 getUserMedia 改成永远不返回 → 旧代码会永久卡住；
+现在约 13 秒内自动超时、切回后置、按钮恢复、画面正常、无报错（`probe-hang.mjs`）。
+
+## 五之一、0.1.33：前后置切换专项（2026-12-05 深夜）
 
 用户反馈「还是有一些 BUG，特别是前后置摄像头切换的时候」。查出来并修了：
 

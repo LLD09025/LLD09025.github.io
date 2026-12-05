@@ -107,6 +107,41 @@
   .note a{color:rgba(207,199,255,.8)}
   .tag{display:inline-block;font-size:10.5px;color:var(--acc);background:var(--acc-soft);
     border-radius:999px;padding:2px 8px;margin-left:6px}
+
+  /* ===== 电脑版（>=900px）：更宽、更好读、键盘优先 ===== */
+  @media (min-width:900px){
+    .app{
+      max-width:1080px;
+      border-left:1px solid var(--line);border-right:1px solid var(--line);
+      box-shadow:0 40px 140px rgba(0,0,0,.5);
+    }
+    header{padding:16px 28px 12px}
+    .brand{font-size:18px}
+    .brand small{font-size:12px}
+    .hbtn button{font-size:13px;padding:7px 14px}
+    #chat{padding:24px 28px 10px}
+    .msg{max-width:min(74%,720px);font-size:15.5px;line-height:1.82}
+    .chips{padding:8px 28px 0}
+    .chips button{font-size:13px;padding:6px 12px}
+    form#composer{padding:12px 28px 16px;gap:10px}
+    #input{font-size:15px;padding:13px 15px}
+    #send{width:46px;height:46px;font-size:18px}
+    .sheet{display:none;align-items:center;justify-content:center;padding:48px 24px}
+    .sheet.open{display:flex}
+    .sheet .panel{
+      width:min(800px,100%);max-height:min(80vh,820px);overflow:auto;
+      border-radius:18px;border:1px solid var(--line);
+      box-shadow:0 40px 120px rgba(0,0,0,.6);
+    }
+    .sheet .panel .row2{gap:14px}
+  }
+  /* 电脑版下把滚动条收得低调一点 */
+  @media (hover:hover) and (pointer:fine){
+    *::-webkit-scrollbar{width:9px;height:9px}
+    *::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13);border-radius:6px}
+    *::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.22)}
+    *::-webkit-scrollbar-track{background:transparent}
+  }
 </style>
 <link rel="manifest" href="goutoujunshi.webmanifest" />
 <link rel="apple-touch-icon" href="../assets/icons/goutoujunshi-192.png" />
@@ -507,9 +542,18 @@
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 150) + 'px';
   });
+  /* 电脑上 Enter 直接发，Shift+Enter 换行；手机仍然靠按钮。
+     中文输入法选字时不误发（isComposing / 229）。 */
+  var PCFINE = window.matchMedia ? window.matchMedia('(hover:hover) and (pointer:fine)').matches : true;
   input.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+    if (e.key !== 'Enter') return;
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.shiftKey) return;
+    if (PCFINE || e.metaKey || e.ctrlKey) { e.preventDefault(); send(); }
   });
+  if (PCFINE && !/Mac|iPhone|iPad/.test(navigator.platform || '')) {
+    input.placeholder = '说一句，或粘贴对方的原话…  Enter 发送，Shift+Enter 换行';
+  }
 
   /* ---------- 面板 ---------- */
   function openSheet(id) {

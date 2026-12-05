@@ -3,7 +3,7 @@
 > 这是两个 DSH 对话之间的**交接文件**。谁动过这个仓库，就在这里记一笔。
 > 用法：开工前先读这个文件；收工前把你这边的状态补到「第四节」。
 
-最后更新：2026-12-05 20:20 · 「GitHub 涨星与仓库优化」丰富头像彩蛋（第七节）
+最后更新：2026-12-05 20:40 · 「GitHub 涨星与仓库优化」做电脑/Windows 版（第八节）
 
 ---
 
@@ -235,3 +235,29 @@
 - 只碰了 index.html 的头像那一小段（约 2068 行附近）+ `<head>` 里一行 script
 - 用了页面现有的全局 `showToast()`，没重写它
 - 音效用 Web Audio 现合成，没加任何音频文件
+
+---
+
+## 八、电脑版 / Windows 版（2026-12-05 20:40）
+
+用户要「夏洛克、小鱼、狗头军师出 Windows 版，界面要适配」。我这轮先做了**狗头军师**。
+
+### 狗头军师：电脑版已内置
+
+改的是 **`downloads/goutoujunshi.html`**（单文件应用本体，不是介绍页）：
+
+- `@media (min-width:900px)`：`.app` 放宽到 1080px，消息行宽 720px、字号 15.5px，设置面板变成居中弹层（800px 宽），滚动条变细
+- **Enter 直接发送，Shift+Enter 换行**；中文输入法选字时（`isComposing` / 229）不误发；手机仍然靠按钮
+- `index.html` 的 `const APPS` 里，狗头军师 `platforms` 从 `['web']` 改成 `['web','windows']`（`PLATFORM_LABEL` 本来就支持 windows）
+
+**没改**其他任何应用条目。
+
+### 为什么不是 .exe
+
+这台机器是 Android 上的 proot Ubuntu，没有 Windows 交叉编译链（go / mingw / rust 都没装）。
+狗头军师本来就是纯前端，**双击 HTML 用 Edge/Chrome 打开就是 Windows 版**，不需要安装。
+
+### 还没做的两个
+
+- **夏洛克**：要真 .exe 的话得装 Go 交叉编译（`GOOS=windows GOARCH=amd64`），做一个单文件 exe：本地起服务 → 自动开浏览器 → 查号逻辑在本地跑，不上传。要开这个工告诉我。
+- **小鱼**：**仓库里没有源码**，只有 GitHub Release 上的 428 MB APK。要 Windows 版只能重写（透明置顶窗口的桌面宠物），得先拆 APK 取素材和逻辑，工作量大，要单独立项。

@@ -655,33 +655,33 @@ function updateZones(state) {
 
 function pushFx(state, ev) { state.events.push(ev); }
 
-// ---------------- 卡牌模式（三国杀式 1v1）----------------
-// 阶段：判定 → 摸牌 → 出牌 → 结束（弃牌）
-// 牌：杀/闪/桃/酒、锦囊、装备；有距离、攻击范围、每回合「杀」次数
+// ---------------- 卡牌模式（战国杀 1v1）----------------
+// 阶段：判定 → 摸牌 → 出牌 → 结束（弃牌）；牌名取战国典故
+// 牌：伐/避/药/誓师酒、战国锦囊、战国装备；有距离、攻击范围、每回合「伐」次数
 const CARD_DEFS = [
   // 基本牌
-  { id: 'sha', name: '杀', type: 'basic', color: 'black', n: 14, range: 1, text: '对距离内敌人造成 1 点伤害，可被【闪】抵消' },
-  { id: 'shan', name: '闪', type: 'basic', color: 'red', n: 10, text: '响应【杀】或【万箭齐发】' },
-  { id: 'tao', name: '桃', type: 'basic', color: 'red', n: 7, text: '回复 1 点体力，濒死时自救' },
-  { id: 'jiu', name: '酒', type: 'basic', color: 'black', n: 2, text: '本回合下一张【杀】伤害 +1' },
+  { id: 'sha', name: '伐', type: 'basic', color: 'black', n: 14, range: 1, text: '出兵征伐：对距离内敌人造成 1 点伤害，可被【避】抵消' },
+  { id: 'shan', name: '避', type: 'basic', color: 'red', n: 10, text: '避其锋芒：响应【伐】或【弩阵齐射】' },
+  { id: 'tao', name: '药', type: 'basic', color: 'red', n: 7, text: '汤药疗伤：回复 1 点体力，濒死时可自救' },
+  { id: 'jiu', name: '誓师酒', type: 'basic', color: 'black', n: 2, text: '壮行：本回合下一张【伐】伤害 +1' },
   // 锦囊
-  { id: 'wuzhong', name: '无中生有', type: 'trick', color: 'red', n: 5, text: '摸 2 张牌' },
-  { id: 'juedou', name: '决斗', type: 'trick', color: 'black', n: 3, text: '对方与你轮流出【杀】，先不出者受 1 点伤害' },
-  { id: 'guohe', name: '过河拆桥', type: 'trick', color: 'black', n: 3, text: '弃掉对方一张牌' },
-  { id: 'shunshou', name: '顺手牵羊', type: 'trick', color: 'red', n: 2, text: '获得对方一张牌' },
-  { id: 'nanman', name: '南蛮入侵', type: 'trick', color: 'black', n: 2, text: '对方需出【杀】，否则受 1 点伤害' },
-  { id: 'wanjian', name: '万箭齐发', type: 'trick', color: 'red', n: 2, text: '对方需出【闪】，否则受 1 点伤害' },
-  { id: 'taoyuan', name: '桃园结义', type: 'trick', color: 'red', n: 2, text: '回复 1 点体力' },
-  { id: 'lebu', name: '乐不思蜀', type: 'trick', color: 'red', n: 2, text: '置于对方判定区：判定非红桃则跳过出牌阶段' },
-  { id: 'bingliang', name: '兵粮寸断', type: 'trick', color: 'black', n: 2, text: '置于对方判定区：判定非梅花则跳过摸牌阶段' },
-  { id: 'shandian', name: '闪电', type: 'trick', color: 'black', n: 2, text: '置于自己判定区：判定黑则受 3 点伤害，否则传给对方' },
+  { id: 'wuzhong', name: '毛遂自荐', type: 'trick', color: 'red', n: 5, text: '脱颖而出：摸 2 张牌' },
+  { id: 'juedou', name: '叫阵', type: 'trick', color: 'black', n: 3, text: '阵前叫战：双方轮流出【伐】，先不出者受 1 点伤害' },
+  { id: 'guohe', name: '断粮道', type: 'trick', color: 'black', n: 3, text: '长平断粮：弃掉对方一张牌' },
+  { id: 'shunshou', name: '鸡鸣狗盗', type: 'trick', color: 'red', n: 2, text: '孟尝君门客：获得对方一张牌' },
+  { id: 'nanman', name: '合纵攻秦', type: 'trick', color: 'black', n: 2, text: '六国合纵：对方需出【伐】，否则受 1 点伤害' },
+  { id: 'wanjian', name: '弩阵齐射', type: 'trick', color: 'red', n: 2, text: '秦弩列阵：对方需出【避】，否则受 1 点伤害' },
+  { id: 'taoyuan', name: '歃血为盟', type: 'trick', color: 'red', n: 2, text: '诸侯会盟：回复 1 点体力' },
+  { id: 'lebu', name: '反间计', type: 'trick', color: 'red', n: 2, text: '纵横之术：置于对方阵前，判定为黑则其跳过出牌阶段' },
+  { id: 'bingliang', name: '绝粮', type: 'trick', color: 'black', n: 2, text: '围城断粮：置于对方阵前，判定为黑则其跳过摸牌阶段' },
+  { id: 'shandian', name: '火牛阵', type: 'trick', color: 'black', n: 2, text: '田单火牛：置于自己阵前，判定为黑则受 3 点伤害，否则转给对方' },
   // 装备
-  { id: 'crossbow', name: '诸葛连弩', type: 'equip', slot: 'weapon', range: 1, color: 'black', n: 1, text: '攻击范围 1，本回合【杀】不限次数' },
-  { id: 'qinggang', name: '青釭剑', type: 'equip', slot: 'weapon', range: 2, color: 'black', n: 1, text: '攻击范围 2，无视对方防具' },
-  { id: 'bagua', name: '八卦阵', type: 'equip', slot: 'armor', color: 'black', n: 2, text: '需要出【闪】时判定，红色视为打出【闪】' },
-  { id: 'renwang', name: '仁王盾', type: 'equip', slot: 'armor', color: 'black', n: 1, text: '黑色的【杀】对你无效' },
-  { id: 'dilu', name: '的卢', type: 'equip', slot: 'horse', color: 'black', n: 1, text: '别人算你的距离 +1' },
-  { id: 'chitu', name: '赤兔', type: 'equip', slot: 'horse', color: 'red', n: 1, text: '你算别人的距离 -1' },
+  { id: 'crossbow', name: '秦弩', type: 'equip', slot: 'weapon', range: 1, color: 'black', n: 1, text: '攻击范围 1，本回合【伐】不限次数' },
+  { id: 'qinggang', name: '越王剑', type: 'equip', slot: 'weapon', range: 2, color: 'black', n: 1, text: '攻击范围 2，无视对方护甲' },
+  { id: 'bagua', name: '鱼鳞阵', type: 'equip', slot: 'armor', color: 'black', n: 2, text: '需要出【避】时判定，红色视为打出【避】' },
+  { id: 'renwang', name: '犀甲', type: 'equip', slot: 'armor', color: 'black', n: 1, text: '黑色的【伐】对你无效' },
+  { id: 'dilu', name: '驷马', type: 'equip', slot: 'horse', color: 'black', n: 1, text: '千乘之国：别人算你的距离 +1' },
+  { id: 'chitu', name: '追风', type: 'equip', slot: 'horse', color: 'red', n: 1, text: '快马轻骑：你算别人的距离 -1' },
 ];
 
 function shuffleArr(a, rng) {
@@ -825,7 +825,7 @@ function dying(state, p, src) {
     const card = p.hand.splice(tao, 1)[0];
     c.discard.push(card);
     p.hp += 1;
-    cardLog(c, `${p.name} 使用【桃】自救`);
+    cardLog(c, `${p.name} 使用【药】自救`);
     return;
   }
   p.hp = 0;
@@ -872,13 +872,13 @@ function cardInput(state, p, input) {
     const need = c.pending.need;
     if (need === 'shan' && card.id === 'shan') {
       p.hand.splice(input.idx, 1); c.discard.push(card);
-      cardLog(c, `${p.name} 打出【闪】`);
+      cardLog(c, `${p.name} 打出【避】`);
       resolvePending(state, true);
       return;
     }
     if (need === 'sha' && card.id === 'sha') {
       p.hand.splice(input.idx, 1); c.discard.push(card);
-      cardLog(c, `${p.name} 打出【杀】`);
+      cardLog(c, `${p.name} 打出【伐】`);
       resolvePending(state, true);
       return;
     }
@@ -889,13 +889,13 @@ function cardInput(state, p, input) {
   // 出牌
   if (card.id === 'sha') {
     const foe = state.players.find(x => x.id !== p.id);
-    if (c.shaUsed >= 1 && p.equip.weapon?.id !== 'crossbow') return fail(state, '本回合【杀】已用完');
+    if (c.shaUsed >= 1 && p.equip.weapon?.id !== 'crossbow') return fail(state, '本回合【伐】已用完');
     if (cardDistance(state, p, foe) > attackRange(p)) return fail(state, '距离不够');
     p.hand.splice(input.idx, 1); c.discard.push(card);
     c.shaUsed++;
     const dmg = 1 + (c.jiuBuff ? 1 : 0);
     c.jiuBuff = false;
-    cardLog(c, `${p.name} 对 ${foe.name} 使用【杀】`);
+    cardLog(c, `${p.name} 对 ${foe.name} 使用【伐】`);
     c.pending = { kind: 'sha', from: p.id, target: foe.id, need: 'shan', dmg, card };
     c.phase = 'react';
     return;
@@ -955,7 +955,7 @@ function cardInput(state, p, input) {
         if (foe.hand.some(x => x.id === 'sha')) {
           c.pending = { kind: 'nanman', from: p.id, target: foe.id, need: 'sha', dmg: 1 };
           c.phase = 'react';
-          cardLog(c, `【南蛮入侵】：${foe.name} 需要出【杀】`);
+          cardLog(c, `【南蛮入侵】：${foe.name} 需要出【伐】`);
         } else { damageCard(state, foe, 1, p); cardLog(c, `【南蛮入侵】命中 ${foe.name}`); }
         break;
       }
@@ -1012,10 +1012,10 @@ function resolvePending(state, dodged) {
   if (!dodged && target.equip.armor) {
     if (target.equip.armor.id === 'bagua') {
       const judged = judgeDraw(state, target);
-      if (judged.color === 'red') { cardLog(c, `${target.name} 八卦阵判定成功，视为出【闪】`); return; }
+      if (judged.color === 'red') { cardLog(c, `${target.name} 鱼鳞阵判定成功，视为出【避】`); return; }
     }
     if (target.equip.armor.id === 'renwang' && pend.kind === 'sha' && pend.card?.color === 'black') {
-      cardLog(c, `仁王盾挡下黑色【杀】`);
+      cardLog(c, `犀甲挡下黑色【伐】`);
       return;
     }
   }
@@ -1066,7 +1066,8 @@ export function snapshot(state, viewerId = null) {
         id: p.id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp,
         dead: p.dead, handCount: p.hand.length, armor: p.armorTemp || 0,
         equip: p.equip, judge: p.judge, skipPlay: p.skipPlay,
-        avatar: p.avatar, element: p.char.element, skills: p.skills?.map(s => ({ id: s.id, name: s.name, desc: s.desc })),
+        avatar: p.avatar, element: p.char.element, state: p.char.state || null, title: p.char.title || null,
+        skills: p.skills?.map(s => ({ id: s.id, name: s.name, desc: s.desc })),
         hand: p.id === viewerId ? p.hand : null,
         range: attackRange(p), dist: state.players.length > 1 ? cardDistance(state, p, state.players.find(x => x.id !== p.id)) : 1,
       })),
@@ -1088,6 +1089,7 @@ export function snapshot(state, viewerId = null) {
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),
       avatar: p.avatar, sprite: p.sprite, invuln: state.t < p.invulnUntil,
       chaos: p.char.chaos ?? 0.65, bodyRatio: p.char.bodyRatio || 2.2,
+      state: p.char.state || null, title: p.char.title || null,
       bodyColor: p.char.bodyColor, hairColor: p.char.hairColor, skinColor: p.char.skinColor,
     })),
     projectiles: state.projectiles.map(pr => ({ id: pr.id, x: pr.x, y: pr.y, r: pr.r, color: pr.color, owner: pr.owner })),

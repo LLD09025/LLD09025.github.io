@@ -1,6 +1,7 @@
 // 《菜鸡耻辱》主程序：界面、角色创建、联机、战斗循环
 import {
   STATS, SKILLS, SKILL_MAP, ELEMENTS, BUDGET, STAT_MIN, STAT_MAX, MAX_ACTIVE, MAX_PASSIVE,
+  HEROES, STATES, heroToChar,
   validateBuild, skillCost, statCost, suggestElement, compileCharacter,
 } from '../shared/data.js';
 import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver } from '../shared/sim.js';
@@ -32,6 +33,7 @@ const S = {
   id: null, name: '', char: null, room: null, mode: 'fight',
   ws: null, snap: null, prevSnap: null, inGame: false, renderer: null,
   screen: 'home', photo: null, cardSel: null,
+  hero: null,
   build: {
     name: '', element: 'fire', chaos: 35,
     stats: Object.fromEntries(STATS.map(s => [s.id, 5])),
@@ -103,7 +105,7 @@ function renderHome() {
     { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 重击 · 技能' },
     { id: 'moba', name: '推塔', sub: '团战推塔', icon: 'i-team', tags: '兵线 · 防御塔 · 基地' },
     { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-bolt', tags: '抢人头 · 先到 8 分' },
-    { id: 'card', name: '牌决', sub: '1v1 卡牌', icon: 'i-card', tags: '攻 · 闪 · 桃 + 技能卡' },
+    { id: 'card', name: '战国杀', sub: '1v1 卡牌', icon: 'i-card', tags: '伐 · 避 · 药 + 锦囊装备' },
   ];
   for (const md of modes) {
     const b = document.createElement('button');
@@ -237,6 +239,7 @@ async function onPhoto(file) {
     }
   }
   S.photo = r;
+  S.hero = null;
   S.build.element = suggestElement(r.avgRgb, r.bodyRatio);
   if (!S.build.name) {
     S.build.name = S.name || '阿鸡';
@@ -255,6 +258,7 @@ function saveChar() {
     name: b.name.trim().slice(0, 12), element: b.element, stats: { ...b.stats },
     skills: [...b.skills], sprite: S.photo?.sprite || null, avatar: S.photo?.avatar || null,
     chaos: b.chaos, bodyRatio: S.photo?.bodyRatio || 2.2,
+    state: S.hero?.state || null, title: S.hero?.title || null,
   };
   S.char = compileCharacter({ ...char, id: S.id || 'me' });
   localStorage.setItem('cc_char', JSON.stringify(char));
@@ -384,7 +388,39 @@ function bindRetouch() {
   $('#rt-done').onclick = () => closeRetouch(true);
   $('#rt-cancel').onclick = () => closeRetouch(false);
   $('#btn-retouch').onclick = openRetouch;
+  $('#btn-hero').onclick = openHeroes;
+  $('#heroes-close').onclick = () => $('#heroes').classList.remove('on');
   addEventListener('resize', () => { if ($('#retouch').classList.contains('on')) resizeRetouch(); });
+}
+
+// ---------------- 战国武将 ----------------
+function openHeroes() {
+  const grid = $('#heroes-grid');
+  grid.innerHTML = HEROES.map(h => {
+    const st = STATES[h.state] || { color: '#8fa0c0' };
+    return `<button class="hero-tile" data-id="${h.id}" style="--c:${st.color}">
+      <span class="ht-top"><i>${h.state}</i><em>${h.title}</em></span>
+      <b>${h.name}</b>
+      <small>${h.desc}</small>
+      <span class="ht-stats">体${h.stats.hp} 攻${h.stats.atk} 防${h.stats.def} 速${h.stats.spd} 暴${h.stats.crit} 能${h.stats.energy}</span>
+    </button>`;
+  }).join('');
+  $$('.hero-tile', grid).forEach(b => {
+    b.onclick = () => {
+      const hero = HEROES.find(h => h.id === b.dataset.id);
+      if (!hero) return;
+      S.hero = hero;
+      S.photo = null;
+      S.build = {
+        name: hero.name, element: hero.element, chaos: 20,
+        stats: { ...hero.stats }, skills: [...hero.skills],
+      };
+      $('#heroes').classList.remove('on');
+      renderCreator();
+      toast(`${hero.state}·${hero.name} 已选中，保存后即可出阵`);
+    };
+  });
+  $('#heroes').classList.add('on');
 }
 
 // ---------------- 房间 ----------------
@@ -466,21 +502,12 @@ const DIFF = {
 function diffCfg() { return DIFF[S.diff] || DIFF.normal; }
 
 function randomAiChar() {
-  const el = ['fire', 'water', 'wind', 'thunder', 'earth', 'light', 'dark'][Math.floor(Math.random() * 7)];
-  const names = ['菜鸡阿强', '铁头娃', '隔壁老王', '二狗子', '抽象大师', '练习生'];
-  const stats = { hp: 6, atk: 6, def: 6, spd: 6, crit: 5, energy: 5 };
-  const skills = [];
-  for (const sk of SKILLS) {
-    if (skills.length >= 4) break;
-    if (sk.type === 'passive') continue;
-    if (sk.element === el || Math.random() < 0.35) skills.push(sk.id);
-  }
-  while (skills.length < 4) skills.push(SKILLS[skills.length].id);
   const cfg = diffCfg();
-  const ch = compileCharacter({ id: 'ai', name: names[Math.floor(Math.random() * names.length)],
-    element: el, chaos: 40 + Math.random() * 55, stats, skills });
+  const hero = HEROES[Math.floor(Math.random() * HEROES.length)];
+  const ch = compileCharacter({ ...heroToChar(hero), id: 'ai' });
   ch.atk *= cfg.atkMul;
   ch.maxHp = Math.round(ch.maxHp * cfg.hpMul);
+  ch.name = `${hero.state}·${hero.name}`;
   return ch;
 }
 
@@ -910,7 +937,7 @@ function renderCard(snap) {
     return `
     <div class="sgs-panel ${mine ? 'mine' : 'foe'}">
       <div class="sgs-head">
-        <b>${p.name}</b>
+        <b>${p.name}${p.title ? `<em class="sgs-title">${p.title}</em>` : ''}${p.state ? `<i class="sgs-state">${p.state}</i>` : ''}</b>
         <span class="sgs-meta">手牌 ${p.handCount}${p.armor ? ` · 护甲 ${p.armor}` : ''} · 距离 ${p.dist} / 范围 ${p.range}</span>
       </div>
       ${hpDots(p)}

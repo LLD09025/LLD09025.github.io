@@ -114,6 +114,69 @@ export const SKILLS = [
 
 export const SKILL_MAP = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 
+
+// ---------- 战国武将（预设角色）----------
+export const STATES = {
+  秦: { color: '#d8dee9', desc: '虎狼之师' },
+  楚: { color: '#ff6b6b', desc: '地广人众' },
+  齐: { color: '#a98bff', desc: '富甲东方' },
+  赵: { color: '#5aa8ff', desc: '胡服骑射' },
+  魏: { color: '#5fe0a0', desc: '魏武卒' },
+  韩: { color: '#ffe066', desc: '劲弩之邦' },
+  燕: { color: '#8fd3ff', desc: '苦寒之地' },
+};
+
+export const HEROES = [
+  { id: 'baiqi', name: '白起', state: '秦', title: '杀神', element: 'earth',
+    stats: { hp: 7, atk: 9, def: 5, spd: 5, crit: 5, energy: 4 },
+    skills: ['multi_slash', 'thunder_palm', 'whirlwind', 'p_rage'],
+    desc: '长平一战，坑卒四十万。攻高血厚，正面碾压。' },
+  { id: 'lianpo', name: '廉颇', state: '赵', title: '老将', element: 'earth',
+    stats: { hp: 9, atk: 5, def: 9, spd: 4, crit: 4, energy: 5 },
+    skills: ['stone_shield', 'iron_body', 'p_wall', 'p_tough'],
+    desc: '负荆请罪的老将，皮糙肉厚，扛得住一切。' },
+  { id: 'jingke', name: '荆轲', state: '燕', title: '刺客', element: 'dark',
+    stats: { hp: 5, atk: 8, def: 3, spd: 9, crit: 7, energy: 4 },
+    skills: ['shadow_strike', 'roll', 'multi_slash', 'p_vamp'],
+    desc: '图穷匕见。身法极快，一套下去能把人打死。' },
+  { id: 'sunbin', name: '孙膑', state: '齐', title: '军师', element: 'wind',
+    stats: { hp: 6, atk: 5, def: 6, spd: 7, crit: 5, energy: 7 },
+    skills: ['ice_arrow', 'water_ring', 'gale_step', 'p_swift'],
+    desc: '围魏救赵。控场为主，把人溜到死。' },
+  { id: 'shangyang', name: '商鞅', state: '秦', title: '变法者', element: 'thunder',
+    stats: { hp: 7, atk: 6, def: 7, spd: 5, crit: 5, energy: 6 },
+    skills: ['iron_body', 'light_burst', 'p_regen', 'p_wall'],
+    desc: '变法强秦，越打越硬，能耗到最后。' },
+  { id: 'suqin', name: '苏秦', state: '魏', title: '纵横家', element: 'light',
+    stats: { hp: 6, atk: 5, def: 5, spd: 7, crit: 6, energy: 8 },
+    skills: ['gale_step', 'heal_light', 'ice_arrow', 'p_swift'],
+    desc: '佩六国相印。又能奶又能跑，最难杀。' },
+  { id: 'quyuan', name: '屈原', state: '楚', title: '诗魂', element: 'water',
+    stats: { hp: 7, atk: 5, def: 6, spd: 6, crit: 5, energy: 8 },
+    skills: ['heal_light', 'light_burst', 'water_ring', 'p_regen'],
+    desc: '路漫漫其修远兮。奶量惊人，越打越精神。' },
+  { id: 'tiandan', name: '田单', state: '齐', title: '火牛将', element: 'fire',
+    stats: { hp: 7, atk: 7, def: 6, spd: 6, crit: 6, energy: 5 },
+    skills: ['meteor', 'flame_shot', 'whirlwind', 'p_rage'],
+    desc: '火牛破燕。范围爆发，一群人挤在一起就完了。' },
+  { id: 'zhaokuo', name: '赵括', state: '赵', title: '纸上谈兵', element: 'fire',
+    stats: { hp: 6, atk: 9, def: 3, spd: 6, crit: 6, energy: 5 },
+    skills: ['multi_slash', 'snipe', 'p_rage'],
+    desc: '纸上谈兵，实战挨打。伤害高得离谱，也脆得离谱。' },
+  { id: 'zhaoxiang', name: '秦昭襄王', state: '秦', title: '秦王', element: 'thunder',
+    stats: { hp: 8, atk: 7, def: 7, spd: 5, crit: 5, energy: 6 },
+    skills: ['thunder_chain', 'iron_body', 'p_tough', 'p_wall'],
+    desc: '远交近攻。攻守平衡，什么局面都能打。' },
+];
+
+export function heroToChar(hero) {
+  return {
+    id: 'hero_' + hero.id, name: hero.name, element: hero.element,
+    stats: { ...hero.stats }, skills: [...hero.skills],
+    chaos: 20, bodyRatio: 1.5, state: hero.state, title: hero.title,
+  };
+}
+
 // ---------- 平衡 ----------
 export function statCost(stats) {
   let c = 0;
@@ -213,6 +276,8 @@ export function compileCharacter(char) {
     skinColor: char.skinColor || '#e6b98f',
     chaos: Math.max(0, Math.min(1, (char.chaos ?? 65) / 100)),
     bodyRatio: char.bodyRatio || 2.2,
+    state: char.state || null,
+    title: char.title || null,
   };
   return c;
 }

@@ -4,6 +4,10 @@ const ELEMENT_COLORS = {
   fire: '#ff6b4a', water: '#4aa8ff', wind: '#5fe0a0', thunder: '#ffe066',
   earth: '#c9a06a', light: '#fff2b0', dark: '#b47aff',
 };
+const STATE_COLORS = {
+  秦: '#d8dee9', 楚: '#ff6b6b', 齐: '#a98bff', 赵: '#5aa8ff',
+  魏: '#5fe0a0', 韩: '#ffe066', 燕: '#8fd3ff',
+};
 
 function hashSeed(str) {
   let h = 2166136261;
@@ -649,20 +653,7 @@ export class BattleRenderer {
     if (img && img.ready) {
       this.drawAbstract(ctx, img, d, p, prof, t);
     } else {
-      const grd = ctx.createLinearGradient(d.x, d.y - 150, d.x, d.y);
-      grd.addColorStop(0, hexA(teamColor, 0.9));
-      grd.addColorStop(1, hexA(teamColor, 0.35));
-      ctx.fillStyle = grd;
-      roundRect(ctx, d.x - 26, d.y - 118, 52, 118, 18);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(d.x, d.y - 140, 26, 0, Math.PI * 2);
-      ctx.fillStyle = hexA(teamColor, 0.9);
-      ctx.fill();
-      ctx.fillStyle = '#06121c';
-      ctx.font = '900 26px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillText((p.name || '?')[0], d.x, d.y - 131);
+      this.drawNameTile(ctx, d, p, STATE_COLORS[p.state] || teamColor, prof, t);
     }
 
     // 受击白闪
@@ -768,6 +759,55 @@ export class BattleRenderer {
       }
     } else {
       ctx.drawImage(img, -w / 2, -h, w, h);
+    }
+    ctx.restore();
+  }
+
+  // 无照片的战国武将：书法名牌
+  drawNameTile(ctx, d, p, color, prof, t) {
+    const w = 96, h = 128;
+    const bob = Math.sin(t * 2.2 + prof.seed) * 2.5;
+    const y = d.y - 10 + bob;
+    ctx.save();
+    ctx.translate(d.x, y);
+    ctx.scale(p.face < 0 ? -1 : 1, 1);
+    // 底座光
+    const bg = ctx.createRadialGradient(0, 4, 3, 0, 4, w * 0.9);
+    bg.addColorStop(0, hexA(color, 0.45));
+    bg.addColorStop(1, hexA(color, 0));
+    ctx.fillStyle = bg;
+    ctx.fillRect(-w, -30, w * 2, 70);
+    // 牌面
+    ctx.save();
+    ctx.shadowColor = hexA(color, 0.6);
+    ctx.shadowBlur = 16;
+    roundRect(ctx, -w / 2, -h, w, h, 12);
+    const g = ctx.createLinearGradient(0, -h, 0, 0);
+    g.addColorStop(0, 'rgba(12,18,28,0.96)');
+    g.addColorStop(1, 'rgba(6,10,18,0.96)');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.restore();
+    // 边框
+    ctx.strokeStyle = hexA(color, 0.95);
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, -w / 2, -h, w, h, 12);
+    ctx.stroke();
+    ctx.strokeStyle = hexA(color, 0.35);
+    ctx.lineWidth = 1;
+    roundRect(ctx, -w / 2 + 5, -h + 5, w - 10, h - 10, 9);
+    ctx.stroke();
+    // 名字（竖排）
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.font = '900 34px "Noto Sans SC", system-ui';
+    const chars = [...(p.name || '将')].slice(0, 3);
+    chars.forEach((ch, i) => ctx.fillText(ch, 0, -h + 44 + i * 36));
+    // 头衔
+    if (p.title) {
+      ctx.font = '600 10px system-ui';
+      ctx.fillStyle = hexA(color, 0.75);
+      ctx.fillText(p.title, 0, -10);
     }
     ctx.restore();
   }

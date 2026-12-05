@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-05 21:58
+> 最后更新：2026-12-05 23:10
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v31`（`picbox/public/sw.js`）· APK `versionCode 22 / versionName 0.1.31`
+**当前版本**：web `CACHE_VERSION = picbox-v32`（`picbox/public/sw.js`）· APK `versionCode 23 / versionName 0.1.32`
 
 ---
 
@@ -132,29 +132,57 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 
 ---
 
-## 五、已知问题（没修完的）
+## 五、0.1.32 接手后修了什么（2026-12-05 晚）
+
+> 这一版最关键的是一条**存在了很久但一直没被发现**的 bug。
+
+1. **【致命】WebGL 着色器在 WebGL1 里根本编译不过**
+   `photoPipeline` 的 fragment shader 里用了 `textureSize()`——那是 WebGL2 / GLSL ES 3.0 的函数。
+   所以 `new PhotoPipeline()` 每次都抛「着色器编译失败」，整个 GPU 管线（预览调色 / 风格 / 蒙版 /
+   自定义 LUT / 降噪）**从来没真正跑过**，相机一直悄悄退到 CSS/2D 降级；而且每次重试都会泄漏一个
+   WebGL 上下文，十几帧后把全站的 WebGL 上下文配额耗尽（用户说的「用着用着就不行了」）。
+   **已修**：纹理尺寸改成 JS 每帧传 uniform `uTexSize`。现在真机/无头都能 `mode=gl` 上屏，
+   `pipe-fail=0`。（改 shader 时注意：WebGL1 不支持 textureSize，别再写回去。）
+
+2. **成片和预览不一致（LUT / 主体分离）**：`renderStill` 以前没把自定义 LUT 和蒙版传给成片管线，
+   预览有、存下来没有。现在成片管线也 `setMask` + `setLut3d`，所见即所得。
+
+3. **降级模式拍照丢 HDR / 自定义 LUT**：新增 `filters2d.renderStill2d()`，降级导出也把
+   HDR 压制、3D LUT 三线性插值、风格预设真的算进像素（12MP 约 1–2s，可接受）。
+
+4. **降级模式录像不带滤镜**：改成「画布捕获」——每帧把带 CSS 滤镜的画面画进 720p 画布再录，
+   滤镜真的进文件（提示语「降级模式，滤镜已录进去」）。代价是降级录像上限 1280×720/30fps。
+
+5. **主体分离拖影**：蒙版从「3 秒一刷 + 全分辨率回传」改成「约 1 秒一刷 + 256 宽低分辨率纹理
+   （GPU 双线性放大）」，算一次超过 260ms 自动退到 2 秒；录像时跳过抠图保帧率。
+
+6. **开「智能」构图提示掉帧**：输入 420→320 宽，空闲再算，跑完才排下一次，帧率低于目标 60%
+   时自动放慢到 5 秒。
+
+7. **手动 HDR 滑杆第一下被吞**：`autoHdr` 的 effect 会把 `hdrRef` 清零，拖第一下永远无效；已修。
+
+8. **诊断日志只落盘一次**：`diag.flush()` 没有重新排下一次，5 秒后 localStorage 就不再更新
+   （导出的报告仍来自内存，不影响用户导出，但历史会话是旧的）。已修，并新增
+   `mask-ok / mask-fail / mask-tick / hint-tick / pipe-fail / render-fail / still-mask` 事件。
+
+### 已知问题（修完 0.1.32 后还剩的）
 
 | # | 问题 | 严重度 | 位置 / 线索 |
 | --- | --- | --- | --- |
-| 1 | 原生相机 `NativeCamera.java` **从未在真机验证**（这个环境装不了 APK） | 高 | 只能编译通过；用户装过 0.1.23 但没反馈 |
-| 2 | 真机帧率未知 | 高 | 需要用户导出诊断日志（`📄 诊断日志`） |
-| 3 | 降级模式（无 WebGL）下：录像不带滤镜、拍照丢 HDR/自定义 LUT | 中 | `ProCamera` 的 `passthroughRef` 分支 |
-| 4 | 构图提示要开「智能」才跑，开了会明显掉帧（每 1.6s 一次人脸识别） | 中 | `ProCamera` smartHint effect |
-| 5 | 主体分离蒙版 3 秒才刷一次，移动的人会拖影 | 中 | `maskRef` 刷新间隔 |
-| 6 | 原生相机只有 4 档徕卡，没接自定义 LUT | 低 | 要在 Java 端写一套 GPU 管线 |
-
----
+| 1 | 原生相机 `NativeCamera.java` **从未在真机验证**（这个环境装不了 APK） | 高 | 只能编译通过 |
+| 2 | 真机帧率、抠图发丝质量未知 | 高 | 让用户导出 `📄 诊断日志`，看 `fps`(含 mode/mask)、`mask-tick`、`render-fail` |
+| 3 | 无头 Chromium 里 WebGL 上下文会秒掉（SwiftShader 环境问题，最小复现脚本也会掉），**GL+蒙版的像素结果没法在这里验**，只能验编译/上屏/无异常 | 中 | 真机验证：相机页脚注应显示 `GPU`，顶栏不应出现「降级」 |
+| 4 | 降级模式没有主体分离（只有全局风格 + HDR + LUT）；降级录像无自定义 3D LUT（CSS 做不了） | 低 | 已知限制 |
+| 5 | 原生相机只有 4 档徕卡，没接自定义 LUT | 低 | 要在 Java 端写一套 GPU 管线 |
 
 ## 六、下一步建议（优先级）
 
-1. **拿真机诊断日志**：让用户用一版、导出 txt，看 `相机流`、`渲染帧率`、`卡顿长帧`
-   - 若 `源` = 30 → WebView 天花板，转原生
-   - 若 `源` = 60 但渲染低 → 降处理分辨率（`ProCamera` 里 capW 960 可降到 720）
-2. **原生相机上真机验证**：重点看是否闪退、是否能出全像素、录像是否可用
-3. 若用户坚持要 Blackmagic 级体验 → **重写原生相机全链路**（Camera2 + GLSurfaceView + MediaCodec），现有 `NativeCamera.java` 可作为起点
-4. 修「已知问题」3–5
-
----
+1. **真机验证 0.1.32（最重要）**：装 `图匣-0.1.32.apk`，看 ①相机页脚注是不是 `GPU`、顶栏有没有「降级」
+   （有「降级」= WebGL 没起来，要排查）；②主体分离预设背景有没有真的压黑、人动起来拖影是否可接受；
+   ③导出诊断日志发回来（`fps` 里有 `mode` / `mask`，`mask-tick` 有每次抠图耗时）。
+2. 真机帧率：日志 `fps` 的 `render/source`；若 `source`=30 → WebView 天花板，转原生相机。
+3. 原生相机上真机验证（闪退 / 全像素 / 录像）。
+4. 降级模式限制（无主体分离、无 3D LUT 录像）如果能接受就不动。
 
 ## 七、测试脚本在哪
 

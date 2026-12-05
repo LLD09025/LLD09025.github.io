@@ -13,7 +13,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v2.6';
+const VERSION = 'v2.7';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -267,6 +267,196 @@ function saveChar() {
   send({ t: 'char', char });
   toast('角色已保存');
   showScreen(S.room ? 'lobby' : 'home');
+}
+
+// ---------------- 裁切 ----------------
+const CROP = { img: null, box: { x: 0, y: 0, w: 0, h: 0 }, drag: null, scale: 1, ox: 0, oy: 0, src: null };
+
+function openCrop() {
+  const src = S.photo?.src;
+  if (!src) return toast('先传一张照片');
+  CROP.img = src;
+  CROP.src = src;
+  const b = autoPersonBox(src);
+  CROP.box = b;
+  $('#crop').classList.add('on');
+  drawCrop();
+}
+
+function autoPersonBox(img) {
+  // 用 alpha 包围盒猜人物位置
+  const c = document.createElement('canvas');
+  const w = Math.min(240, img.width), h = Math.round(img.height * w / img.width);
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  let d = null;
+  try { d = ctx.getImageData(0, 0, w, h).data; } catch {}
+  if (!d) return { x: img.width * 0.15, y: 0, w: img.width * 0.7, h: img.height };
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (d[(y * w + x) * 4 + 3] > 40) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  if (x1 <= x0) return { x: 0, y: 0, w: img.width, h: img.height };
+  const pad = Math.round((x1 - x0) * 0.06);
+  const k = img.width / w;
+  return {
+    x: Math.max(0, (x0 - pad) * k), y: Math.max(0, (y0 - pad) * k),
+    w: Math.min(img.width, (x1 - x0 + pad * 2) * k), h: Math.min(img.height, (y1 - y0 + pad * 2) * k),
+  };
+}
+
+function drawCrop() {
+  const c = $('#crop-canvas');
+  const r = c.parentElement.getBoundingClientRect();
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = Math.max(1, Math.round(r.width * dpr));
+  c.height = Math.max(1, Math.round(r.height * dpr));
+  const ctx = c.getContext('2d');
+  const img = CROP.img;
+  const s = Math.min(c.width / img.width, c.height / img.height);
+  CROP.scale = s;
+  CROP.ox = (c.width - img.width * s) / 2;
+  CROP.oy = (c.height - img.height * s) / 2;
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#0b0806';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, CROP.ox, CROP.oy, img.width * s, img.height * s);
+  // 遮罩
+  const b = CROP.box;
+  const X = CROP.ox + b.x * s, Y = CROP.oy + b.y * s, Wd = b.w * s, Hd = b.h * s;
+  ctx.fillStyle = 'rgba(0,0,0,.62)';
+  ctx.fillRect(0, 0, c.width, Y);
+  ctx.fillRect(0, Y + Hd, c.width, c.height - Y - Hd);
+  ctx.fillRect(0, Y, X, Hd);
+  ctx.fillRect(X + Wd, Y, c.width - X - Wd, Hd);
+  // 框
+  ctx.strokeStyle = '#4dffc3';
+  ctx.lineWidth = 2 * dpr;
+  ctx.strokeRect(X, Y, Wd, Hd);
+  ctx.strokeStyle = 'rgba(255,255,255,.85)';
+  ctx.lineWidth = 3 * dpr;
+  ctx.lineCap = 'round';
+  const g = 22 * dpr;
+  for (const [cx2, cy2] of [[X, Y], [X + Wd, Y], [X, Y + Hd], [X + Wd, Y + Hd]]) {
+    ctx.beginPath(); ctx.moveTo(cx2 - g, cy2); ctx.lineTo(cx2 + g, cy2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx2, cy2 - g); ctx.lineTo(cx2, cy2 + g); ctx.stroke();
+  }
+}
+
+function cropHit(clientX, clientY) {
+  const c = $('#crop-canvas');
+  const r = c.getBoundingClientRect();
+  const px = (clientX - r.left) * (c.width / r.width);
+  const py = (clientY - r.top) * (c.height / r.height);
+  const ix = (px - CROP.ox) / CROP.scale;
+  const iy = (py - CROP.oy) / CROP.scale;
+  const b = CROP.box;
+  const near = (v, t) => Math.abs(v - t) < 26 / CROP.scale;
+  const left = near(ix, b.x), right = near(ix, b.x + b.w);
+  const top = near(iy, b.y), bot = near(iy, b.y + b.h);
+  const inside = ix > b.x && ix < b.x + b.w && iy > b.y && iy < b.y + b.h;
+  if (left && top) return { mode: 'lt', sx: ix, sy: iy, box: { ...b } };
+  if (right && top) return { mode: 'rt', sx: ix, sy: iy, box: { ...b } };
+  if (left && bot) return { mode: 'lb', sx: ix, sy: iy, box: { ...b } };
+  if (right && bot) return { mode: 'rb', sx: ix, sy: iy, box: { ...b } };
+  if (left) return { mode: 'l', sx: ix, sy: iy, box: { ...b } };
+  if (right) return { mode: 'r', sx: ix, sy: iy, box: { ...b } };
+  if (top) return { mode: 't', sx: ix, sy: iy, box: { ...b } };
+  if (bot) return { mode: 'b', sx: ix, sy: iy, box: { ...b } };
+  if (inside) return { mode: 'move', sx: ix, sy: iy, box: { ...b } };
+  return { mode: 'new', sx: ix, sy: iy, box: { x: ix, y: iy, w: 1, h: 1 } };
+}
+
+function cropMove(clientX, clientY) {
+  if (!CROP.drag) return;
+  const c = $('#crop-canvas');
+  const r = c.getBoundingClientRect();
+  const ix = ((clientX - r.left) * (c.width / r.width) - CROP.ox) / CROP.scale;
+  const iy = ((clientY - r.top) * (c.height / r.height) - CROP.oy) / CROP.scale;
+  const o = CROP.drag.box, m = CROP.drag.mode;
+  const IW = CROP.img.width, IH = CROP.img.height;
+  const dx = ix - CROP.drag.sx, dy = iy - CROP.drag.sy;
+  let b = { ...o };
+  if (m === 'move') { b.x = o.x + dx; b.y = o.y + dy; }
+  else if (m === 'new') { b.w = Math.max(8, ix - o.x); b.h = Math.max(8, iy - o.y); }
+  else {
+    if (m.includes('l')) { b.x = o.x + dx; b.w = o.w - dx; }
+    if (m.includes('r')) { b.w = o.w + dx; }
+    if (m.includes('t')) { b.y = o.y + dy; b.h = o.h - dy; }
+    if (m.includes('b')) { b.h = o.h + dy; }
+  }
+  b.w = Math.max(16, b.w); b.h = Math.max(16, b.h);
+  b.x = Math.max(0, Math.min(IW - b.w, b.x));
+  b.y = Math.max(0, Math.min(IH - b.h, b.y));
+  b.w = Math.min(IW - b.x, b.w); b.h = Math.min(IH - b.y, b.h);
+  CROP.box = b;
+  drawCrop();
+}
+
+function applyCrop() {
+  const img = CROP.img, b = CROP.box;
+  const out = document.createElement('canvas');
+  const scale = Math.min(1, 540 / Math.max(b.h, 1));
+  out.width = Math.max(1, Math.round(b.w * scale));
+  out.height = Math.max(1, Math.round(b.h * scale));
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, b.x, b.y, b.w, b.h, 0, 0, out.width, out.height);
+  S.photo = S.photo || {};
+  S.photo.src = out;
+  S.photo.bodyRatio = out.height / out.width;
+  const sp = makeSprites(out, S.build.chaos / 100);
+  S.photo.sprite = sp.sprite;
+  S.photo.avatar = sp.avatar;
+  S.hero = null;
+  $('#crop').classList.remove('on');
+  renderCreator();
+  toast('已裁切');
+}
+
+function bindCrop() {
+  const c = $('#crop-canvas');
+  const down = e => {
+    const t = e.touches ? e.touches[0] : e;
+    CROP.drag = cropHit(t.clientX, t.clientY);
+    cropMove(t.clientX, t.clientY);
+    e.preventDefault();
+  };
+  const move = e => {
+    if (!CROP.drag) return;
+    const t = e.touches ? e.touches[0] : e;
+    cropMove(t.clientX, t.clientY);
+    e.preventDefault();
+  };
+  const up = () => { CROP.drag = null; };
+  c.addEventListener('touchstart', down, { passive: false });
+  c.addEventListener('touchmove', move, { passive: false });
+  c.addEventListener('touchend', up);
+  c.addEventListener('mousedown', down);
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', up);
+  $('#btn-crop').onclick = openCrop;
+  $('#crop-ok').onclick = applyCrop;
+  $('#crop-cancel').onclick = () => $('#crop').classList.remove('on');
+  $('#crop-fit').onclick = () => { const i = CROP.img; CROP.box = { x: 0, y: 0, w: i.width, h: i.height }; drawCrop(); };
+  $('#crop-person').onclick = () => { CROP.box = autoPersonBox(CROP.img); drawCrop(); };
+  $('#crop-reset').onclick = () => { CROP.img = CROP.src; CROP.box = autoPersonBox(CROP.src); drawCrop(); };
+  $('#crop-zoom').oninput = e => {
+    const z = Number(e.target.value) / 100;
+    const b = CROP.box, img = CROP.img;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const nw = Math.min(img.width, img.width / z), nh = Math.min(img.height, img.height / z);
+    CROP.box = {
+      x: Math.max(0, Math.min(img.width - nw, cx - nw / 2)),
+      y: Math.max(0, Math.min(img.height - nh, cy - nh / 2)), w: nw, h: nh,
+    };
+    drawCrop();
+  };
+  addEventListener('resize', () => { if ($('#crop').classList.contains('on')) drawCrop(); });
 }
 
 // ---------------- 手动修图 ----------------
@@ -557,6 +747,7 @@ let aiNext = 0;
 // ---------- 战国杀选将 ----------
 const SEL = { me: null, foe: null };
 function openSelect() {
+  preloadCardArt();
   if (!S.char) return toast('先去「创建/修改角色」捏一个，或选一个战国武将');
   SEL.me = { kind: 'photo' };
   SEL.foe = HEROES[Math.floor(Math.random() * HEROES.length)];
@@ -623,7 +814,24 @@ function startSoloMoba() {
   })) });
 }
 
+const ART_SET = new Set();
+function preloadCardArt() {
+  // 手牌用到的 + 常见牌，提前加载，避免发牌时才下载
+  const keys = ['sha','shan','tao','jiu','wuzhong','juedou','guohe','shunshou','nanman','wanjian',
+    'taoyuan','lebu','bingliang','shandian','wanbi','changping','hezong','lianheng','hufu','tuntian',
+    'jitun','zongheng','shuanggou','shenniu','crossbow','qinggang','bagua','renwang','dilu','chitu',
+    'ganjiang','yuanyang','baili','jueying'];
+  for (const k of keys) {
+    if (ART_SET.has(k)) continue;
+    ART_SET.add(k);
+    const im = new Image();
+    im.src = `art/cards/${k}.jpg`;
+  }
+}
+window.preloadCardArt = preloadCardArt;
+
 function startSoloCard() {
+  preloadCardArt();
   const base = S.char || compileCharacter({ ...heroToChar(HEROES[0]), id: 'me' });
   let mine = base;
   if (SEL.me?.kind === 'hero') {
@@ -696,8 +904,13 @@ function aiCardAct() {
     if (hpLow && healSkill >= 0) return trySkill(healSkill);
     const dmgSkill = (ai.skills || []).findIndex((sk, i) => !['heal', 'shield', 'buff', 'dash'].includes(sk.kind) && skillAvailable(i));
     if (dmgSkill >= 0 && Math.random() < 0.6) return trySkill(dmgSkill);
-    if (shaIdx >= 0 && (c.shaUsed < 1 || ai.equip.weapon?.id === 'crossbow')) return tryPlay(shaIdx);
+    const range = ai.range ?? 1;
+    const dist = ai.dist ?? 1;
+    const canSha = shaIdx >= 0 && dist <= range && (c.shaUsed < 1 || ai.equip.weapon?.id === 'crossbow' || c.unlimitedSha);
+    if (canSha) return tryPlay(shaIdx);
     if (trickIdx >= 0 && Math.random() < 0.5) return tryPlay(trickIdx);
+    // 还有装备没穿
+    if (eqIdx >= 0) return tryPlay(eqIdx);
     simSetInput(sim, 'ai', { type: 'end' });
     aiCardAt = sim.t + 0.8;
   }
@@ -1090,22 +1303,6 @@ function judgeRow(p) {
   return j ? `<div class="judge-row">判定区 ${j}</div>` : '';
 }
 
-function cardEl(c, idx, dis, reacting) {
-  const isResp = reacting && ((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
-  const cls = `sgs-card t-${c.type}` + (dis && !isResp ? ' dis' : '') + (isResp ? ' resp' : '');
-  return `<button class="${cls}" data-i="${idx}">
-    <span class="sc-corner ${c.color}">${c.color === 'red' ? '♥' : '♠'}</span>
-    <b>${c.name}</b>
-    <small>${c.text || ''}</small>
-  </button>`;
-}
-
-function cardTypeShort(c) {
-  if (c.type === 'basic') return { sha: '杀', shan: '闪', tao: '桃', jiu: '酒' }[c.id] || '基';
-  if (c.type === 'equip') return c.slot === 'weapon' ? '武' : c.slot === 'armor' ? '防' : '马';
-  return '锦';
-}
-
 function portraitHTML(p, mine) {
   if (p.avatar) return `<img class="sgs-avatar" src="${p.avatar}" alt="">`;
   const st = STATES[p.state] || { color: '#8fa0c0' };
@@ -1164,10 +1361,16 @@ function renderCard(snap) {
     }
     else if (c.id === 'tao') dis = me.hp >= me.maxHp;
     const isResp = reacting && ((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'));
+    let reason = '';
+    if (reacting) reason = '现在只能出' + (reacting.need === 'shan' ? '【避】' : '【伐】');
+    else if (!myTurn) reason = '还没轮到你';
+    else if (c.id === 'sha') reason = me.dist > me.range ? `距离不够（需要 ${me.dist}，武器范围 ${me.range}）` : '本回合【伐】已用完，装秦弩才能连出';
+    else if (c.id === 'tao') reason = '体力已满';
     return `<button class="sgs-card t-${c.type}${dis && !isResp ? ' dis' : ''}${isResp ? ' resp' : ''}${S.cardFirst ? ' deal' : ''}"
-      data-i="${i}" style="--d:${i * 0.07}s">
+      data-i="${i}" data-reason="${reason}" style="--d:${i * 0.07}s;background-image:url(art/cards/${c.id}.jpg)">
       <span class="sc-corner ${c.color}">${c.color === 'red' ? '♥' : '♠'}</span>
-      <b>${c.name}</b><small>${c.text || ''}</small></button>`;
+      <span class="sc-name">${c.name}</span>
+      <span class="sc-desc">${c.text || ''}</span></button>`;
   }).join('');
   S.cardFirst = false;
 
@@ -1188,7 +1391,7 @@ function renderCard(snap) {
         <div class="sgs-log">${(snap.log || []).slice(-3).map(l => `<div>${l}</div>`).join('')}</div>
         <div class="sgs-piles">
           <div class="sgs-pile"><span>牌堆</span><b>${snap.deckCount ?? '?'}</b></div>
-          <div class="sgs-pile"><span>弃牌</span><b>${(snap.players || []).length ? (snap.deckCount != null ? 59 - (snap.deckCount || 0) : '?') : '?'}</b></div>
+          <div class="sgs-pile"><span>弃牌</span><b>${snap.discardCount ?? '?'}</b></div>
         </div>
       </div>
     </div>
@@ -1261,7 +1464,8 @@ function showPlayedCard(card, mine) {
   if (!layer || !card) return;
   const el = document.createElement('div');
   el.className = `played-card t-${card.type} ${mine ? 'mine' : 'foe'}`;
-  el.innerHTML = `<span class="pc-corner ${card.color}">${card.color === 'red' ? '♥' : '♠'}</span><b>${card.name}</b>`;
+  el.style.backgroundImage = `url(art/cards/${card.id}.jpg)`;
+  el.innerHTML = `<span class="pc-corner ${card.color}">${card.color === 'red' ? '♥' : '♠'}</span><span class="pc-name">${card.name}</span>`;
   el.style.left = '50%';
   el.style.top = mine ? '44%' : '22%';
   layer.appendChild(el);
@@ -1273,8 +1477,9 @@ function showJudge(ev) {
   if (!layer) return;
   const el = document.createElement('div');
   el.className = `judge-card ${ev.card.color} ${ev.fail ? 'fail' : 'pass'}`;
+  el.style.backgroundImage = `url(art/cards/${ev.card.id}.jpg)`;
   el.innerHTML = `<span class="jc-label">判定 · ${ev.effect}</span>
-    <b>${ev.card.name}</b>
+    <span class="jc-name">${ev.card.name}</span>
     <span class="jc-suit">${ev.card.color === 'red' ? '♥' : '♠'}</span>
     <span class="jc-result">${ev.fail ? '生效' : '通过'}</span>`;
   layer.appendChild(el);
@@ -1441,6 +1646,7 @@ function bind() {
   };
   bindTouch();
   bindRetouch();
+  bindCrop();
   addEventListener('resize', () => S.renderer?.resize());
 }
 

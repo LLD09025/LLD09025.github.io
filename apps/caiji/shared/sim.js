@@ -712,6 +712,18 @@ const CARD_DEFS = [
   { id: 'changping', name: '长平之围', type: 'trick', color: 'black', n: 2, text: '围而不攻：对方跳过下个出牌阶段' },
   { id: 'shandian', name: '火牛阵', type: 'trick', color: 'black', n: 2, text: '田单火牛：置于自己阵前，判定为黑则受 3 点伤害，否则转给对方' },
   // 装备
+  { id: 'hezong', name: '远交近攻', type: 'trick', color: 'black', n: 2, text: '范雎之策：对方弃一张牌，你摸一张' },
+  { id: 'lianheng', name: '连横破纵', type: 'trick', color: 'red', n: 2, text: '张仪之说：获得对方装备区一张牌' },
+  { id: 'hufu', name: '胡服骑射', type: 'trick', color: 'red', n: 2, text: '赵武灵王：本回合【伐】不限次数' },
+  { id: 'tuntian', name: '屯田', type: 'trick', color: 'red', n: 2, text: '耕战之策：摸 1 张并回复 1 点体力' },
+  { id: 'jitun', name: '急行军', type: 'trick', color: 'black', n: 2, text: '本回合摸牌阶段已结束：立即摸 2 张，但失去 1 点体力' },
+  { id: 'zongheng', name: '纵横捭阖', type: 'trick', color: 'black', n: 1, text: '苏秦张仪之术：把对方一张手牌变成你的' },
+  { id: 'shuanggou', name: '越甲吞吴', type: 'trick', color: 'black', n: 1, text: '勾践卧薪：对方每有一件装备，就受 1 点伤害' },
+  { id: 'shenniu', name: '神牛阵', type: 'trick', color: 'red', n: 1, text: '齐之技击：造成 2 点伤害，无法用【避】抵消' },
+  { id: 'ganjiang', name: '干将莫邪', type: 'equip', slot: 'weapon', range: 3, color: 'black', n: 1, text: '攻击范围 3，命中后对方弃 1 张牌' },
+  { id: 'yuanyang', name: '鸳鸯阵', type: 'equip', slot: 'armor', color: 'red', n: 1, text: '每次受到伤害减 1（每回合最多 2 次）' },
+  { id: 'baili', name: '百里马', type: 'equip', slot: 'horse', color: 'red', n: 1, text: '你算别人的距离 -2' },
+  { id: 'jueying', name: '绝影', type: 'equip', slot: 'horse', color: 'black', n: 1, text: '别人算你的距离 +2' },
   { id: 'crossbow', name: '秦弩', type: 'equip', slot: 'weapon', range: 1, color: 'black', n: 1, text: '攻击范围 1，本回合【伐】不限次数' },
   { id: 'qinggang', name: '越王剑', type: 'equip', slot: 'weapon', range: 2, color: 'black', n: 1, text: '攻击范围 2，无视对方护甲' },
   { id: 'bagua', name: '鱼鳞阵', type: 'equip', slot: 'armor', color: 'black', n: 2, text: '需要出【避】时判定，红色视为打出【避】' },
@@ -788,8 +800,11 @@ const cardLog = (c, text) => { c.log.push(text); if (c.log.length > 40) c.log.sh
 
 function cardDistance(state, from, to) {
   let d = 1;
-  if (to.equip.horse && to.equip.horse.id === 'dilu') d += 1;
-  if (from.equip.horse && from.equip.horse.id === 'chitu') d -= 1;
+  const toh = to.equip.horse, froh = from.equip.horse;
+  if (toh && toh.id === 'dilu') d += 1;
+  if (toh && toh.id === 'jueying') d += 1;
+  if (froh && froh.id === 'chitu') d -= 1;
+  if (froh && froh.id === 'baili') d -= 1;
   return Math.max(1, d);
 }
 function attackRange(p) {
@@ -802,6 +817,8 @@ function beginTurn(state, p) {
   c.pending = null;
   c.shaUsed = 0;
   c.jiuBuff = false;
+  c.unlimitedSha = false;
+  p.armorGuard = 0;
   c.active = p.id;
   cardLog(c, `${p.name} 的回合`);
   judgePhase(state, p);
@@ -820,6 +837,7 @@ function beginTurn(state, p) {
   p.skipDraw = false;
   if (p.lock?.regen && p.hp < p.maxHp) { p.hp += 1; cardLog(c, `${p.name} 回春：回复 1 点体力`); }
   c.phase = 'play';
+  c.failCount = 0;
   c.skillsUsed = c.skillsUsed || {};
   c.skillsUsed[p.id] = [];
   p.guardUsed = false;
@@ -834,17 +852,17 @@ function judgePhase(state, p) {
     const judged = judgeDraw(state, p);
     if (card.id === 'lebu') {
       const fail = judged.color === 'black';
-      state.events.push({ type: 'judge', player: p.id, card: { name: judged.name, color: judged.color }, effect: '反间计', fail });
+      state.events.push({ type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '反间计', fail });
       if (fail) { p.skipPlay = true; cardLog(c, `${p.name} 反间计生效，跳过出牌`); }
       else cardLog(c, `${p.name} 反间计判定通过`);
     } else if (card.id === 'bingliang') {
       const fail = judged.color === 'black';
-      state.events.push({ type: 'judge', player: p.id, card: { name: judged.name, color: judged.color }, effect: '绝粮', fail });
+      state.events.push({ type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '绝粮', fail });
       if (fail) { p.skipDraw = true; cardLog(c, `${p.name} 绝粮生效，跳过摸牌`); }
       else cardLog(c, `${p.name} 绝粮判定通过`);
     } else if (card.id === 'shandian') {
       const fail = judged.color === 'black';
-      state.events.push({ type: 'judge', player: p.id, card: { name: judged.name, color: judged.color }, effect: '火牛阵', fail });
+      state.events.push({ type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '火牛阵', fail });
       if (fail) {
         cardLog(c, `${p.name} 火牛阵命中，受 3 点伤害`);
         damageCard(state, p, 3, null);
@@ -870,6 +888,12 @@ function damageCard(state, target, amount, src) {
     target.guardUsed = true;
     amount = Math.max(0, amount - 1);
     cardLog(c, `${target.name} 铁卫：本次伤害 -1`);
+    if (amount === 0) return;
+  }
+  if (target.equip?.armor?.id === 'yuanyang' && (target.armorGuard || 0) < 2) {
+    target.armorGuard = (target.armorGuard || 0) + 1;
+    amount = Math.max(0, amount - 1);
+    cardLog(c, `${target.name} 鸳鸯阵：本次伤害 -1`);
     if (amount === 0) return;
   }
   if (target.armorTemp > 0) {
@@ -954,7 +978,9 @@ function cardInput(state, p, input) {
   // 出牌
   if (card.id === 'sha') {
     const foe = state.players.find(x => x.id !== p.id);
-    if (c.shaUsed >= 1 && p.equip.weapon?.id !== 'crossbow') return fail(state, '本回合【伐】已用完');
+    if (c.shaUsed >= 1 && p.equip.weapon?.id !== 'crossbow' && !c.unlimitedSha) {
+      return fail(state, '本回合【伐】已用完');
+    }
     if (cardDistance(state, p, foe) > attackRange(p)) return fail(state, '距离不够');
     p.hand.splice(input.idx, 1); c.discard.push(card);
     state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
@@ -1043,6 +1069,63 @@ function cardInput(state, p, input) {
         } else { damageCard(state, foe, 1, p); cardLog(c, `【万箭齐发】命中 ${foe.name}`); }
         break;
       }
+      case 'hezong': {
+        const pool = [...foe.hand.map((x, i) => ({ where: 'hand', i })), ...Object.values(foe.equip).filter(Boolean).map((x) => ({ where: 'equip', card: x }))];
+        if (pool.length) {
+          const pick = pool[Math.floor(state.rng() * pool.length)];
+          if (pick.where === 'hand') c.discard.push(foe.hand.splice(pick.i, 1)[0]);
+          else { c.discard.push(pick.card); foe.equip[pick.card.slot] = null; }
+        }
+        cardDraw(state, p, 1);
+        cardLog(c, `${p.name} 远交近攻：弃对方一张，自己摸一张`);
+        break;
+      }
+      case 'lianheng': {
+        const eqs = Object.values(foe.equip).filter(Boolean);
+        if (!eqs.length) { cardLog(c, `${foe.name} 没有装备`); break; }
+        const pick = eqs[Math.floor(state.rng() * eqs.length)];
+        foe.equip[pick.slot] = null;
+        p.hand.push(pick);
+        cardLog(c, `${p.name} 连横破纵：夺走 ${foe.name} 的【${pick.name}】`);
+        break;
+      }
+      case 'hufu': {
+        c.unlimitedSha = true;
+        c.shaUsed = 0;
+        cardLog(c, `${p.name} 胡服骑射：本回合【伐】不限次数`);
+        break;
+      }
+      case 'tuntian': {
+        cardDraw(state, p, 1);
+        if (p.hp < p.maxHp) p.hp += 1;
+        cardLog(c, `${p.name} 屯田：摸 1 张并回复 1 点体力`);
+        break;
+      }
+      case 'jitun': {
+        cardDraw(state, p, 2);
+        damageCard(state, p, 1, null);
+        cardLog(c, `${p.name} 急行军：摸 2 张，损失 1 点体力`);
+        break;
+      }
+      case 'zongheng': {
+        if (!foe.hand.length) { cardLog(c, `${foe.name} 没有手牌`); break; }
+        const pick = Math.floor(state.rng() * foe.hand.length);
+        p.hand.push(foe.hand.splice(pick, 1)[0]);
+        cardLog(c, `${p.name} 纵横捭阖：夺走 ${foe.name} 一张手牌`);
+        break;
+      }
+      case 'shuanggou': {
+        const n = Object.values(foe.equip).filter(Boolean).length;
+        if (n === 0) { cardLog(c, `${foe.name} 没有装备，越甲吞吴无效`); break; }
+        damageCard(state, foe, n, p);
+        cardLog(c, `${p.name} 越甲吞吴：${foe.name} 有 ${n} 件装备，受 ${n} 点伤害`);
+        break;
+      }
+      case 'shenniu': {
+        damageCard(state, foe, 2, p);
+        cardLog(c, `${p.name} 神牛阵：${foe.name} 受 2 点伤害（不可避）`);
+        break;
+      }
       case 'wanbi': {
         const pool = [...foe.hand.map((x, i) => ({ where: 'hand', i })), ...Object.values(foe.equip).filter(Boolean).map((x) => ({ where: 'equip', card: x }))];
         if (pool.length) {
@@ -1078,6 +1161,13 @@ function fail(state, msg) {
   state.events.push({ type: 'fail', text: msg });
   state.card.lastFail = { text: msg, t: state.t };
   cardLog(state.card, msg);
+  const c = state.card;
+  c.failCount = (c.failCount || 0) + 1;
+  // 连续失败太多次，等于这回合没事可做，防止死循环
+  if (c.failCount >= 3 && c.phase === 'play') {
+    c.failCount = 0;
+    endTurn(state);
+  }
 }
 
 function resolvePending(state, dodged) {
@@ -1114,6 +1204,10 @@ function resolvePending(state, dodged) {
   }
   damageCard(state, target, dmg, attacker);
   cardLog(c, `${target.name} 受到 ${dmg} 点伤害`);
+  if (attacker?.equip?.weapon?.id === 'ganjiang' && !target.dead && target.hand.length) {
+    c.discard.push(target.hand.pop());
+    cardLog(c, `干将莫邪：${target.name} 弃 1 张牌`);
+  }
   if (attacker?.lock?.vamp && attacker.hp < attacker.maxHp) {
     attacker.hp += 1;
     cardLog(c, `${attacker.name} 嗜血：回复 1 点体力`);
@@ -1170,6 +1264,7 @@ export function snapshot(state, viewerId = null) {
         range: attackRange(p), dist: state.players.length > 1 ? cardDistance(state, p, state.players.find(x => x.id !== p.id)) : 1,
       })),
       deckCount: c.deck?.length || 0,
+      discardCount: c.discard?.length || 0,
       shaUsed: c.shaUsed || 0,
       maxSha: state.players.some(p => p.equip?.weapon?.id === 'crossbow') ? 99 : 1,
       lastFail: c.lastFail || null,

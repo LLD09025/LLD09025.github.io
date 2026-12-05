@@ -1,0 +1,36 @@
+name: 想要个新功能
+description: 少了点什么、用着别扭、想要别的用法，用这个。
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不用写得很正式，说清楚「你在什么场景下卡住了」就够了。
+  - type: input
+    id: which
+    attributes:
+      label: 关于哪个作品
+      placeholder: 图匣
+    validations:
+      required: true
+  - type: textarea
+    id: scene
+    attributes:
+      label: 你的场景
+      description: 你当时想做什么，现在是怎么将就的
+      placeholder: 我想把一批照片压到 1 MB 以内再发微信，现在只能一张张改。
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望它怎么用（可选）
+      description: 有想法就写，没有也行
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 说明一下
+      options:
+        - label: 这个功能必须联网也能用（我尽量不加联网依赖）
+        - label: 我可以等，不着急

@@ -1,0 +1,47 @@
+name: 有个问题 / 报个 Bug
+description: 哪个作品打不开、闪退、功能不对、下载失败，用这个。
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先说声谢谢。填得越具体，修得越快。
+  - type: input
+    id: which
+    attributes:
+      label: 哪个作品
+      description: 作品名 + 版本号（作品页上能看到，比如「墨匣 v4.2」）
+      placeholder: 墨匣 v4.2
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 在哪出的问题
+      options:
+        - 安卓 App
+        - 网页版
+        - 两个都有
+        - 网站本身（页面打不开、链接错）
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你做了什么 → 期望是什么 → 实际是什么
+      placeholder: 我点开「导入文件」选了本地的 txt，转圈之后页面变空白。期望是导入成功。
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备 / 浏览器
+      description: 手机型号和系统版本，或者浏览器名字和版本
+      placeholder: 小米 17 Pro，Android 15 / Chrome 142
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图或录屏（可选）
+      description: 直接把图拖进来就行

@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 00:20
+> 最后更新：2026-12-06 08:30
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v34`（`picbox/public/sw.js`）· APK `versionCode 25 / versionName 0.1.34`
+**当前版本**：web `CACHE_VERSION = picbox-v35`（`picbox/public/sw.js`）· APK `versionCode 26 / versionName 0.1.35`
 
 ---
 
@@ -43,6 +43,7 @@
 | 压缩 | `CompressTool.tsx` | HEIC→JPG、批量压、改尺寸 |
 | 调色 | `ColorTool.tsx` | 数据推算 + 22 个风格 + 构图助手 + LUT |
 | 诊断日志 | `Diagnostics.tsx` | 导出 txt 给开发者 |
+| 查看图片 | `Viewer.tsx` + `viewer.css` | 相册式看图：多选、左右滑、双指/双击放大、平移、旋转、全屏、HEIC |
 
 ### 核心库（`src/lib/`）
 | 文件 | 职责 |
@@ -77,6 +78,15 @@ bash build.sh 0.1.32   # 参数只影响输出文件名，版本号要手改 And
 `build.sh` 做的事：把 `picbox/dist` 拷进 `assets/www` → aapt2 compile/link → javac → d8 → zip → zipalign → apksigner（debug keystore）。
 
 **改版本必做两处**：`AndroidManifest.xml` 的 `versionCode`/`versionName`，以及 `build.sh` 的参数。
+
+> ⚠️ 本机 `site/` 克隆里常年有**别的对话没提交的改动**（README、xiaoyu、dsh 页面等），
+> `git rebase` 会因为工作区脏而拒绝。别去 stash/提交别人的东西，改用干净 worktree 发布：
+> ```bash
+> cd /root/workspace/site && git fetch origin
+> git worktree add --detach /tmp/site-rel origin/main   # 干净检出，不碰当前工作区
+> # 在 /tmp/site-rel 里做下面这些发布步骤，然后 git push
+> git worktree remove --force /tmp/site-rel
+> ```
 
 ### 发布（**必须按这个来**）
 ```bash
@@ -131,6 +141,22 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前、0.1.35：新增「查看图片」页（2026-12-06 早上）
+
+用户要「可以直接查看图片的功能」。新增 `#/viewer`（工具箱第一个入口，图标 🖼️）：
+
+- 多选图片（一次最多 60 张），HEIC 自动转 JPEG 再显示，全部本地解码
+- 大图舞台：`object-fit: contain`，黑底，HUD 显示 张数/文件名/尺寸
+- 手势：左右滑切换、双指缩放（1–8 倍）、放大后拖动平移、双击放大/还原（Pointer Events，
+  鼠标/触摸通用；注意别再额外挂 `onDoubleClick`，会和指针双击重复触发、一开一关抵消）
+- 按钮：上一张 / 下一张 / 放大 / 适应 / 旋转 90° / 全屏 / 移除这张 / 清空
+- 键盘：← → 切图、+/- 缩放、0 复位、R 旋转、F 全屏、Delete 移除
+- 缩略图条自动把当前张滚到中间；objectURL 在移除/清空/卸载时全部 revoke
+- 入口在 `App.tsx` 的 `TOOLS` / `ROUTES` / `META` 三处，加新工具页照这个抄
+
+测试脚本：`/root/workspace/.tooling/viewer-test.mjs`（15 项：入口、多选、切图、缩略图、
+放大、平移、适应、旋转、滑动、双击、移除、清空、无报错）。
 
 ## 五、0.1.34：「切换卡住」专项（2026-12-06 凌晨）
 

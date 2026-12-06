@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 09:40
+> 最后更新：2026-12-06 10:05
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v39`（`picbox/public/sw.js`）· APK `versionCode 30 / versionName 0.1.39`
+**当前版本**：web `CACHE_VERSION = picbox-v40`（`picbox/public/sw.js`）· APK `versionCode 31 / versionName 0.1.40`
 
 ---
 
@@ -141,6 +141,29 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之六、0.1.40：滤镜横滑 / 卡顿 / 横屏抽屉压扁（2026-12-06 上午）
+
+用户录屏反馈：①切滤镜要一个个点，想要 Blackmagic 那样横滑换；②调色一卡一卡；③每切一个滤镜摄像头黑一下。
+查下来是三个真问题：
+
+1. **风格条支持横滑**：手指在风格条上划，按累计位移（每 56px = 一格）直接切换，chip 自动滚进视野，
+   每切一格轻震动一下；点按仍然可用（滑动结束后 60ms 内的 click 会忽略）。实现在
+   `onStripDown/Move/Up` + `selectPreset()`，`data-preset` 标记每个 chip。
+2. **卡顿**：两个来源都修了——
+   a. 拖调色盘/滑杆以前每个 `pointermove` 都 `setKelvin/setTint` → 整页重渲染。改成 rAF 合并
+      （`queueVals` + `pendingVals`），一帧最多更新一次。
+   b. 预览以前按摄像头原始分辨率（1080×1920 甚至 4K）每帧上传纹理；现在预览渲染长边**上限 1280**，
+      成片仍走原分辨率。手机上 GPU 压力直接降一半以上。
+3. **切滤镜「黑一下」**：抠图 effect 的依赖里有 `preset`，每次切滤镜都会**销毁并重建 MediaPipe
+   抠图流程**——同步推理 + GPU 上下文争抢，预览会闪黑/卡住。现在 effect 只依赖 `ready`，
+   切滤镜不再重启抠图（需要蒙版时按 1 秒节拍自己算）。
+4. **横屏抽屉把风格条压扁**：`.bmd-full .bmd-bottom` 是 `display:flex; flex-direction:column`，
+   打开抽屉时继承了 flex，`overflow:auto` 的子项 `min-height` 自动变成 0 → 风格条被压到 12px 高、
+   文字被裁成「空框」（录屏里能看到）。修法：`.open` 时 `display:block` + 子项 `flex:0 0 auto`，
+   抽屉高度横屏 58dvh，取景仍露 40% 以上。
+
+测试脚本：`.tooling/probe-scrub.mjs`（横滑选中序列、抽屉几何）。
 
 ## 五之前之五、0.1.39：EV 修复 / 拍完即看 / 双指变焦（2026-12-06 上午）
 

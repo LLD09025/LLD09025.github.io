@@ -1548,10 +1548,10 @@ footer .flinks a:hover{color:var(--ink)}
     <div class="container row">
       <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲 · 手工搭建，没有模板</span>
       <nav class="flinks">
-        <a href="legal.html#disclaimer">免责声明</a>
-        <a href="legal.html#privacy">隐私政策</a>
-        <a href="legal.html#terms">使用条款</a>
-        <a href="legal.html#license">版权许可</a>
+        <a href="privacy.html">隐私政策</a>
+        <a href="terms.html">服务条款</a>
+        <a href="disclaimer.html">免责声明</a>
+        <a href="legal.html">法律总览</a>
         <a href="novels.html">阅读架</a>
         <a href="submit.html">投稿</a>
         <a href="support.html">赞助支持</a>
@@ -1588,6 +1588,20 @@ footer .flinks a:hover{color:var(--ink)}
    file     下载地址（相对路径，或外部链接）
    ============================================================ */
 const APPS = [
+  {
+    name: '声波工坊 AudioLab',
+    dlKey: 'audiolab',
+    version: 'v1.0',
+    platforms: ['android'],
+    icon: 'box',
+    tone: 'cyan',
+    size: '16 MB',
+    date: '2026-12-06',
+    desc: '安卓上的本地音频工作站：波形剪辑、从视频里抽出音轨、8 轨音序器作曲，ffmpeg 驱动的降噪 / 变调 / 混响 / EQ / 响度标准化，一条龙导出 MP3 / M4A / WAV / FLAC / OGG / OPUS / AAC / WMA。全程离线，不上传、不要账号。',
+    file: 'https://github.com/LLD09025/audiolab/releases/latest/download/AudioLab-1.0.apk',
+    open: true,
+    page: 'apps/audiolab.html'
+  },
   {
     name: '截图改字器',
     dlKey: 'shottext',

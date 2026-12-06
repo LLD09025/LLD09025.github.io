@@ -14,7 +14,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v3.7';
+const VERSION = 'v3.8';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -1763,6 +1763,7 @@ function showResult(m) {
   const box = $('#result');
   const paint = () => {
   box.classList.add('on');
+  $('#screen-game').classList.add('result-on');
   box.innerHTML = `<div class="res ${win ? 'win' : 'lose'}">
     <h2>${m.winner === null ? '平局' : win ? '胜利！' : '失败…'}</h2>
     <p>${S.local && S.local.mode === 'moba' ? '拆塔对战' : S.local && S.local.mode === 'arena' ? `比分 ${m.score?.[0] ?? 0} : ${m.score?.[1] ?? 0}` : S.local && S.local.mode === 'card' ? '战国杀' : '单挑对决'}
@@ -1777,6 +1778,7 @@ function showResult(m) {
   const again = $('#res-again');
   if (again) again.onclick = () => {
     box.classList.remove('on');
+    $('#screen-game').classList.remove('result-on');
     S.localDone = false; S.inGame = false; S.loopOn = false;
     const mode = S.local.mode;
     S.local = null;
@@ -1785,6 +1787,7 @@ function showResult(m) {
   $('#res-home').onclick = () => {
     const wasRoom = !!S.room;
     box.classList.remove('on');
+    $('#screen-game').classList.remove('result-on');
     S.inGame = false; S.local = null; S.localDone = false; S.loopOn = false;
     if (wasRoom) { showScreen('lobby'); renderLobby(); } else { S.room = null; showScreen('home'); }
   };
@@ -1873,6 +1876,7 @@ function bind() {
     S.cardSig = null; S.loopOn = false;
     if (S.inputTimer) { clearInterval(S.inputTimer); S.inputTimer = null; }
     $('#result').classList.remove('on');
+    $('#screen-game').classList.remove('result-on');
     showScreen('home');
   };
   $('#btn-leave').onclick = () => {

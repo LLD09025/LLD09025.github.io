@@ -143,24 +143,29 @@ export class BattleRenderer {
   }
 
   addFx(ev, snap) {
-    if (this.particles.length > 160) this.particles.splice(0, 60);
+    const cap = this.lowQ ? 40 : 90;
+    if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
     const now = performance.now();
     const el = ELEMENT_COLORS[ev.element] || null;
     switch (ev.type) {
       case 'hit': {
         const crit = !!ev.crit;
+        // 只有自己挨打或自己打中才震屏（别人对打不晃）
+        const mine = (ev.target === this.myId) || (ev.owner === this.myId);
+        if (mine) {
+          this.freeze = Math.max(this.freeze, crit ? 0.09 : 0.045);
+          this.punch = Math.min(1.5, this.punch + (crit ? 1.2 : 0.55));
+          this.shake = Math.min(11, this.shake + (crit ? 7 : 2.4));
+        }
         if (ev.owner) {
           const n = (this.comboShow.get(ev.owner) || 0) + 1;
           this.comboShow.set(ev.owner, n);
           this.comboAt = this.comboAt || new Map();
           this.comboAt.set(ev.owner, { n, age: 0 });
         }
-        this.freeze = Math.max(this.freeze, crit ? 0.11 : 0.055);
-        this.punch = Math.min(1.5, this.punch + (crit ? 1.2 : 0.6));
-        this.shake = Math.min(14, this.shake + (crit ? 8 : 3.2));
         this.hitAt.set(ev.target, now);
         const dir = ev.dir ?? rnd(-Math.PI, Math.PI);
-        const n = crit ? 18 : 10;
+        const n = this.lowQ ? (crit ? 8 : 5) : (crit ? 14 : 8);
         for (let i = 0; i < n; i++) {
           const a = dir + rnd(-0.9, 0.9), sp = rnd(120, crit ? 780 : 480);
           this.particles.push({
@@ -225,7 +230,7 @@ export class BattleRenderer {
       }
       case 'aoe': {
         this.rings.push({ x: ev.x, y: ev.y, r0: 12, r1: ev.r * 1.05, ttl: 0.42, age: 0, color: ev.color || '#fff', w: 6 });
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < (this.lowQ ? 8 : 14); i++) {
           const a = rnd(0, Math.PI * 2), d = rnd(0, ev.r);
           this.particles.push({ x: ev.x + Math.cos(a) * d, y: ev.y + Math.sin(a) * d, vx: Math.cos(a) * rnd(30, 120), vy: Math.sin(a) * rnd(30, 120) - rnd(0, 120), ttl: rnd(0.3, 0.7), age: 0, size: rnd(2, 5), color: ev.color || '#fff', grav: 200, drag: 2, glow: true });
         }
@@ -243,9 +248,11 @@ export class BattleRenderer {
         break;
       }
       case 'death': {
-        this.freeze = Math.max(this.freeze, 0.14);
-        this.shake = 18;
-        this.flash = { a: 0.22, color: '#ff6b7a' };
+        if (ev.owner === this.myId || ev.killer === this.myId) {
+          this.freeze = Math.max(this.freeze, 0.12);
+          this.shake = ev.owner === this.myId ? 16 : 8;
+          if (ev.owner === this.myId) this.flash = { a: 0.18, color: '#ff6b7a' };
+        }
         for (let i = 0; i < 24; i++) {
           const a = rnd(0, Math.PI * 2), sp = rnd(80, 420);
           this.particles.push({ x: ev.x, y: ev.y - 60, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 100, ttl: rnd(0.4, 0.9), age: 0, size: rnd(2, 6), color: i % 3 ? '#ff8fa3' : '#ffffff', grav: 700, drag: 1.6, glow: true });
@@ -286,6 +293,7 @@ export class BattleRenderer {
   // ---------- 主绘制 ----------
   render(snap, myId, dt = 1 / 60) {
     if (!snap) return;
+    this.myId = myId;
     if (this.freeze > 0) {
       this.freeze -= dt;
       dt *= 0.12;                       // 顿帧：世界几乎停住，画面仍有呼吸
@@ -1016,7 +1024,7 @@ export class BattleRenderer {
       ctx.shadowBlur = 10 + prof.chaos * 16;
     }
 
-    if (prof.strips > 1) {
+    if (prof.strips > 1 && !this.lowQ) {
       const n = prof.strips;
       const sh = img.height / n;
       const dh = h / n;
@@ -1174,7 +1182,7 @@ export class BattleRenderer {
   // 屏幕外的敌人：边缘箭头
   drawMinimap(ctx, snap, myId, W, H) {
     if (!snap.structures?.length) return;
-    const mw = 128, mh = 74, pad = 12;
+    const mw = 132, mh = Math.round(132 * snap.world.h / snap.world.w), pad = 12;
     const x0 = W - mw - pad, y0 = pad + 8;
     const sx = mw / snap.world.w, sy = mh / snap.world.h;
     ctx.save();
@@ -1290,11 +1298,15 @@ export class BattleRenderer {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       // 白色爆闪
-      const burst = ctx.createRadialGradient(im.x, im.y, 0, im.x, im.y, (im.strong ? 88 : 54) * (0.5 + k));
-      burst.addColorStop(0, `rgba(255,255,255,${0.85 * fade})`);
-      burst.addColorStop(0.35, `rgba(255,225,170,${0.45 * fade})`);
-      burst.addColorStop(1, 'rgba(255,200,120,0)');
-      ctx.fillStyle = burst;
+      if (!this.lowQ) {
+        const burst = ctx.createRadialGradient(im.x, im.y, 0, im.x, im.y, (im.strong ? 88 : 54) * (0.5 + k));
+        burst.addColorStop(0, `rgba(255,255,255,${0.85 * fade})`);
+        burst.addColorStop(0.35, `rgba(255,225,170,${0.45 * fade})`);
+        burst.addColorStop(1, 'rgba(255,200,120,0)');
+        ctx.fillStyle = burst;
+      } else {
+        ctx.fillStyle = `rgba(255,240,200,${0.55 * fade})`;
+      }
       ctx.beginPath();
       ctx.arc(im.x, im.y, (im.strong ? 88 : 54) * (0.5 + k), 0, Math.PI * 2);
       ctx.fill();

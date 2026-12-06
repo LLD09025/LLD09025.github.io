@@ -341,7 +341,7 @@ html,body{margin:0;height:100%;overflow-x:hidden;background:var(--bg);color:var(
 .card-actions button{background:rgba(255,255,255,.06);border:1px solid var(--line);
   color:var(--txt);border-radius:13px;padding:11px 30px;font-size:14px;font-weight:700}
 #result{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
-  background:radial-gradient(circle,#000a,#000d);backdrop-filter:blur(3px)}
+  background:radial-gradient(circle,#000c,#000e);z-index:60}
 #result.on{display:flex}
 .res{text-align:center;background:linear-gradient(180deg,rgba(20,30,46,.96),rgba(8,13,22,.96));
   border:1px solid var(--line-2);border-radius:24px;padding:30px 44px;
@@ -1008,3 +1008,67 @@ html,body{background:#0c0906}
 .sgs-item b{font-size:15px;line-height:1}
 .sgs-item small{font-size:8px;color:var(--dim)}
 .sgs-item.dis{opacity:.35;filter:grayscale(.6)}
+
+/* 结算时隐藏操作层，避免盖住面板 */
+#screen-game.result-on #touch,
+#screen-game.result-on #battle-hud{display:none!important}
+#result{z-index:60}
+.res{position:relative;z-index:61}
+
+
+/* ================= 横屏适配 ================= */
+@media (orientation: landscape) and (max-height: 560px) {
+  /* 战斗：横屏铺满，按钮缩小下移 */
+  .hud-top{top:calc(env(safe-area-inset-top) + 4px)}
+  .score{font-size:16px;letter-spacing:2px}
+  .timer{font-size:10px;padding:2px 7px}
+  .hud-bottom{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 6px)}
+  .bars{max-width:150px}
+  .hpbar{height:13px}
+  .hpbar span{font-size:8px}
+  .enbar{height:5px}
+  /* 摇杆与按钮放两侧中部 */
+  .joy{width:88px;height:88px;left:14px;bottom:calc(env(safe-area-inset-bottom) + 58px)}
+  .knob{width:36px;height:36px;margin:-18px 0 0 -18px}
+  .btns{right:12px;bottom:calc(env(safe-area-inset-bottom) + 50px);gap:8px}
+  .rbtn.atk{width:62px;height:62px;font-size:16px}
+  .rbtn.dash{width:48px;height:48px;font-size:12px}
+  .rbtn.heavy{width:44px;height:44px;font-size:12px}
+  .rbtn.recall{width:42px;height:42px;font-size:10px}
+  /* 技能与道具：横向排布，放右上 */
+  .skills{position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 42px);
+    bottom:auto;display:flex;gap:5px}
+  .skbtn{width:42px;height:42px}
+  .skbtn .sk-label{font-size:7px}
+  .items{position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 42px);bottom:auto;
+    flex-direction:row;gap:5px}
+  .itembtn{width:38px;height:38px}
+  .itembtn b{font-size:14px}
+  /* 结算面板横屏更宽更扁 */
+  .res{min-width:min(560px,86vw);padding:16px 22px}
+  .res h2{font-size:24px;margin-bottom:2px}
+  .st-list{max-height:32vh;overflow-y:auto;gap:5px}
+  .st-row{padding:5px 8px}
+  /* 卡牌桌横屏：上下压缩 */
+  #card-ui{padding:calc(env(safe-area-inset-top) + 4px) 10px calc(env(safe-area-inset-bottom) + 6px)}
+  .sgs-card{flex:0 0 74px;width:74px;height:110px}
+  .sgs-hand{gap:6px}
+  .sgs-banner{font-size:13px;padding:4px 18px}
+  .sgs-center{gap:4px}
+  .sgs-log{font-size:9px;min-height:24px}
+  .sgs-row{padding:6px 9px;gap:8px}
+  .sgs-portrait{width:40px;height:40px}
+  .sgs-avatar{width:40px;height:40px}
+  .hp-dots i{width:9px;height:9px}
+  .sgs-skill{width:42px;height:42px}
+  /* 选将页两列变四列 */
+  .sel-grid{grid-template-columns:repeat(3,1fr)}
+  .sel-tile{padding:6px 7px}
+  .st-img{width:38px;height:38px}
+  /* 首页横屏：模式卡一行四列 */
+  .modes{grid-template-columns:repeat(4,1fr)}
+  .screen{padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 10px)}
+  .brand .logo{font-size:22px}
+  .card-box{padding:11px;gap:9px}
+  .steps{display:none}
+}

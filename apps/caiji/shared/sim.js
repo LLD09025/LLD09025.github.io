@@ -6,8 +6,8 @@ export const DT = TICK_MS / 1000;
 
 const WORLD = {
   fight: { w: 1280, h: 720 },
-  arena: { w: 1600, h: 900 },
-  moba: { w: 2000, h: 1000 },
+  arena: { w: 1900, h: 1050 },
+  moba: { w: 2600, h: 1400 },
 };
 
 const COUNTERS = { 秦: '楚', 楚: '齐', 齐: '赵', 赵: '魏', 魏: '韩', 韩: '燕', 燕: '秦' };
@@ -40,7 +40,7 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
   const ps = players.map((p, i) => {
     const team = teamMode ? (i % 2 === 0 ? 0 : 1) : i;
     const spawn = mode === 'moba'
-      ? { x: team === 0 ? 260 : world.w - 260, y: world.h / 2 + ((i >> 1) - 1) * 110 }
+      ? { x: team === 0 ? 320 : world.w - 320, y: world.h / 2 + ((i >> 1) - 1) * 130 }
       : teamMode
         ? { x: team === 0 ? 220 : world.w - 220, y: world.h / 2 + ((i >> 1) - 1) * 120 }
         : { x: i === 0 ? 300 : world.w - 300, y: world.h / 2 };
@@ -94,15 +94,15 @@ function initMoba(state) {
   const w = state.world;
   state.lanes = LANES.map(f => Math.round(w.h * f));
   state.structures = [
-    { id: 'core0', kind: 'core', team: 0, x: 210, y: w.h / 2, r: 60, hp: 3200, maxHp: 3200, atkCd: 0, dead: false },
-    { id: 'core1', kind: 'core', team: 1, x: w.w - 210, y: w.h / 2, r: 60, hp: 3200, maxHp: 3200, atkCd: 0, dead: false },
+    { id: 'core0', kind: 'core', team: 0, x: 240, y: w.h / 2, r: 62, hp: 3400, maxHp: 3400, atkCd: 0, dead: false },
+    { id: 'core1', kind: 'core', team: 1, x: w.w - 240, y: w.h / 2, r: 62, hp: 3400, maxHp: 3400, atkCd: 0, dead: false },
   ];
   state.lanes.forEach((y, i) => {
     for (const team of [0, 1]) {
       state.structures.push({
         id: `t${team}_${i}`, kind: 'tower', team, lane: i,
-        x: team === 0 ? 760 : w.w - 760, y, r: 42,
-        hp: 1500, maxHp: 1500, atkCd: 0, dead: false,
+        x: team === 0 ? 950 : w.w - 950, y, r: 44,
+        hp: 1700, maxHp: 1700, atkCd: 0, dead: false,
       });
     }
   });
@@ -127,7 +127,7 @@ function spawnWave(state) {
       for (let i = 0; i < 2; i++) {
         state.minions.push({
           id: `m${team}_${state.wave}_${li}_${i}`, team, lane: li,
-          x: team === 0 ? 330 + i * 34 : w.w - 330 - i * 34,
+          x: team === 0 ? 420 + i * 38 : w.w - 420 - i * 38,
           y: laneY + (i ? 26 : -26),
           r: 14, hp: 280 + state.wave * 20, maxHp: 280 + state.wave * 20,
           atk: 22 + state.wave * 1.4, atkCd: 0, speed: 74, dead: false, laneY,

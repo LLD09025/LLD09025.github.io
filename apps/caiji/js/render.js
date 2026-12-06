@@ -312,11 +312,17 @@ export class BattleRenderer {
     // 视野：竖屏按高度铺满，镜头跟着自己
     const me = snap.players.find(p => p.id === myId) || snap.players[0];
     const meD = me ? this.disp.get(me.id) || me : { x: world.w / 2, y: world.h / 2 };
-    const viewH = Math.min(world.h, snap.mode === 'moba' ? 1180 : 940);
-    const scale = (H / viewH) * this.zoom;
+    // 视野：横屏按宽度算，竖屏按高度算，保证两种方向都能跟随
+    const moba = snap.mode === 'moba';
+    const targetViewW = moba ? 1150 : 950;       // 想看到的世界宽度
+    const targetViewH = moba ? 980 : 860;        // 想看到的世界高度
+    let scale = Math.min(W / targetViewW, H / targetViewH) * this.zoom;
+    // 不要缩得太小（地图被整张塞进屏幕），也不要太大
+    scale = Math.max(scale, Math.min(W / (world.w * 0.95), H / (world.h * 0.95)));
     const viewW = W / scale;
+    const viewH = H / scale;
     let target = meD;
-    if (me && snap.mode !== 'moba') {
+    if (me && !moba) {
       let best = null, bd = 1e9;
       for (const o of snap.players) {
         if (o.id === me.id || o.dead) continue;
@@ -330,7 +336,7 @@ export class BattleRenderer {
       }
     }
     if (!this.cam) this.cam = { x: target.x, y: target.y };
-    const ck = Math.min(1, dt * 6);
+    const ck = Math.min(1, dt * 9);
     this.cam.x += (target.x - this.cam.x) * ck;
     this.cam.y += (target.y - this.cam.y) * ck;
     const halfW = viewW / 2, halfH = viewH / 2;

@@ -310,3 +310,12 @@ input:focus,select:focus{border-color:var(--acc)}
 .prcell.on{background:linear-gradient(180deg,var(--acc),#1fa593);
   box-shadow:0 0 8px rgba(53,224,200,.45)}
 .prcell:active{transform:scaleY(.9)}
+
+/* ---------- 关于 ---------- */
+.aboutcard{margin-top:4px}
+.aboutlinks{display:flex;flex-wrap:wrap;gap:8px}
+.aboutlinks a{
+  font-size:12.5px;padding:8px 12px;border-radius:9px;text-decoration:none;
+  border:1px solid var(--line);background:#0f1320;color:var(--dim);transition:.15s;
+}
+.aboutlinks a:active{color:var(--acc);border-color:rgba(53,224,200,.45)}

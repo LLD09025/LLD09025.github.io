@@ -1,0 +1,1744 @@
+/* ==========================================================================
+   声波工坊 AudioLab · 前端
+   ========================================================================== */
+'use strict';
+
+const $ = s => document.querySelector(s);
+const el = id => document.getElementById(id);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+/* ------------------------------------------------------------------ 小工具 */
+let toastTimer = 0;
+function toast(msg, isErr) {
+  const t = el('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast' + (isErr ? ' err' : ''); }, 2600);
+}
+function showOverlay(text) { el('overlayText').textContent = text || '处理中…'; el('overlay').hidden = false; }
+function hideOverlay() { el('overlay').hidden = true; }
+
+function fmtTime(t) {
+  t = Math.max(0, t || 0);
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
+}
+function hsize(n) {
+  if (n < 1024) return n + 'B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + 'KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + 'MB';
+  return (n / 1073741824).toFixed(2) + 'GB';
+}
+function askNum(title, def, min, max, step) {
+  const v = window.prompt(title, String(def));
+  if (v === null) return null;
+  let n = parseFloat(String(v).replace(/[^\d.\-]/g, ''));
+  if (!isFinite(n)) return null;
+  if (min !== undefined) n = Math.max(min, n);
+  if (max !== undefined) n = Math.min(max, n);
+  if (step) n = Math.round(n / step) * step;
+  return n;
+}
+function setStatus(t) { el('status').textContent = t; }
+
+/* ------------------------------------------------------------------ 运行模式 */
+const APP = { offline: false, probed: false };
+
+async function probeMode() {
+  if (APP.probed) return APP.offline;
+  APP.probed = true;
+  try {
+    const r = await fetch('/api/health', { cache: 'no-store' });
+    const d = await r.json();
+    APP.offline = !d.ok;
+  } catch (e) {
+    APP.offline = true;
+  }
+  if (APP.offline) {
+    document.body.classList.add('offline-mode');
+    setStatus('本地模式 · 纯前端');
+    if (document.body.dataset.toolWarn) return APP.offline;
+    document.body.dataset.toolWarn = '1';
+    const t = el('tab-tools');
+    if (t) {
+      const warn = document.createElement('div');
+      warn.className = 'card';
+      warn.innerHTML = '<h3>网页版的边界</h3><p class="hint">降噪、变调保音高、混响、EQ、响度标准化这些是 ffmpeg 滤镜，纯网页跑不了。' +
+        '网页版能做：剪辑、淡入淡出、音量、归一、反向、变速、8 轨作曲、导出 WAV / MP3。' +
+        '要全套滤镜和 FLAC / OGG / OPUS，装 APK。</p>';
+      t.insertBefore(warn, t.firstChild);
+    }
+  }
+  return APP.offline;
+}
+
+/* ------------------------------------------------------------------ 状态 */
+const S = {
+  ac: null, master: null,
+  pcmL: null, pcmR: null, sr: 44100,
+  name: '', rid: null,
+  sel: null,            // [a,b] 秒
+  view: [0, 1],         // 可视窗口 秒
+  pos: 0,               // 播放头 秒
+  hist: [], redo: [],
+  clip: null,
+  playing: false, srcNode: null, startAt: 0, startOffset: 0, loop: false,
+  buf: null, peaks: null, peakBuckets: 4096,
+  raf: 0,
+  dirty: false
+};
+const histMax = () => (duration() > 240 ? 2 : duration() > 90 ? 3 : 5);
+const duration = () => (S.pcmL ? S.pcmL.length / S.sr : 0);
+
+function AC() {
+  if (!S.ac) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    S.ac = new Ctx();
+    S.master = S.ac.createGain();
+    S.master.gain.value = 0.95;
+    S.master.connect(S.ac.destination);
+  }
+  if (S.ac.state === 'suspended') S.ac.resume();
+  return S.ac;
+}
+
+/* ------------------------------------------------------------------ 标签 */
+$$('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.tab').forEach(b => b.classList.toggle('active', b === btn));
+    $$('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab));
+    if (btn.dataset.tab === 'lib') loadLibrary();
+    if (btn.dataset.tab === 'tools') fillToolSources();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+/* ================================================================== 载入音频 */
+/* 把一段解码好的 AudioBuffer 装进编辑器 */
+function adoptBuffer(buf, name) {
+  const n = buf.length;
+  const L = new Float32Array(n), R = new Float32Array(n);
+  L.set(buf.getChannelData(0));
+  if (buf.numberOfChannels > 1) R.set(buf.getChannelData(1)); else R.set(L);
+  S.pcmL = L; S.pcmR = R; S.sr = buf.sampleRate;
+  S.name = name || '未命名';
+  S.rid = null;
+  S.sel = null; S.pos = 0; S.hist = []; S.redo = []; S.clip = null;
+  S.view = [0, duration()];
+  S.playing = false;
+  buildPeaks(); showEditor(); drawWave(); updateUI(); updateSelInfo();
+  setStatus(S.name + ' · ' + fmtTime(duration()));
+}
+
+async function uploadAndDecode(file) {
+  if (!file) return;
+  if (file.size > 800 * 1024 * 1024) { toast('文件太大（超过 800MB）', true); return; }
+  showOverlay('正在读取 ' + file.name + ' …');
+  try {
+    if (await probeMode()) {
+      const ab = await file.arrayBuffer();
+      const buf = await AC().decodeAudioData(ab);
+      adoptBuffer(buf, file.name);
+      toast('已载入 ' + file.name);
+      return;
+    }
+    const resp = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'X-Filename': encodeURIComponent(file.name || 'audio') },
+      body: file
+    });
+    const info = await resp.json().catch(() => ({ ok: false, error: '服务器返回异常' }));
+    if (!info.ok) throw new Error(info.error || '上传失败');
+    await adoptMedia(info);
+    return info;
+  } catch (e) {
+    console.error(e);
+    toast('载入失败：' + (e.message || e), true);
+  } finally {
+    hideOverlay();
+  }
+}
+
+/* 拿到后端已经准备好的媒体（网页上传 / APK 原生导入都走这里） */
+async function adoptMedia(info) {
+  showOverlay('正在解码波形…');
+  const ab = await (await fetch(info.preview)).arrayBuffer();
+  const ac = AC();
+  const buf = await ac.decodeAudioData(ab.slice(0));
+  const n = buf.length;
+  const L = new Float32Array(n), R = new Float32Array(n);
+  L.set(buf.getChannelData(0));
+  if (buf.numberOfChannels > 1) R.set(buf.getChannelData(1)); else R.set(L);
+
+  adoptBuffer(buf, info.name || '音频');
+  S.rid = info.rid;
+  showEditor();
+  toast('已载入 ' + (info.name || '音频'));
+  hideOverlay();
+  return info;
+}
+
+/* 追加：把另一段音频接在末尾 */
+async function appendFile(file) {
+  showOverlay('正在解码 ' + file.name + ' …');
+  try {
+    const resp = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'X-Filename': encodeURIComponent(file.name || 'audio') },
+      body: file
+    });
+    const info = await resp.json();
+    if (!info.ok) throw new Error(info.error || '上传失败');
+    await appendMedia(info);
+  } catch (e) {
+    hideOverlay();
+    toast('追加失败：' + (e.message || e), true);
+  }
+}
+
+async function appendMedia(info) {
+  if (!S.pcmL) { await adoptMedia(info); return; }
+  const ab = await (await fetch(info.preview)).arrayBuffer();
+  const buf = await AC().decodeAudioData(ab.slice(0));
+  const add = buf.length;
+  if (add < 100) throw new Error('这段没有声音');
+  pushHist();
+  const oldL = S.pcmL, oldR = S.pcmR;
+  const L = new Float32Array(oldL.length + add);
+  const R = new Float32Array(oldR.length + add);
+  L.set(oldL, 0); L.set(buf.getChannelData(0), oldL.length);
+  if (buf.numberOfChannels > 1) R.set(buf.getChannelData(1), oldR.length);
+  else R.set(buf.getChannelData(0), oldR.length);
+  R.set(oldR, 0);
+  S.name = S.name + ' + ' + (info.name || '');
+  S.sel = null;
+  commit(L, R, '已追加 ' + (info.name || '') + '（现在 ' + fmtTime(duration()) + '）');
+  S.view = [0, duration()];
+  drawWave();
+}
+window.__nativeMedia = async function (info) {
+  try {
+    if (info.mode === 'append') {
+      $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'edit'));
+      $$('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-edit'));
+      await appendMedia(info);
+      return;
+    }
+    if (info.mode === 'extract') {
+      fillExtract(info);
+      toast('已选：' + info.name);
+      return;
+    }
+    // 切到剪辑页
+    $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'edit'));
+    $$('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-edit'));
+    await adoptMedia(info);
+  } catch (e) {
+    hideOverlay();
+    toast('载入失败：' + (e.message || e), true);
+  }
+};
+
+function nativePick(mode) {
+  if (window.AndroidNative && window.AndroidNative.pickMedia) {
+    try { window.AndroidNative.pickMedia(mode); return true; } catch (e) { }
+  }
+  return false;
+}
+
+function showEditor() {
+  el('editEmpty').hidden = true;
+  el('editPanel').hidden = false;
+  el('clipName').textContent = S.name || '未命名';
+  el('clipInfo').textContent =
+    fmtTime(duration()) + ' · ' + S.sr + 'Hz · 立体声 · ' + hsize(S.pcmL.length * 8);
+  el('timeTotal').textContent = fmtTime(duration());
+}
+
+let pickMode = 'edit';
+function safePick(mode) {
+  pickMode = mode;
+  if (nativePick(mode)) return;
+  if (mode === 'extract') el('exFileInput').click();
+  else el('fileInput').click();
+}
+
+el('btnPick').addEventListener('click', () => safePick('edit'));
+
+/* 内置示例：不用先找文件，点一下就知道这套东西怎么用 */
+async function loadDemo() {
+  showOverlay('正在准备示例…');
+  try {
+    const demoUrl = (await probeMode()) ? 'demo.wav' : './demo.wav';
+    const r = await fetch(demoUrl);
+    if (!r.ok) throw new Error('示例文件缺失');
+    const blob = await r.blob();
+    const f = new File([blob], '示例_四和弦鼓点.wav', { type: 'audio/wav' });
+    await uploadAndDecode(f);
+    toast('这是一段内置示例，拖波形选一段试试裁剪');
+  } catch (e) {
+    hideOverlay();
+    toast('示例加载失败：' + (e.message || e), true);
+  }
+}
+if (el('btnDemo')) el('btnDemo').addEventListener('click', loadDemo);
+
+/* APK 里：导出成功自动存到「音乐/AudioLab」，不用再点下载 */
+function autoSaveToMusic(r) {
+  if (!r || !r.ok) return;
+  if (window.AndroidNative && window.AndroidNative.saveAudio) {
+    try {
+      const msg = window.AndroidNative.saveAudio(r.name);
+      if (msg) setTimeout(() => toast(msg), 900);
+    } catch (e) { }
+  }
+}
+el('btnChangeFile').addEventListener('click', () => safePick('edit'));
+el('btnAppend').addEventListener('click', () => {
+  if (!S.pcmL) return toast('先载入一段音频', true);
+  safePick('append');
+});
+el('fileInput').addEventListener('change', e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (pickMode === 'append') appendFile(f);
+  else uploadAndDecode(f);
+});
+el('exPick').addEventListener('click', () => safePick('extract'));
+el('exChangeFile').addEventListener('click', () => safePick('extract'));
+el('exFileInput').addEventListener('change', e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) extractLoad(f);
+});
+
+/* 拖拽 */
+['dragenter', 'dragover'].forEach(ev => document.body.addEventListener(ev, e => {
+  e.preventDefault(); document.body.classList.add('dragging');
+  const d = el('editEmpty'); if (d) d.classList.add('dragover');
+}));
+['dragleave', 'drop'].forEach(ev => document.body.addEventListener(ev, e => {
+  e.preventDefault(); document.body.classList.remove('dragging');
+  const d = el('editEmpty'); if (d) d.classList.remove('dragover');
+}));
+document.body.addEventListener('drop', e => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) uploadAndDecode(f);
+});
+
+/* ================================================================== 波形 */
+const canvas = el('waveCanvas');
+const g2d = canvas.getContext('2d');
+let phEl = null;
+
+function sizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth || 320;
+  const h = canvas.clientHeight || 190;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  g2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w, h };
+}
+
+function buildPeaks() {
+  const len = S.pcmL.length;
+  const B = Math.min(S.peakBuckets, Math.max(64, Math.floor(len / 8)));
+  const pk = new Float32Array(B * 2);
+  const step = len / B;
+  const L = S.pcmL, R = S.pcmR;
+  for (let b = 0; b < B; b++) {
+    const s0 = Math.floor(b * step), s1 = Math.min(len, Math.floor((b + 1) * step));
+    let mn = 0, mx = 0;
+    for (let i = s0; i < s1; i++) {
+      const v = (L[i] + R[i]) * 0.5;
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+    pk[b * 2] = mn; pk[b * 2 + 1] = mx;
+  }
+  S.peaks = { B, data: pk };
+}
+
+function drawWave() {
+  const { w, h } = sizeCanvas();
+  g2d.clearRect(0, 0, w, h);
+  if (!S.pcmL) return;
+
+  const bg = g2d.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#080a11'); bg.addColorStop(1, '#0b0f18');
+  g2d.fillStyle = bg; g2d.fillRect(0, 0, w, h);
+
+  // 中线 & 网格
+  g2d.strokeStyle = 'rgba(80,95,130,.18)'; g2d.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const y = (h / 4) * i;
+    g2d.beginPath(); g2d.moveTo(0, y); g2d.lineTo(w, y); g2d.stroke();
+  }
+  g2d.strokeStyle = 'rgba(110,128,170,.32)';
+  g2d.beginPath(); g2d.moveTo(0, h / 2); g2d.lineTo(w, h / 2); g2d.stroke();
+
+  const [v0, v1] = S.view;
+  const span = Math.max(1e-6, v1 - v0);
+  const len = S.pcmL.length;
+  const sPerPx = (span * S.sr) / w;
+
+  // 选区背景
+  if (S.sel) {
+    const xa = ((S.sel[0] - v0) / span) * w;
+    const xb = ((S.sel[1] - v0) / span) * w;
+    g2d.fillStyle = 'rgba(53,224,200,.10)';
+    g2d.fillRect(Math.max(0, xa), 0, Math.min(w, xb) - Math.max(0, xa), h);
+    g2d.strokeStyle = 'rgba(53,224,200,.55)';
+    g2d.lineWidth = 1.5;
+    [xa, xb].forEach(x => {
+      if (x >= 0 && x <= w) { g2d.beginPath(); g2d.moveTo(x, 0); g2d.lineTo(x, h); g2d.stroke(); }
+    });
+  }
+
+  // 波形
+  const grad = g2d.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#4df0d8');
+  grad.addColorStop(.5, '#5be0c0');
+  grad.addColorStop(1, '#7c6cff');
+  g2d.fillStyle = grad;
+
+  const mid = h / 2;
+  const amp = (h / 2) * 0.94;
+
+  if (sPerPx > 24 && S.peaks) {
+    // 用峰值金字塔
+    const { B, data } = S.peaks;
+    const b0 = (v0 / duration()) * B;
+    const b1 = (v1 / duration()) * B;
+    const bw = (b1 - b0) / w;
+    for (let x = 0; x < w; x++) {
+      let i0 = Math.floor(b0 + x * bw);
+      let i1 = Math.ceil(b0 + (x + 1) * bw);
+      i0 = Math.max(0, Math.min(B - 1, i0));
+      i1 = Math.max(i0 + 1, Math.min(B, i1));
+      let mn = 0, mx = 0;
+      for (let b = i0; b < i1; b++) {
+        if (data[b * 2] < mn) mn = data[b * 2];
+        if (data[b * 2 + 1] > mx) mx = data[b * 2 + 1];
+      }
+      const y0 = mid - mx * amp, y1 = mid - mn * amp;
+      g2d.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+    }
+  } else {
+    for (let x = 0; x < w; x++) {
+      const t0 = v0 + (x / w) * span;
+      const t1 = v0 + ((x + 1) / w) * span;
+      let s0 = Math.floor(t0 * S.sr), s1 = Math.ceil(t1 * S.sr);
+      s0 = Math.max(0, Math.min(len - 1, s0));
+      s1 = Math.max(s0 + 1, Math.min(len, s1));
+      let mn = 0, mx = 0;
+      for (let i = s0; i < s1; i++) {
+        const v = (S.pcmL[i] + S.pcmR[i]) * 0.5;
+        if (v < mn) mn = v;
+        if (v > mx) mx = v;
+      }
+      const y0 = mid - mx * amp, y1 = mid - mn * amp;
+      g2d.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+    }
+  }
+
+  // 时间刻度
+  g2d.fillStyle = 'rgba(150,163,195,.55)';
+  g2d.font = '10px -apple-system,sans-serif';
+  const niceSpan = niceStep(span, w);
+  const first = Math.ceil(v0 / niceSpan) * niceSpan;
+  for (let t = first; t < v1; t += niceSpan) {
+    const x = ((t - v0) / span) * w;
+    g2d.fillRect(x, 0, 1, 5);
+    g2d.fillText(fmtTime(t), Math.min(x + 3, w - 34), 12);
+  }
+  ensurePlayhead();
+  positionPlayhead();
+}
+
+function niceStep(span, w) {
+  const target = span / Math.max(2, w / 90);
+  const cands = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+  for (const c of cands) if (c >= target) return c;
+  return 900;
+}
+
+function ensurePlayhead() {
+  if (phEl) return;
+  phEl = document.createElement('div');
+  phEl.style.cssText =
+    'position:absolute;top:0;width:2px;height:100%;background:#ff5c7a;' +
+    'box-shadow:0 0 10px rgba(255,92,122,.8);pointer-events:none;left:0;display:none';
+  canvas.parentNode.appendChild(phEl);
+}
+function positionPlayhead() {
+  if (!phEl || !S.pcmL) return;
+  const w = canvas.clientWidth || 1;
+  const [v0, v1] = S.view;
+  const span = Math.max(1e-6, v1 - v0);
+  const x = ((S.pos - v0) / span) * w;
+  if (x < -2 || x > w + 2) { phEl.style.display = 'none'; return; }
+  phEl.style.display = 'block';
+  phEl.style.left = x + 'px';
+}
+
+/* ---- 手势 */
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  if (!S.pcmL) return;
+  canvas.setPointerCapture(e.pointerId);
+  const r = canvas.getBoundingClientRect();
+  drag = { x0: e.clientX - r.left, t0: xToTime(e.clientX - r.left), moved: false };
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || !S.pcmL) return;
+  const r = canvas.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  if (!drag.moved && Math.abs(x - drag.x0) < 5) return;
+  drag.moved = true;
+  const t = xToTime(x);
+  S.sel = [Math.min(drag.t0, t), Math.max(drag.t0, t)];
+  drawWave();
+  updateSelInfo();
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null;
+  if (!moved && S.pcmL) {
+    const r = canvas.getBoundingClientRect();
+    seek(xToTime(e.clientX - r.left));
+  } else {
+    if (S.sel && S.sel[1] - S.sel[0] < 0.005) S.sel = null;
+    updateSelInfo();
+    drawWave();
+  }
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+
+function xToTime(x) {
+  const w = canvas.clientWidth || 1;
+  const [v0, v1] = S.view;
+  const t = v0 + (Math.max(0, Math.min(w, x)) / w) * (v1 - v0);
+  return Math.max(0, Math.min(duration(), t));
+}
+
+function seek(t) {
+  S.pos = Math.max(0, Math.min(duration(), t));
+  updateUI();
+  positionPlayhead();
+}
+
+/* ================================================================== 播放 */
+function makeBuffer() {
+  const ctx = AC();
+  const buf = ctx.createBuffer(2, S.pcmL.length, S.sr);
+  buf.copyToChannel(S.pcmL, 0);
+  buf.copyToChannel(S.pcmR, 1);
+  return buf;
+}
+
+function play(from) {
+  if (!S.pcmL) return;
+  const ctx = AC();
+  stopPlay(false);
+  if (from !== undefined) S.pos = from;
+  if (S.pos >= duration() - 0.02) S.pos = 0;
+  const src = ctx.createBufferSource();
+  src.buffer = makeBuffer();
+  src.loop = S.loop;
+  const g = ctx.createGain();
+  g.gain.value = 0.95;
+  src.connect(g).connect(ctx.destination);
+  src.onended = () => {
+    if (S.playing && !S.loop) {
+      S.playing = false;
+      S.pos = duration();
+      el('btnPlay').textContent = '▶';
+      updateUI(); positionPlayhead();
+    }
+  };
+  S.startAt = ctx.currentTime - S.pos;
+  S.startOffset = S.pos;
+  src.start(0, S.pos);
+  S.srcNode = src;
+  S.playing = true;
+  el('btnPlay').textContent = '❚❚';
+  tick();
+}
+
+function stopPlay(keepUI = true) {
+  if (S.srcNode) {
+    try { S.srcNode.onended = null; S.srcNode.stop(); S.srcNode.disconnect(); } catch (e) {}
+    S.srcNode = null;
+  }
+  S.playing = false;
+  if (keepUI) { el('btnPlay').textContent = '▶'; }
+  if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+}
+
+function tick() {
+  if (!S.playing) return;
+  const ctx = AC();
+  let pos = S.startOffset + (ctx.currentTime - S.startAt);
+  if (S.loop) {
+    pos = pos % Math.max(0.05, duration());
+  }
+  S.pos = Math.min(duration(), pos);
+  const v0 = S.view[0], v1 = S.view[1], span = v1 - v0;
+  if (span < duration() - 0.05 && (S.pos > v1 - span * 0.12 || S.pos < v0)) {
+    let a = S.pos - span * 0.5;
+    a = Math.max(0, Math.min(Math.max(0, duration() - span), a));
+    S.view = [a, a + span];
+    drawWave();
+  }
+  updateUI();
+  positionPlayhead();
+  S.raf = requestAnimationFrame(tick);
+}
+
+el('btnPlay').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  if (S.playing) { stopPlay(); } else { play(S.pos); }
+});
+
+el('btnLoop').addEventListener('click', () => {
+  S.loop = !S.loop;
+  el('btnLoop').classList.toggle('on', S.loop);
+  if (S.srcNode) S.srcNode.loop = S.loop;
+  toast(S.loop ? '循环播放 开' : '循环播放 关');
+});
+
+['btnZoomIn', 'btnZoomOut', 'btnZoomFit'].forEach(id => {
+  el(id).addEventListener('click', () => {
+    if (!S.pcmL) return;
+    const [v0, v1] = S.view;
+    const span = v1 - v0;
+    const center = S.sel ? (S.sel[0] + S.sel[1]) / 2 : S.pos || center0();
+    if (id === 'btnZoomFit') { S.view = [0, duration()]; }
+    else {
+      const k = id === 'btnZoomIn' ? 0.6 : 1 / 0.6;
+      let ns = Math.min(duration(), Math.max(0.02, span * k));
+      let a = center - ns / 2;
+      a = Math.max(0, Math.min(duration() - ns, a));
+      S.view = [a, a + ns];
+    }
+    drawWave();
+  });
+});
+function center0() { return duration() / 2; }
+
+function updateUI() {
+  el('timeNow').textContent = fmtTime(S.pos);
+  el('timeTotal').textContent = fmtTime(duration());
+  el('opUndo').disabled = S.hist.length === 0;
+}
+
+function updateSelInfo() {
+  const s = el('selInfo');
+  if (!S.sel) { s.textContent = '未选择片段（点「全选」或拖动波形）'; }
+  else {
+    const d = S.sel[1] - S.sel[0];
+    s.textContent = '选区 ' + fmtTime(S.sel[0]) + ' → ' + fmtTime(S.sel[1]) + '（' + d.toFixed(2) + 's）';
+  }
+  const hint = el('expHint');
+  if (hint) {
+    hint.textContent = S.sel
+      ? '注意：现在有选区，导出只会导出选中的 ' + (S.sel[1] - S.sel[0]).toFixed(2) + ' 秒'
+      : '导出整首（拖动波形选中一段时，只导出那一小段）';
+    hint.style.color = S.sel ? 'var(--warn)' : '';
+  }
+}
+
+el('btnSelAll').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  S.sel = [0, duration()];
+  updateSelInfo(); drawWave();
+});
+el('btnSelClear').addEventListener('click', () => {
+  S.sel = null; updateSelInfo(); drawWave();
+});
+
+/* ================================================================== 编辑核心 */
+function pushHist() {
+  S.redo.length = 0;
+  S.hist.push({ L: S.pcmL, R: S.pcmR, sel: S.sel ? S.sel.slice() : null, view: S.view.slice() });
+  const max = histMax();
+  while (S.hist.length > max) S.hist.shift();
+}
+
+function commit(newL, newR, msg) {
+  stopPlay();
+  S.pcmL = newL; S.pcmR = newR;
+  if (!S.sel) S.sel = null;
+  if (S.sel) {
+    const d = duration();
+    S.sel = [Math.min(S.sel[0], d), Math.min(S.sel[1], d)];
+    if (S.sel[1] - S.sel[0] < 0.004) S.sel = null;
+  }
+  if (S.view[1] > duration()) S.view = [0, duration()];
+  if (S.view[1] - S.view[0] < 0.02) S.view = [0, duration()];
+  S.pos = Math.min(S.pos, duration());
+  buildPeaks();
+  showEditor();
+  drawWave();
+  updateUI();
+  updateSelInfo();
+  S.dirty = true;
+  if (msg) toast(msg);
+}
+
+function selRange() {
+  if (!S.sel) return null;
+  let s = Math.max(0, Math.floor(S.sel[0] * S.sr));
+  let e = Math.min(S.pcmL.length, Math.ceil(S.sel[1] * S.sr));
+  if (e - s < 2) return null;
+  return [s, e];
+}
+function fullRange() { return [0, S.pcmL.length]; }
+function rangeOrAll() { return selRange() || fullRange(); }
+
+el('opTrim').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  const r = selRange();
+  if (!r) return toast('先拖一段选区', true);
+  pushHist();
+  commit(S.pcmL.slice(r[0], r[1]), S.pcmR.slice(r[0], r[1]), '已裁剪到选区');
+  S.sel = null; updateSelInfo(); drawWave();
+});
+
+el('opDelete').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  const r = selRange();
+  if (!r) return toast('先拖一段选区', true);
+  pushHist();
+  const L = new Float32Array(S.pcmL.length - (r[1] - r[0]));
+  const R = new Float32Array(L.length);
+  L.set(S.pcmL.subarray(0, r[0]), 0);
+  L.set(S.pcmL.subarray(r[1]), r[0]);
+  R.set(S.pcmR.subarray(0, r[0]), 0);
+  R.set(S.pcmR.subarray(r[1]), r[0]);
+  commit(L, R, '已删除选区');
+  S.sel = null; updateSelInfo(); drawWave();
+});
+
+el('opSilence').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  const r = rangeOrAll();
+  pushHist();
+  const L = S.pcmL.slice(), R = S.pcmR.slice();
+  L.fill(0, r[0], r[1]); R.fill(0, r[0], r[1]);
+  commit(L, R, '已静音');
+});
+
+el('opCopy').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  const r = selRange();
+  if (!r) return toast('先拖一段选区', true);
+  S.clip = { L: S.pcmL.slice(r[0], r[1]), R: S.pcmR.slice(r[0], r[1]) };
+  toast('已复制 ' + ((r[1] - r[0]) / S.sr).toFixed(2) + ' 秒');
+});
+
+el('opPaste').addEventListener('click', () => {
+  if (!S.pcmL || !S.clip) return toast('剪贴板是空的', true);
+  pushHist();
+  const at = S.sel ? Math.floor(S.sel[0] * S.sr) : Math.floor(S.pos * S.sr);
+  const ins = S.clip.L.length;
+  const delEnd = S.sel ? Math.min(S.pcmL.length, Math.floor(S.sel[1] * S.sr)) : at;
+  const L = new Float32Array(S.pcmL.length - (delEnd - at) + ins);
+  const R = new Float32Array(L.length);
+  L.set(S.pcmL.subarray(0, at), 0);
+  L.set(S.clip.L, at);
+  L.set(S.pcmL.subarray(delEnd), at + ins);
+  R.set(S.pcmR.subarray(0, at), 0);
+  R.set(S.clip.R, at);
+  R.set(S.pcmR.subarray(delEnd), at + ins);
+  S.sel = null;
+  commit(L, R, '已粘贴');
+});
+
+function fadeCurve(n, fadeIn) {
+  // 用指数曲线更接近听感
+  const arr = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i / Math.max(1, n - 1);
+    arr[i] = fadeIn ? Math.pow(x, 1.6) : Math.pow(1 - x, 1.6);
+  }
+  return arr;
+}
+
+el('opFadeIn').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  pushHist();
+  const r = rangeOrAll();
+  const L = S.pcmL.slice(), R = S.pcmR.slice();
+  const n = r[1] - r[0];
+  const c = fadeCurve(n, true);
+  for (let i = 0; i < n; i++) { L[r[0] + i] *= c[i]; R[r[0] + i] *= c[i]; }
+  commit(L, R, '已淡入');
+});
+
+el('opFadeOut').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  pushHist();
+  const r = rangeOrAll();
+  const L = S.pcmL.slice(), R = S.pcmR.slice();
+  const n = r[1] - r[0];
+  const c = fadeCurve(n, false);
+  for (let i = 0; i < n; i++) { L[r[0] + i] *= c[i]; R[r[0] + i] *= c[i]; }
+  commit(L, R, '已淡出');
+});
+
+el('opGain').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  const db = askNum('调整音量（dB，正数变响、负数变轻）', 3, -36, 36, 0.5);
+  if (db === null) return;
+  const k = Math.pow(10, db / 20);
+  pushHist();
+  const r = rangeOrAll();
+  const L = S.pcmL.slice(), R = S.pcmR.slice();
+  for (let i = r[0]; i < r[1]; i++) { L[i] *= k; R[i] *= k; }
+  commit(L, R, '音量 ' + (db > 0 ? '+' : '') + db + ' dB');
+});
+
+el('opNorm').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  const r = rangeOrAll();
+  let peak = 0;
+  for (let i = r[0]; i < r[1]; i++) {
+    const a = Math.abs(S.pcmL[i]), b = Math.abs(S.pcmR[i]);
+    if (a > peak) peak = a;
+    if (b > peak) peak = b;
+  }
+  if (peak < 1e-6) return toast('这段没有声音', true);
+  const k = 0.89 / peak;
+  pushHist();
+  const L = S.pcmL.slice(), R = S.pcmR.slice();
+  for (let i = r[0]; i < r[1]; i++) { L[i] *= k; R[i] *= k; }
+  commit(L, R, '已归一化（+ ' + (20 * Math.log10(k)).toFixed(1) + ' dB）');
+});
+
+el('opReverse').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  pushHist();
+  const r = rangeOrAll();
+  const L = S.pcmL.slice(), R = S.pcmR.slice();
+  const n = r[1] - r[0];
+  for (let i = 0; i < n; i++) {
+    L[r[0] + i] = S.pcmL[r[1] - 1 - i];
+    R[r[0] + i] = S.pcmR[r[1] - 1 - i];
+  }
+  commit(L, R, '已反向');
+});
+
+el('opSpeed').addEventListener('click', () => {
+  if (!S.pcmL) return;
+  const rate = askNum('变速倍率（0.5~2，注意：这里会连带改变音高）', 1.25, 0.25, 4, 0.05);
+  if (!rate || Math.abs(rate - 1) < 0.001) return;
+  pushHist();
+  const r = rangeOrAll();
+  const segLen = r[1] - r[0];
+  const newSeg = Math.max(2, Math.floor(segLen / rate));
+  const L = new Float32Array(S.pcmL.length - segLen + newSeg);
+  const R = new Float32Array(L.length);
+  L.set(S.pcmL.subarray(0, r[0]), 0);
+  R.set(S.pcmR.subarray(0, r[0]), 0);
+  for (let i = 0; i < newSeg; i++) {
+    const x = i * rate;
+    const i0 = Math.floor(x), i1 = Math.min(r[1] - 1, i0 + 1);
+    const fr = x - i0;
+    L[r[0] + i] = S.pcmL[r[0] + i0] * (1 - fr) + S.pcmL[r[0] + i1] * fr;
+    R[r[0] + i] = S.pcmR[r[0] + i0] * (1 - fr) + S.pcmR[r[0] + i1] * fr;
+  }
+  L.set(S.pcmL.subarray(r[1]), r[0] + newSeg);
+  R.set(S.pcmR.subarray(r[1]), r[0] + newSeg);
+  S.sel = null;
+  commit(L, R, '变速 ' + rate + 'x');
+});
+
+el('opUndo').addEventListener('click', () => {
+  const h = S.hist.pop();
+  if (!h) return toast('没有可撤销的操作', true);
+  stopPlay();
+  S.redo.push({ L: S.pcmL, R: S.pcmR, sel: S.sel ? S.sel.slice() : null, view: S.view.slice() });
+  S.pcmL = h.L; S.pcmR = h.R; S.sel = h.sel; S.view = h.view;
+  S.pos = Math.min(S.pos, duration());
+  buildPeaks(); showEditor(); drawWave(); updateUI(); updateSelInfo();
+  toast('已撤销');
+});
+
+el('opRedo').addEventListener('click', () => {
+  const r = S.redo.pop();
+  if (!r) return toast('没有可重做的操作', true);
+  stopPlay();
+  S.hist.push({ L: S.pcmL, R: S.pcmR, sel: S.sel ? S.sel.slice() : null, view: S.view.slice() });
+  S.pcmL = r.L; S.pcmR = r.R; S.sel = r.sel; S.view = r.view;
+  S.pos = Math.min(S.pos, duration());
+  buildPeaks(); showEditor(); drawWave(); updateUI(); updateSelInfo();
+  toast('已重做');
+});
+
+/* ================================================================== 导出 */
+function encodeWav(L, R, sr, bits) {
+  bits = bits || 16;
+  const ch = 2;
+  const bps = bits / 8;
+  const n = L.length;
+  const dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen);
+  const dv = new DataView(buf);
+  const wstr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+  wstr(0, 'RIFF'); dv.setUint32(4, 36 + dataLen, true); wstr(8, 'WAVE');
+  wstr(12, 'fmt '); dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true); dv.setUint16(22, ch, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * ch * bps, true);
+  dv.setUint16(32, ch * bps, true); dv.setUint16(34, bits, true);
+  wstr(36, 'data'); dv.setUint32(40, dataLen, true);
+  let off = 44;
+  const cl = v => Math.max(-1, Math.min(1, v));
+  for (let i = 0; i < n; i++) {
+    const l = cl(L[i]), r = cl(R[i]);
+    if (bits === 16) {
+      dv.setInt16(off, l < 0 ? l * 0x8000 : l * 0x7FFF, true); off += 2;
+      dv.setInt16(off, r < 0 ? r * 0x8000 : r * 0x7FFF, true); off += 2;
+    } else {
+      const s = 8388608;
+      let v = Math.round(l * (s - 1));
+      dv.setUint8(off, v & 255); dv.setUint8(off + 1, (v >> 8) & 255); dv.setUint8(off + 2, (v >> 16) & 255); off += 3;
+      v = Math.round(r * (s - 1));
+      dv.setUint8(off, v & 255); dv.setUint8(off + 1, (v >> 8) & 255); dv.setUint8(off + 2, (v >> 16) & 255); off += 3;
+    }
+  }
+  return buf;
+}
+
+function encodeMp3(L, R, sr, kbps) {
+  if (!window.lamejs) throw new Error('MP3 编码器没加载');
+  const enc = new lamejs.Mp3Encoder(2, sr, kbps);
+  const n = L.length;
+  const CH = 1152;
+  const parts = [];
+  const l16 = new Int16Array(CH), r16 = new Int16Array(CH);
+  for (let i = 0; i < n; i += CH) {
+    const m = Math.min(CH, n - i);
+    for (let j = 0; j < m; j++) {
+      const a = Math.max(-1, Math.min(1, L[i + j]));
+      const b = Math.max(-1, Math.min(1, R[i + j]));
+      l16[j] = a < 0 ? a * 32768 : a * 32767;
+      r16[j] = b < 0 ? b * 32768 : b * 32767;
+    }
+    const buf = enc.encodeBuffer(l16.subarray(0, m), r16.subarray(0, m));
+    if (buf.length > 0) parts.push(new Int8Array(buf));
+  }
+  const tail = enc.flush();
+  if (tail.length > 0) parts.push(new Int8Array(tail));
+  return new Blob(parts, { type: 'audio/mpeg' });
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+}
+
+async function renderWavBlob(L, R, sr, bits) {
+  const ab = encodeWav(L, R, sr, bits);
+  return new Blob([ab], { type: 'audio/wav' });
+}
+
+async function sendRender(blob, name, fmt, bitrate, rate, ch) {
+  const resp = await fetch('/api/render', {
+    method: 'POST',
+    headers: {
+      'X-Filename': encodeURIComponent(name),
+      'X-Format': fmt,
+      'X-Bitrate': String(bitrate),
+      'X-Samplerate': String(rate),
+      'X-Channels': String(ch)
+    },
+    body: blob
+  });
+  return await resp.json();
+}
+
+function resultBlock(node, r, label) {
+  if (!r || !r.ok) {
+    node.className = 'result error';
+    node.textContent = '失败：' + ((r && r.error) || '未知错误');
+    return;
+  }
+  node.className = 'result';
+  node.innerHTML = '';
+  const line = document.createElement('div');
+  line.className = 'fileline';
+  line.textContent = (label || '已保存：') + r.name;
+  node.appendChild(line);
+  const meta = document.createElement('div');
+  meta.textContent = '大小 ' + (r.size_h || hsize(r.size || 0)) +
+    (r.duration ? ' · 时长 ' + fmtTime(r.duration) : '') + ' · 存在 作品 页';
+  node.appendChild(meta);
+  const a1 = document.createElement('a');
+  a1.href = r.download || r.url; a1.textContent = '下载到手机';
+  a1.setAttribute('download', r.name || '');
+  node.appendChild(a1);
+  const a2 = document.createElement('a');
+  a2.href = r.url; a2.textContent = '在线试听'; a2.target = '_blank';
+  node.appendChild(a2);
+}
+
+el('btnExport').addEventListener('click', async () => {
+  if (!S.pcmL) return;
+  const fmt = el('expFormat').value;
+  const br = el('expBitrate').value;
+  const rate = +el('expRate').value;
+  const ch = +el('expCh').value;
+  const useSel = !!S.sel;
+  const r = useSel ? selRange() : null;
+  const L = useSel && r ? S.pcmL.slice(r[0], r[1]) : S.pcmL;
+  const R = useSel && r ? S.pcmR.slice(r[0], r[1]) : S.pcmR;
+  const bits = (fmt === 'wav' && (br === '24' || br === '32')) ? 24 : 16;
+
+  showOverlay('正在导出 ' + fmt.toUpperCase() + ' …');
+  try {
+    const base = (S.name || 'audio').replace(/\.[^.]+$/, '') || 'audio';
+    const name = base + (useSel ? '_片段' : '_导出') + '.' + fmt;
+
+    if (await probeMode()) {
+      // 纯前端：MP3 走 lamejs，其余一律 WAV
+      const canMp3 = fmt === 'mp3' && window.lamejs;
+      const blob = canMp3
+        ? encodeMp3(L, R, S.sr, Math.min(320, Math.max(96, parseInt(br, 10) || 192)))
+        : new Blob([encodeWav(L, R, S.sr, bits)], { type: 'audio/wav' });
+      const finalName = canMp3 ? name : name.replace(/\.[^.]+$/, '.wav');
+      downloadBlob(blob, finalName);
+      el('expResult').className = 'result';
+      el('expResult').innerHTML = '<div class="fileline">已生成 ' + finalName + '</div>' +
+        '<div>浏览器已下载到「下载」目录 · ' + hsize(blob.size) +
+        (canMp3 ? '' : ' · 网页版只出 WAV / MP3，要 FLAC / OGG / OPUS 请用 APK') + '</div>';
+      toast('已导出 ' + finalName);
+      hideOverlay();
+      return;
+    }
+
+    const blob = await renderWavBlob(L, R, S.sr, bits);
+    const res = await sendRender(blob, name, fmt, fmt === 'wav' ? bits : br, rate, ch);
+    resultBlock(el('expResult'), res, '已导出：');
+    if (res.ok) { toast('导出完成 · ' + res.name); autoSaveToMusic(res); }
+  } catch (e) {
+    el('expResult').className = 'result error';
+    el('expResult').textContent = '导出失败：' + (e.message || e);
+  } finally {
+    hideOverlay();
+  }
+});
+
+/* ================================================================== 提取页 */
+const EX = { rid: null, name: '', info: null };
+
+async function extractLoad(file) {
+  if (await probeMode()) {
+    showOverlay('正在解码 ' + file.name + ' …');
+    try {
+      const buf = await AC().decodeAudioData(await file.arrayBuffer());
+      adoptBuffer(buf, file.name);
+      $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'edit'));
+      $$('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-edit'));
+      toast('声音已经取出来了，去「剪辑」页导出');
+    } catch (e) {
+      toast('浏览器解不了这个格式，换 mp3 / wav / m4a，或者用 APK', true);
+    } finally {
+      hideOverlay();
+    }
+    return;
+  }
+  el('exDrop').hidden = true;
+  el('exPanel').hidden = false;
+  el('exName').textContent = file.name;
+  el('exInfo').textContent = '正在分析…';
+  showOverlay('读取 ' + file.name + ' …');
+  try {
+    const resp = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'X-Filename': encodeURIComponent(file.name) },
+      body: file
+    });
+    const info = await resp.json();
+    if (!info.ok) throw new Error(info.error || '分析失败');
+    fillExtract(info);
+    toast('分析完成，可以提取了');
+  } catch (e) {
+    el('exInfo').textContent = '失败：' + (e.message || e);
+    toast('分析失败：' + (e.message || e), true);
+  } finally {
+    hideOverlay();
+  }
+}
+
+/* 把一份媒体信息填进提取页 */
+function fillExtract(info) {
+  el('exDrop').hidden = true;
+  el('exPanel').hidden = false;
+  EX.rid = info.rid; EX.name = info.name; EX.info = info;
+  const a = info.audio || {};
+  const v = info.video;
+  el('exName').textContent = info.name || '—';
+  el('exInfo').textContent =
+    fmtTime(info.duration) + ' · ' + (a.codec || '?').split(' ')[0] + ' ' +
+    (a.sample_rate || '?') + 'Hz ' + (a.channels === 1 ? '单声道' : '立体声') +
+    (v ? ' · 含视频 ' + (v.codec || '').split(' ')[0] + ' ' + (v.size || '') : ' · 纯音频') +
+    ' · ' + hsize(info.size || 0);
+  el('exEnd').placeholder = fmtTime(info.duration);
+  $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'extract'));
+  $$('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-extract'));
+}
+
+el('btnExtract').addEventListener('click', async () => {
+  if (!EX.rid) return toast('先选一个文件', true);
+  const fmt = el('exFormat').value;
+  showOverlay('正在提取音频…');
+  try {
+    const body = {
+      ref: EX.rid,
+      name: EX.name.replace(/\.[^.]+$/, ''),
+      format: fmt,
+      bitrate: el('exBitrate').value,
+      samplerate: el('exRate').value,
+      channels: el('exCh').value
+    };
+    const s = el('exStart').value.trim();
+    const e = el('exEnd').value.trim();
+    if (s !== '') body.start = parseFloat(s);
+    if (e !== '') body.end = parseFloat(e);
+    const res = await fetch('/api/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(r => r.json());
+    resultBlock(el('exResult'), res, '提取完成：');
+    if (res.ok) {
+      toast('提取完成 · ' + res.name);
+      autoSaveToMusic(res);
+      EX.rid2 = null;
+    }
+  } catch (err) {
+    el('exResult').className = 'result error';
+    el('exResult').textContent = '提取失败：' + (err.message || err);
+  } finally {
+    hideOverlay();
+  }
+});
+
+/* ================================================================== 音序器 */
+const NOTES = { 'C': 0, 'C#': 1, 'D': 2, 'D#': 3, 'E': 4, 'F': 5, 'F#': 6, 'G': 7, 'G#': 8, 'A': 9, 'A#': 10, 'B': 11 };
+function noteFreq(name) {
+  const m = /^([A-G]#?)(-?\d)$/.exec(name);
+  if (!m) return 440;
+  const semi = NOTES[m[1]] + (parseInt(m[2], 10) + 1) * 12;
+  return 440 * Math.pow(2, (semi - 69) / 12);
+}
+
+const TRACK_DEFS = [
+  { id: 'kick', name: '底鼓', inst: 'kick', notes: null },
+  { id: 'snare', name: '军鼓', inst: 'snare', notes: null },
+  { id: 'hat', name: '踩镲', inst: 'hat', notes: null },
+  { id: 'clap', name: '拍手', inst: 'clap', notes: null },
+  { id: 'bass', name: '贝斯', inst: 'bass', notes: ['A1', 'B1', 'C2', 'D2', 'E2', 'F2', 'G2', 'A2'], def: 'A1' },
+  { id: 'chord', name: '和弦', inst: 'chord', notes: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4'], def: 'A3' },
+  { id: 'lead', name: '主旋', inst: 'lead', notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5'], def: 'A4' },
+  { id: 'pad', name: '铺底', inst: 'pad', notes: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'C4', 'E4'], def: 'C4' }
+];
+
+const DEFAULT_PAT = {
+  kick: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+  snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+  hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
+  clap: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+  bass: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+  chord: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  lead: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+  pad: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+};
+
+const MK = { tracks: [], playing: false, step: 0, nextTime: 0, timer: 0, noise: {} };
+
+function totalSteps() { return 16 * (parseInt(el('mkBars').value, 10) || 2); }
+
+function initSeq() {
+  if (MK.tracks.length) return;
+  MK.tracks = TRACK_DEFS.map(def => ({
+    def,
+    steps: new Array(256).fill(0),
+    note: def.def || null,
+    vol: def.inst === 'hat' ? 0.5 : 0.85
+  }));
+  // 默认节奏铺满整个长度
+  MK.tracks.forEach((t, i) => {
+    const pat = DEFAULT_PAT[t.def.id] || [];
+    for (let s = 0; s < 256; s++) t.steps[s] = pat.length ? pat[s % 16] : 0;
+  });
+  renderSeq();
+}
+
+let seqCells = [];
+
+function renderSeq() {
+  const box = el('mkGrid');
+  const total = totalSteps();
+  box.innerHTML = '';
+  seqCells = [];
+  const frag = document.createDocumentFragment();
+  MK.tracks.forEach((t, ti) => {
+    const row = document.createElement('div');
+    row.className = 'seqrow';
+
+    const nameBox = document.createElement('div');
+    nameBox.className = 'seqname';
+    const b = document.createElement('b');
+    b.textContent = t.def.name;
+    nameBox.appendChild(b);
+    if (t.def.notes) {
+      const sel = document.createElement('select');
+      t.def.notes.forEach(n => {
+        const o = document.createElement('option');
+        o.value = n; o.textContent = n;
+        if (n === t.note) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', () => { t.note = sel.value; });
+      nameBox.appendChild(sel);
+    }
+    row.appendChild(nameBox);
+
+    const steps = document.createElement('div');
+    steps.className = 'steps';
+    steps.style.gridTemplateColumns = 'repeat(' + total + ',minmax(0,1fr))';
+    for (let s = 0; s < total; s++) {
+      const b2 = document.createElement('button');
+      b2.className = 'step' + ((s % 4 === 0) ? ' beat' : '') + (t.steps[s] ? ' on' : '');
+      b2.dataset.t = ti; b2.dataset.s = s;
+      if (!seqCells[s]) seqCells[s] = [];
+      seqCells[s].push(b2);
+      steps.appendChild(b2);
+    }
+    row.appendChild(steps);
+    frag.appendChild(row);
+  });
+  box.appendChild(frag);
+}
+
+/* 音序器点击：事件委托，256 个格子只挂一个监听 */
+el('mkGrid').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.step');
+  if (!b) return;
+  const ti = +b.dataset.t, si = +b.dataset.s;
+  const t = MK.tracks[ti];
+  if (!t) return;
+  t.steps[si] = t.steps[si] ? 0 : 1;
+  b.classList.toggle('on', !!t.steps[si]);
+  if (t.steps[si]) previewStep(t);
+});
+
+function getNoise(ac) {
+  const key = ac.__id || (ac.__id = Math.random().toString(36).slice(2));
+  if (MK.noise[key]) return MK.noise[key];
+  const len = Math.floor(ac.sampleRate * 1.2);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  MK.noise[key] = buf;
+  return buf;
+}
+
+function envGain(ac, t, peak, attack, decay, sustain, dur) {
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attack);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * sustain), t + attack + decay);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack + decay + 0.02, dur));
+  return g;
+}
+
+function triggerInst(ac, dest, inst, freq, t, vol) {
+  const spb = 60 / (+el('mkBpm').value || 100) / 4;
+  const nz = () => {
+    const n = ac.createBufferSource();
+    n.buffer = getNoise(ac);
+    n.loop = true;
+    return n;
+  };
+
+  if (inst === 'kick') {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(46, t + 0.12);
+    o.frequency.exponentialRampToValueAtTime(30, t + 0.28);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1.0 * vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.34);
+    o.connect(g).connect(dest);
+    o.start(t); o.stop(t + 0.4);
+    return;
+  }
+  if (inst === 'snare') {
+    const n = nz(), g = ac.createGain(), f = ac.createBiquadFilter(), hp = ac.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
+    hp.type = 'highpass'; hp.frequency.value = 400;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.7 * vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.19);
+    n.connect(f).connect(hp).connect(g).connect(dest);
+    n.start(t); n.stop(t + 0.25);
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(190, t);
+    og.gain.setValueAtTime(0.001, t);
+    og.gain.exponentialRampToValueAtTime(0.35 * vol, t + 0.004);
+    og.gain.exponentialRampToValueAtTime(0.0005, t + 0.11);
+    o.connect(og).connect(dest); o.start(t); o.stop(t + 0.15);
+    return;
+  }
+  if (inst === 'hat') {
+    const n = nz(), g = ac.createGain(), hp = ac.createBiquadFilter(), bp = ac.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 7000;
+    bp.type = 'peaking'; bp.frequency.value = 10000; bp.gain.value = 6; bp.Q.value = 1;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.38 * vol, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.055);
+    n.connect(hp).connect(bp).connect(g).connect(dest);
+    n.start(t); n.stop(t + 0.09);
+    return;
+  }
+  if (inst === 'clap') {
+    const n = nz(), g = ac.createGain(), f = ac.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.4;
+    g.gain.setValueAtTime(0.0001, t);
+    for (let k = 0; k < 3; k++) {
+      const tt = t + k * 0.011;
+      g.gain.exponentialRampToValueAtTime(0.55 * vol, tt + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.05, tt + 0.010);
+    }
+    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.22);
+    n.connect(f).connect(g).connect(dest);
+    n.start(t); n.stop(t + 0.26);
+    return;
+  }
+
+  // 旋律类
+  const f0 = noteFreq(freq || 'A4');
+  const dur = spb * 1.6;
+  if (inst === 'bass') {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.value = f0;
+    o2.type = 'sine'; o2.frequency.value = f0;
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t);
+    lp.frequency.exponentialRampToValueAtTime(260, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.55 * vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(lp); o2.connect(lp); lp.connect(g).connect(dest);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+    return;
+  }
+  if (inst === 'chord') {
+    [0, 4, 7].forEach((semi, i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = i === 0 ? 'triangle' : 'sine';
+      o.frequency.value = f0 * Math.pow(2, semi / 12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.20 * vol, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.12 * vol, t + 0.2);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + spb * 3.6);
+      o.connect(g).connect(dest);
+      o.start(t); o.stop(t + spb * 3.7);
+    });
+    return;
+  }
+  if (inst === 'pad') {
+    [0, 7, 12].forEach(semi => {
+      const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+      o.type = 'sawtooth';
+      o.frequency.value = f0 * Math.pow(2, semi / 12);
+      o.detune.value = (Math.random() - 0.5) * 14;
+      lp.type = 'lowpass'; lp.frequency.value = 1800;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.10 * vol, t + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + spb * 8);
+      o.connect(lp).connect(g).connect(dest);
+      o.start(t); o.stop(t + spb * 8.2);
+    });
+    return;
+  }
+  // lead
+  const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+  o.type = 'square';
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.setValueAtTime(f0 * 0.985, t + 0.001);
+  o.frequency.exponentialRampToValueAtTime(f0, t + 0.02);
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(4200, t);
+  lp.frequency.exponentialRampToValueAtTime(1400, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.26 * vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(lp).connect(g).connect(dest);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+function previewStep(track) {
+  const ac = AC();
+  const g = ac.createGain();
+  g.gain.value = 0.9;
+  g.connect(ac.destination);
+  triggerInst(ac, g, track.def.inst, track.note, ac.currentTime + 0.01, 0.9);
+}
+
+function playStepAt(ac, dest, stepIdx, t, vol) {
+  const total = totalSteps();
+  const s = stepIdx % total;
+  MK.tracks.forEach(tr => {
+    if (tr.steps[s]) triggerInst(ac, dest, tr.def.inst, tr.note, t, tr.vol * vol);
+  });
+}
+
+function seqTick() {
+  const ac = AC();
+  const spb = 60 / (+el('mkBpm').value || 100) / 4;
+  while (MK.nextTime < ac.currentTime + 0.15) {
+    const t = MK.nextTime;
+    playStepAt(ac, MK.bus, MK.step, t, +el('mkVol').value);
+    const s = MK.step;
+    const delay = Math.max(0, (t - ac.currentTime) * 1000);
+    setTimeout(() => highlightStep(s), delay);
+    MK.step = (MK.step + 1) % totalSteps();
+    MK.nextTime += spb;
+  }
+}
+
+let lastHl = -1;
+function highlightStep(s) {
+  if (lastHl >= 0 && seqCells[lastHl]) {
+    const prev = seqCells[lastHl];
+    for (let i = 0; i < prev.length; i++) prev[i].classList.remove('playing');
+  }
+  if (seqCells[s]) {
+    const cur = seqCells[s];
+    for (let i = 0; i < cur.length; i++) cur[i].classList.add('playing');
+  }
+  lastHl = s;
+}
+
+function startSeq() {
+  const ac = AC();
+  if (!MK.bus) {
+    MK.bus = ac.createGain();
+    MK.bus.connect(ac.destination);
+  }
+  MK.bus.gain.value = 1;
+  MK.playing = true;
+  MK.step = 0;
+  MK.nextTime = ac.currentTime + 0.08;
+  MK.timer = setInterval(seqTick, 40);
+  el('btnMkPlay').textContent = '❚❚ 暂停';
+}
+function stopSeq() {
+  MK.playing = false;
+  clearInterval(MK.timer); MK.timer = 0;
+  el('btnMkPlay').textContent = '▶ 播放';
+  el('mkGrid').querySelectorAll('.step.playing').forEach(b => b.classList.remove('playing'));
+}
+
+el('btnMkPlay').addEventListener('click', () => {
+  if (MK.playing) stopSeq(); else { initSeq(); startSeq(); }
+});
+el('btnMkStop').addEventListener('click', stopSeq);
+el('btnMkClear').addEventListener('click', () => {
+  MK.tracks.forEach(t => t.steps.fill(0));
+  renderSeq();
+  toast('已清空');
+});
+['mkBars'].forEach(id => el(id).addEventListener('change', () => { if (MK.tracks.length) renderSeq(); }));
+
+async function exportSong() {
+  initSeq();
+  const bpm = +el('mkBpm').value || 100;
+  const bars = parseInt(el('mkBars').value, 10) || 2;
+  const total = 16 * bars;
+  const spb = 60 / bpm / 4;
+  const dur = total * spb + 2.0;
+  const sr = 44100;
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const oac = new OAC(2, Math.ceil(sr * dur), sr);
+  const bus = oac.createGain();
+  bus.gain.value = +el('mkVol').value;
+  bus.connect(oac.destination);
+  for (let i = 0; i < total; i++) playStepAt(oac, bus, i, i * spb + 0.05, 1);
+  const rendered = await oac.startRendering();
+
+  const L = rendered.getChannelData(0);
+  const R = rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : L;
+  // 峰值归一
+  let peak = 0;
+  for (let i = 0; i < L.length; i++) {
+    const a = Math.abs(L[i]), b = Math.abs(R[i]);
+    if (a > peak) peak = a; if (b > peak) peak = b;
+  }
+  const k = peak > 0.001 ? 0.92 / peak : 1;
+  const LL = new Float32Array(L.length), RR = new Float32Array(R.length);
+  for (let i = 0; i < L.length; i++) { LL[i] = L[i] * k; RR[i] = R[i] * k; }
+
+  return { LL, RR, sr, dur };
+}
+
+el('btnMkExport').addEventListener('click', async () => {
+  showOverlay('正在渲染你的曲子…');
+  try {
+    const { LL, RR, sr } = await exportSong();
+    const fmt = el('mkFormat').value;
+    const blob = await renderWavBlob(LL, RR, sr, 16);
+    const base = (el('mkName').value || '我的作品').trim() || '我的作品';
+    const res = await sendRender(blob, base + '.' + fmt, fmt, '256', 44100, 2);
+    resultBlock(el('mkResult'), res, '成品：');
+    if (res.ok) { toast('曲子做好了 · ' + res.name); autoSaveToMusic(res); }
+  } catch (e) {
+    el('mkResult').className = 'result error';
+    el('mkResult').textContent = '渲染失败：' + (e.message || e);
+  } finally {
+    hideOverlay();
+  }
+});
+
+/* ================================================================== 工具页 */
+function fillToolSources() {
+  const sel = el('tlSource');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  if (S.rid) {
+    const o = document.createElement('option');
+    o.value = S.rid;
+    o.textContent = '当前剪辑 · ' + (S.name || '未命名');
+    sel.appendChild(o);
+  }
+  fetch('/api/library').then(r => r.json()).then(d => {
+    (d.items || []).forEach(it => {
+      const o = document.createElement('option');
+      o.value = it.name;
+      o.textContent = '作品 · ' + it.name;
+      sel.appendChild(o);
+    });
+    if (!sel.options.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = '（先去剪辑页载入一个音频）';
+      sel.appendChild(o);
+    }
+    if (prev) { for (const o of sel.options) if (o.value === prev) sel.selected = true; }
+  }).catch(() => {});
+}
+
+function readFx() {
+  const ops = [];
+  const on = name => {
+    const cb = document.querySelector('input[data-fx="' + name + '"]');
+    return cb && cb.checked;
+  };
+  const val = p => parseFloat(document.querySelector('input[data-p="' + p + '"]').value);
+
+  if (on('gain')) ops.push({ type: 'gain', db: val('gaindb') });
+  if (on('speed')) ops.push({ type: 'speed', rate: val('speed') });
+  if (on('pitch')) ops.push({ type: 'pitch', semitones: val('pitch') });
+  if (on('denoise')) ops.push({ type: 'denoise', nf: val('nf') });
+  if (on('reverb')) ops.push({ type: 'reverb', mix: val('mix') });
+  if (on('lowcut')) ops.push({ type: 'lowcut', hz: val('lowhz') });
+  if (on('highcut')) ops.push({ type: 'highcut', hz: val('highhz') });
+  if (on('compress')) ops.push({ type: 'compress', ratio: val('cratio') });
+  if (on('normalize')) ops.push({ type: 'normalize' });
+  if (on('silence_trim')) ops.push({ type: 'silence_trim' });
+  if (on('mono')) ops.push({ type: 'mono' });
+  return ops;
+}
+
+/* 参数值显示 */
+document.querySelectorAll('input[data-p]').forEach(inp => {
+  const key = inp.dataset.p;
+  const out = document.querySelector('[data-v="' + key + '"]');
+  const suffix = {
+    gaindb: ' dB', speed: 'x', pitch: ' 半音', nf: '', mix: '', lowhz: ' Hz',
+    highhz: ' Hz', cratio: ''
+  }[key] || '';
+  const upd = () => {
+    if (!out) return;
+    let v = parseFloat(inp.value);
+    out.textContent = (key === 'speed' || key === 'cratio' ? v.toFixed(2) : v) + suffix;
+  };
+  inp.addEventListener('input', upd);
+  upd();
+});
+
+el('tlRefresh').addEventListener('click', fillToolSources);
+
+el('btnApply').addEventListener('click', async () => {
+  const ref = el('tlSource').value;
+  if (!ref) return toast('先选一个处理对象', true);
+  const ops = readFx();
+  if (!ops.length) return toast('至少勾一个效果', true);
+  const fmt = el('tlFormat').value;
+  showOverlay('正在处理（ffmpeg）…');
+  try {
+    const res = await fetch('/api/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ref, ops, format: fmt, bitrate: '256',
+        samplerate: el('tlRate').value, channels: '2',
+        name: (S.rid === ref ? S.name : ref).replace(/\.[^.]+$/, '')
+      })
+    }).then(r => r.json());
+    resultBlock(el('tlResult'), res, '处理完成：');
+    if (res.ok) { toast('处理完成'); loadLibrary(); }
+  } catch (e) {
+    el('tlResult').className = 'result error';
+    el('tlResult').textContent = '失败：' + (e.message || e);
+  } finally {
+    hideOverlay();
+  }
+});
+
+el('btnTrim').addEventListener('click', async () => {
+  const ref = el('tlSource').value;
+  if (!ref) return toast('先选一个处理对象', true);
+  const start = parseFloat(el('tlStart').value) || 0;
+  const endV = el('tlEnd').value.trim();
+  const fmt = el('tlFormat').value;
+  showOverlay('正在剪切…');
+  try {
+    const res = await fetch('/api/trim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ref, start, end: endV === '' ? null : parseFloat(endV), format: fmt,
+        bitrate: '256', samplerate: el('tlRate').value, channels: '2',
+        name: (S.rid === ref ? S.name : ref).replace(/\.[^.]+$/, '')
+      })
+    }).then(r => r.json());
+    resultBlock(el('tlResult'), res, '剪切完成：');
+    if (res.ok) { toast('剪切完成'); loadLibrary(); }
+  } catch (e) {
+    el('tlResult').className = 'result error';
+    el('tlResult').textContent = '失败：' + (e.message || e);
+  } finally {
+    hideOverlay();
+  }
+});
+
+/* ================================================================== 作品库 */
+let libAudio = null;
+let libPlaying = '';
+
+async function loadLibrary() {
+  const box = el('libList');
+  if (await probeMode()) {
+    box.innerHTML = '<div class="libempty">网页版不存作品<br>导出的文件直接进手机「下载」目录<br><br>想要作品库和全套格式，装 APK</div>';
+    return;
+  }
+  try {
+    const d = await fetch('/api/library').then(r => r.json());
+    const items = d.items || [];
+    if (!items.length) {
+      box.innerHTML = '<div class="libempty">还没有导出过文件<br>去剪辑 / 提取 / 创作页做一个吧</div>';
+      return;
+    }
+    box.innerHTML = '';
+    items.forEach(it => {
+      const div = document.createElement('div');
+      div.className = 'libitem';
+      const top = document.createElement('div');
+      top.className = 'libtop';
+      const tag = document.createElement('span');
+      tag.className = 'libtag'; tag.textContent = it.ext || '?';
+      const nm = document.createElement('div');
+      nm.className = 'libname';
+      nm.textContent = it.name;
+      top.appendChild(tag); top.appendChild(nm);
+      div.appendChild(top);
+      const sub = document.createElement('div');
+      sub.className = 'libsub';
+      sub.textContent = it.size_h + ' · ' + it.time;
+      div.appendChild(sub);
+
+      const acts = document.createElement('div');
+      acts.className = 'liba';
+      const bplay = document.createElement('button');
+      bplay.textContent = '▶ 试听';
+      bplay.addEventListener('click', () => {
+        if (!libAudio) { libAudio = new Audio(); libAudio.addEventListener('ended', () => { libPlaying = ''; updateLibLabels(); }); }
+        if (libPlaying === it.name) { libAudio.pause(); libPlaying = ''; }
+        else {
+          libAudio.src = it.url;
+          libAudio.play().catch(() => toast('浏览器不允许播放', true));
+          libPlaying = it.name;
+        }
+        updateLibLabels();
+      });
+      bplay.dataset.name = it.name;
+      const dl = document.createElement('a');
+      dl.href = '/download/' + encodeURIComponent(it.name);
+      dl.textContent = '下载';
+      dl.className = 'prim';
+      dl.setAttribute('download', it.name);
+      const del = document.createElement('button');
+      del.textContent = '删除';
+      del.addEventListener('click', async () => {
+        if (!confirm('删除 ' + it.name + ' ？')) return;
+        await fetch('/api/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: it.name })
+        });
+        toast('已删除');
+        loadLibrary();
+      });
+      acts.appendChild(bplay); acts.appendChild(dl); acts.appendChild(del);
+      div.appendChild(acts);
+      box.appendChild(div);
+    });
+    updateLibLabels();
+  } catch (e) {
+    box.innerHTML = '<div class="libempty">读取失败：' + (e.message || e) + '</div>';
+  }
+}
+function updateLibLabels() {
+  el('libList').querySelectorAll('button[data-name]').forEach(b => {
+    b.textContent = (b.dataset.name === libPlaying) ? '❚❚ 暂停' : '▶ 试听';
+  });
+}
+el('btnLibRefresh').addEventListener('click', loadLibrary);
+
+/* ================================================================== 启动 */
+window.addEventListener('resize', () => {
+  if (S.pcmL) drawWave();
+});
+window.addEventListener('orientationchange', () => setTimeout(() => { if (S.pcmL) drawWave(); }, 260));
+
+(async function boot() {
+  initSeq();
+  updateSelInfo();
+  updateUI();
+  const offline = await probeMode();
+  if (!offline) {
+    try {
+      const d = await (await fetch('/api/health')).json();
+      if (d.ok) setStatus('ffmpeg 就绪 · ' + String(d.version || '').slice(0, 12));
+      else setStatus('ffmpeg 不可用');
+    } catch (e) {
+      setStatus('后端未连接');
+    }
+  }
+})();
+
+// 便于调试
+window.__S = S;

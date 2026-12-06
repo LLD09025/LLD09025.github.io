@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>声波工坊 · AudioLab</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo"><i></i>声波工坊</div>
+  <div class="status" id="status">就绪</div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="edit"><span>✂</span>剪辑</button>
+  <button class="tab" data-tab="extract"><span>🎬</span>提取</button>
+  <button class="tab" data-tab="make"><span>🎹</span>创作</button>
+  <button class="tab" data-tab="tools"><span>🎛</span>工具</button>
+  <button class="tab" data-tab="lib"><span>📁</span>作品</button>
+</nav>
+
+<main>
+
+<!-- ==================== 剪辑 ==================== -->
+<section class="pane active" id="tab-edit">
+  <div class="drop empty" id="editEmpty">
+    <div class="bigicon">🎧</div>
+    <h2>把音频拖进来，或者点下面</h2>
+    <p>支持 mp3 / wav / flac / m4a / aac / ogg / opus，视频也能直接丢进来提取声音</p>
+    <button class="btn primary lg" id="btnPick">选择音频或视频</button>
+    <button class="btn ghost lg" id="btnDemo" style="margin-top:10px">🎧 先听个示例</button>
+    <input type="file" id="fileInput" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.wma,.mp4,.mkv,.mov,.avi" hidden>
+  </div>
+
+  <div id="editPanel" hidden>
+    <div class="card clipbar">
+      <div class="clipmeta">
+        <b id="clipName">—</b>
+        <span id="clipInfo"></span>
+      </div>
+      <button class="btn ghost sm" id="btnAppend">＋追加</button>
+      <button class="btn ghost sm" id="btnChangeFile">换文件</button>
+    </div>
+
+    <div class="wavebox">
+      <canvas id="waveCanvas"></canvas>
+      <div class="wavehint" id="waveHint">左右拖动 = 选择片段 · 点一下 = 定位</div>
+    </div>
+
+    <div class="transport">
+      <button class="btn icon" id="btnPlay" title="播放">▶</button>
+      <div class="timewrap">
+        <span class="tnow" id="timeNow">0:00.00</span>
+        <span class="tsep">/</span>
+        <span class="ttot" id="timeTotal">0:00.00</span>
+      </div>
+      <button class="btn icon ghost" id="btnLoop" title="循环">🔁</button>
+      <span class="zoomgrp">
+        <button class="btn icon ghost" id="btnZoomOut">－</button>
+        <button class="btn icon ghost" id="btnZoomIn">＋</button>
+        <button class="btn icon ghost" id="btnZoomFit">⤢</button>
+      </span>
+    </div>
+
+    <div class="selbar">
+      <span id="selInfo">未选择片段</span>
+      <span class="selbtns">
+        <button class="btn ghost xs" id="btnSelAll">全选</button>
+        <button class="btn ghost xs" id="btnSelClear">取消</button>
+      </span>
+    </div>
+
+    <div class="grid ops">
+      <button class="op" id="opTrim"><i>✂</i>裁剪到选区</button>
+      <button class="op" id="opDelete"><i>🗑</i>删除选区</button>
+      <button class="op" id="opSilence"><i>🔇</i>选区静音</button>
+      <button class="op" id="opCopy"><i>📄</i>复制选区</button>
+      <button class="op" id="opPaste"><i>📋</i>粘贴</button>
+      <button class="op" id="opFadeIn"><i>◥</i>淡入</button>
+      <button class="op" id="opFadeOut"><i>◤</i>淡出</button>
+      <button class="op" id="opGain"><i>🔊</i>音量</button>
+      <button class="op" id="opNorm"><i>📊</i>响度归一</button>
+      <button class="op" id="opReverse"><i>⇄</i>反向</button>
+      <button class="op" id="opSpeed"><i>⏩</i>变速</button>
+      <button class="op" id="opUndo"><i>↶</i>撤销</button>
+      <button class="op" id="opRedo"><i>↷</i>重做</button>
+    </div>
+
+    <div class="card">
+      <h3>导出</h3>
+      <div class="row">
+        <label>格式
+          <select id="expFormat">
+            <option value="mp3">MP3</option>
+            <option value="m4a">M4A (AAC)</option>
+            <option value="wav">WAV</option>
+            <option value="flac">FLAC 无损</option>
+            <option value="ogg">OGG</option>
+            <option value="opus">OPUS</option>
+            <option value="aac">AAC</option>
+          </select>
+        </label>
+        <label>码率
+          <select id="expBitrate">
+            <option value="320">320k</option>
+            <option value="256">256k</option>
+            <option value="192" selected>192k</option>
+            <option value="128">128k</option>
+            <option value="16">16bit(WAV)</option>
+            <option value="24">24bit(WAV)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>采样率
+          <select id="expRate">
+            <option value="44100" selected>44100</option>
+            <option value="48000">48000</option>
+            <option value="22050">22050</option>
+            <option value="96000">96000</option>
+          </select>
+        </label>
+        <label>声道
+          <select id="expCh">
+            <option value="2" selected>立体声</option>
+            <option value="1">单声道</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="expHint">导出整首（拖动波形选中一段时，只导出那一小段）</p>
+      <button class="btn primary block" id="btnExport">导出并保存</button>
+      <div class="result" id="expResult"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 提取 ==================== -->
+<section class="pane" id="tab-extract">
+  <div class="drop" id="exDrop">
+    <div class="bigicon">🎬</div>
+    <h2>从视频 / 音频里抽出声音</h2>
+    <p>选一个视频或音乐文件，挑好格式直接导出，原文件不动</p>
+    <button class="btn primary lg" id="exPick">选择文件</button>
+    <input type="file" id="exFileInput" accept="audio/*,video/*,.mp4,.mkv,.mov,.avi,.flv,.ts,.webm,.mp3,.wav,.flac,.m4a" hidden>
+  </div>
+
+  <div id="exPanel" hidden>
+    <div class="card clipbar">
+      <div class="clipmeta"><b id="exName">—</b><span id="exInfo"></span></div>
+      <button class="btn ghost sm" id="exChangeFile">换文件</button>
+    </div>
+    <div class="card">
+      <h3>输出设置</h3>
+      <div class="row">
+        <label>格式
+          <select id="exFormat">
+            <option value="mp3">MP3</option>
+            <option value="m4a">M4A</option>
+            <option value="wav">WAV</option>
+            <option value="flac">FLAC</option>
+            <option value="ogg">OGG</option>
+            <option value="opus">OPUS</option>
+            <option value="aac">AAC</option>
+          </select>
+        </label>
+        <label>码率
+          <select id="exBitrate">
+            <option value="320">320k</option>
+            <option value="256">256k</option>
+            <option value="192" selected>192k</option>
+            <option value="128">128k</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>采样率
+          <select id="exRate">
+            <option value="44100" selected>44100</option>
+            <option value="48000">48000</option>
+            <option value="22050">22050</option>
+          </select>
+        </label>
+        <label>声道
+          <select id="exCh">
+            <option value="2" selected>立体声</option>
+            <option value="1">单声道</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>起点(秒)<input type="number" id="exStart" placeholder="0" step="0.1" min="0"></label>
+        <label>终点(秒)<input type="number" id="exEnd" placeholder="全程" step="0.1" min="0"></label>
+      </div>
+      <button class="btn primary block" id="btnExtract">提取音频</button>
+      <div class="result" id="exResult"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 创作 ==================== -->
+<section class="pane" id="tab-make">
+  <div class="card">
+    <div class="row tight">
+      <label>BPM<input type="number" id="mkBpm" value="100" min="40" max="220"></label>
+      <label>小节
+        <select id="mkBars">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="4">4</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+      <label>音量<input type="range" id="mkVol" min="0" max="1" step="0.01" value="0.85"></label>
+    </div>
+    <div class="row tight">
+      <button class="btn primary" id="btnMkPlay">▶ 播放</button>
+      <button class="btn ghost" id="btnMkStop">■ 停</button>
+      <button class="btn ghost" id="btnMkClear">清空</button>
+      <button class="btn" id="btnMkExport">导出成品</button>
+    </div>
+  </div>
+
+  <div class="seqwrap" id="mkGrid"></div>
+
+  <div class="card">
+    <h3>导出</h3>
+    <div class="row">
+      <label>格式
+        <select id="mkFormat">
+          <option value="mp3">MP3</option>
+          <option value="wav">WAV</option>
+          <option value="flac">FLAC</option>
+          <option value="m4a">M4A</option>
+          <option value="ogg">OGG</option>
+        </select>
+      </label>
+      <label>文件名<input type="text" id="mkName" value="我的作品"></label>
+    </div>
+    <div class="result" id="mkResult"></div>
+  </div>
+</section>
+
+<!-- ==================== 工具 ==================== -->
+<section class="pane" id="tab-tools">
+  <div class="card">
+    <h3>处理对象</h3>
+    <div class="row">
+      <select id="tlSource" class="grow"></select>
+      <button class="btn ghost sm" id="tlRefresh">刷新</button>
+    </div>
+    <p class="hint">可以选当前剪辑里的音频，也可以选作品库里的文件。全套滤镜走 ffmpeg，不损原文件。</p>
+  </div>
+
+  <div class="card">
+    <h3>效果与调整</h3>
+    <div class="fx">
+      <label class="fxrow"><input type="checkbox" data-fx="gain"> 音量 <input type="range" data-p="gaindb" min="-24" max="24" step="0.5" value="0"><span class="val" data-v="gaindb">0 dB</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="speed"> 变速(保音高) <input type="range" data-p="speed" min="0.5" max="2" step="0.01" value="1"><span class="val" data-v="speed">1.00x</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="pitch"> 变调 <input type="range" data-p="pitch" min="-12" max="12" step="0.5" value="0"><span class="val" data-v="pitch">0 半音</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="denoise"> 降噪 <input type="range" data-p="nf" min="-60" max="-10" step="1" value="-25"><span class="val" data-v="nf">-25</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="reverb"> 混响 <input type="range" data-p="mix" min="0" max="1" step="0.05" value="0.35"><span class="val" data-v="mix">0.35</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="lowcut"> 低切 <input type="range" data-p="lowhz" min="20" max="400" step="5" value="80"><span class="val" data-v="lowhz">80 Hz</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="highcut"> 高切 <input type="range" data-p="highhz" min="2000" max="20000" step="100" value="12000"><span class="val" data-v="highhz">12000 Hz</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="compress"> 压缩 <input type="range" data-p="cratio" min="1.5" max="10" step="0.5" value="4"><span class="val" data-v="cratio">4.0</span></label>
+      <label class="fxrow"><input type="checkbox" data-fx="normalize"> 响度标准化 (EBU R128)</label>
+      <label class="fxrow"><input type="checkbox" data-fx="silence_trim"> 去掉首尾静音</label>
+      <label class="fxrow"><input type="checkbox" data-fx="mono"> 转单声道</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>精确剪切</h3>
+    <div class="row">
+      <label>起点(秒)<input type="number" id="tlStart" value="0" step="0.1" min="0"></label>
+      <label>终点(秒)<input type="number" id="tlEnd" placeholder="到结尾" step="0.1" min="0"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>输出</h3>
+    <div class="row">
+      <label>格式
+        <select id="tlFormat">
+          <option value="mp3">MP3</option>
+          <option value="wav">WAV</option>
+          <option value="flac">FLAC</option>
+          <option value="m4a">M4A</option>
+          <option value="ogg">OGG</option>
+          <option value="opus">OPUS</option>
+        </select>
+      </label>
+      <label>采样率
+        <select id="tlRate">
+          <option value="44100" selected>44100</option>
+          <option value="48000">48000</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <button class="btn primary grow" id="btnApply">套用效果</button>
+      <button class="btn ghost grow" id="btnTrim">按时间剪切</button>
+    </div>
+    <div class="result" id="tlResult"></div>
+  </div>
+</section>
+
+<!-- ==================== 作品 ==================== -->
+<section class="pane" id="tab-lib">
+  <div class="card row tight">
+    <b class="grow">导出的文件都在这里</b>
+    <button class="btn ghost sm" id="btnLibRefresh">刷新</button>
+  </div>
+  <div id="libList" class="liblist"></div>
+</section>
+
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="spinner"></div>
+  <div class="ovtext" id="overlayText">处理中…</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="lame.min.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

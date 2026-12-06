@@ -312,38 +312,55 @@ export class BattleRenderer {
     // 视野：竖屏按高度铺满，镜头跟着自己
     const me = snap.players.find(p => p.id === myId) || snap.players[0];
     const meD = me ? this.disp.get(me.id) || me : { x: world.w / 2, y: world.h / 2 };
-    // 视野：横屏按宽度算，竖屏按高度算，保证两种方向都能跟随
+    // ===== 跟随式镜头：只显示人物周围一小块，不是整张地图 =====
     const moba = snap.mode === 'moba';
-    const targetViewW = moba ? 1150 : 950;       // 想看到的世界宽度
-    const targetViewH = moba ? 980 : 860;        // 想看到的世界高度
-    let scale = Math.min(W / targetViewW, H / targetViewH) * this.zoom;
-    // 不要缩得太小（地图被整张塞进屏幕），也不要太大
-    scale = Math.max(scale, Math.min(W / (world.w * 0.95), H / (world.h * 0.95)));
+    // 人物在屏幕上的可见高度（世界单位）—— 数值越小，人物越大、视野越窄
+    const zoomIn = this.lowQ ? 1.15 : 1.0;
+    // 视野：统一按"屏幕短边"换算，保证两种方向看到的范围一致
+    const shortSide = Math.min(W, H);
+    const worldShort = (moba ? 430 : 400) * zoomIn;   // 短边对应的世界尺寸
+    let scale = shortSide / worldShort;
+    // 上限：视野不能超过地图本身（否则地图边缘会露出空白）
+    scale = Math.max(scale, Math.max(W / world.w, H / world.h));
+    scale *= this.zoom;
+
     const viewW = W / scale;
-    const viewH = H / scale;
-    let target = meD;
-    if (me && !moba) {
+    const vH = H / scale;
+
+    // 镜头目标：自己，稍微朝前方（面朝方向）偏一点，看得更远
+    let target = { x: meD.x, y: meD.y };
+    if (me) {
+      target.x = meD.x + (me.face || 1) * viewW * 0.08;
+      // 附近有敌人时，镜头往两者中间偏一点（最多 20%）
       let best = null, bd = 1e9;
       for (const o of snap.players) {
         if (o.id === me.id || o.dead) continue;
         const d = Math.hypot(o.x - meD.x, o.y - meD.y);
         if (d < bd) { bd = d; best = o; }
       }
-      if (best && bd < 520) {
+      if (best && bd < viewW * 0.75) {
         const bD = this.disp.get(best.id) || best;
-        const k = 0.22 * (1 - bd / 520);
-        target = { x: meD.x * (1 - k) + bD.x * k, y: meD.y * (1 - k) + bD.y * k };
+        const k = 0.18 * (1 - bd / (viewW * 0.75));
+        target.x = target.x * (1 - k) + bD.x * k;
+        target.y = target.y * (1 - k) + bD.y * k;
       }
     }
+
     if (!this.cam) this.cam = { x: target.x, y: target.y };
-    const ck = Math.min(1, dt * 9);
+    const ck = Math.min(1, dt * 10);
     this.cam.x += (target.x - this.cam.x) * ck;
     this.cam.y += (target.y - this.cam.y) * ck;
-    const halfW = viewW / 2, halfH = viewH / 2;
+
+    // 夹紧：镜头中心不能超出地图，避免露出地图外的空白
+    const halfW = viewW / 2, halfH = vH / 2;
     const camX = viewW >= world.w ? world.w / 2 : Math.max(halfW, Math.min(world.w - halfW, this.cam.x));
-    const camY = viewH >= world.h ? world.h / 2 : Math.max(halfH, Math.min(world.h - halfH, this.cam.y));
-    const ox = W / 2 - camX * scale;
-    const oy = H / 2 - camY * scale;
+    const camY = vH >= world.h ? world.h / 2 : Math.max(halfH, Math.min(world.h - halfH, this.cam.y));
+
+    // 角色锚点：横向 38%（右侧留给技能/攻击按钮），纵向 52%
+    const anchorX = W * 0.38;
+    const anchorY = H * 0.52;
+    const ox = anchorX - camX * scale;
+    const oy = anchorY - camY * scale;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#05070d';

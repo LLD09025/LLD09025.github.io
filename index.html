@@ -501,7 +501,12 @@ button.dl{font-family:inherit;cursor:pointer}
   transition:color .25s,border-color .25s,background .25s}
 .copy:hover{color:var(--ink);border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.07)}
 .copy svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.socials{display:flex;justify-content:center;gap:22px;margin-top:30px;font-size:13px;color:var(--faint)}
+.socials{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 22px;margin-top:30px;font-size:13px;color:var(--faint);row-gap:14px;padding:0 6px}
+.socials>*{flex:0 0 auto;white-space:nowrap}
+@media(max-width:520px){
+  .socials{gap:10px 16px;font-size:12px;margin-top:24px}
+  .socials>*{padding:4px 2px}
+}
 .socials a{transition:color .25s}
 .socials a:hover{color:var(--ink)}
 .socials .dy-copy{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;

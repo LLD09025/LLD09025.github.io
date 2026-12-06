@@ -515,7 +515,8 @@
           lane: blocked[b],
           x: laneX(blocked[b]),
           y: newY + b * 90 + (kind === 'truck' ? -60 : 0),
-          own: kind === 'truck' ? rand(60, 130) : kind === 'van' ? rand(90, 190) : rand(120, 300),
+          // 速度差不能太大：差太多会跑着跑着把空车道堵死（三条全满 = 无路可走）
+          own: kind === 'truck' ? rand(60, 95) : kind === 'van' ? rand(85, 125) : rand(115, 165),
           color: kind === 'truck' ? '#5b6472' : pick(colors),
           passed: false,
           scale: kind === 'truck' ? 1.3 : kind === 'van' ? 1.14 : 1,
@@ -654,7 +655,8 @@
         if (ob.y > DESIGN_H + 220) { game.obstacles.splice(i, 1); continue; }
         if (!ob.passed && ob.y > hero.y + 40) {
           ob.passed = true;
-          if (ob.lane !== hero.lane) {
+          // 用真实 X 距离判断是否真的擦过去了（同车道但还没挪过去不算）
+          if (Math.abs(ob.x - hero.x) > 60) {
             run.combo += 1;
             run.comboTimer = 2.2;
             if (run.combo > run.maxCombo) run.maxCombo = run.combo;
@@ -766,6 +768,7 @@
         }
       }
 
+      ensurePassage();
       updateTasks();
       checkMilestone();
       checkCrash();
@@ -853,13 +856,61 @@
       }
     }
 
+    // ------------------------------------------------------------- 保底通路
+    // 障碍物速度不同会跑着跑着合拢，可能把三条道全堵死。
+    // 每帧检查：如果主角前方一定范围内三条道都有车，就强行清掉最靠前那一排的中间那辆，
+    // 保证永远有一条能过去的路。
+    function ensurePassage() {
+      var hero = game.hero;
+      var LOOK = 620;          // 往前看多远
+      var blocked = [false, false, false];
+      var row = [];
+      for (var i = 0; i < game.obstacles.length; i++) {
+        var ob = game.obstacles[i];
+        // 只看主角前方、且横向真的会挡住的距离
+        var dy = hero.y - ob.y;
+        if (dy < -140 || dy > LOOK) continue;
+        var obHalfW = 30 * (ob.scale || 1);
+        var obHalfH = 44 * (ob.scale || 1);
+        if (Math.abs(ob.y - hero.y) > (hero.halfH + obHalfH) * 0.78 + 40) continue;
+        for (var l = 0; l < 3; l++) {
+          if (Math.abs(ob.x - laneX(l)) < (hero.halfW + obHalfW) * 0.82) {
+            blocked[l] = true;
+            row.push({ lane: l, ob: ob });
+          }
+        }
+      }
+      if (!blocked[0] || !blocked[1] || !blocked[2]) return;   // 还有路，不动
+
+      // 三条全堵：选主角当前车道相邻的那条，清掉挡路的车
+      var target = hero.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1;
+      for (var k = game.obstacles.length - 1; k >= 0; k--) {
+        var o = game.obstacles[k];
+        if (o.lane !== target) continue;
+        var ddy = hero.y - o.y;
+        if (ddy < -140 || ddy > LOOK) continue;
+        game.obstacles.splice(k, 1);
+        burst(o.x, o.y, '#4ecdc4', 10, 200);
+        break;
+      }
+      game.flash = Math.max(game.flash, 0.12);
+      toast('让出一条路', 0.9);
+    }
+
     function checkCrash() {
       if (game.run.invuln > 0 || game.run.ghost > 0) return;
       var hero = game.hero;
       for (var i = 0; i < game.obstacles.length; i++) {
         var ob = game.obstacles[i];
-        if (ob.lane !== hero.lane) continue;
-        if (Math.abs(ob.y - hero.y) > 92) continue;
+        // 用真实坐标做矩形判定，不再只看车道号：
+        // 切道时车身是平滑移动的，只看 lane 会在还没挪过去时就误判撞车
+        var obHalfW = 30 * (ob.scale || 1);
+        var obHalfH = 44 * (ob.scale || 1);
+        var dx = Math.abs(ob.x - hero.x);
+        var dy = Math.abs(ob.y - hero.y);
+        // 留一点宽容度，擦身而过不算撞（碰撞盒略小于车身）
+        if (dx > (hero.halfW + obHalfW) * 0.82) continue;
+        if (dy > (hero.halfH + obHalfH) * 0.78) continue;
         if (game.run.shield) {
           game.run.shield = false;
           game.obstacles.splice(i, 1);

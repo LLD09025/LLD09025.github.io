@@ -252,6 +252,16 @@ export class BattleRenderer {
         }
         break;
       }
+      case 'item': {
+        const col = { pill: '#7dffb0', talisman: '#8fd3ff', ward: '#ffd166' }[ev.item] || '#fff';
+        this.rings.push({ x: ev.x, y: ev.y - 10, r0: 8, r1: 76, ttl: 0.5, age: 0, color: col, w: 4 });
+        for (let i = 0; i < 12; i++) {
+          const a = rnd(0, Math.PI * 2), sp = rnd(40, 170);
+          this.particles.push({ x: ev.x, y: ev.y - 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+            ttl: rnd(0.3, 0.6), age: 0, size: rnd(2, 5), color: col, grav: 60, drag: 2, glow: true });
+        }
+        break;
+      }
       case 'unitDie': {
         for (let i = 0; i < 8; i++) {
           const a = rnd(0, Math.PI * 2), sp = rnd(40, 180);

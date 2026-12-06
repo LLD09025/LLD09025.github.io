@@ -121,6 +121,10 @@ export const sfx = {
     noise({ dur: 0.35, gain: 0.16, lp: 900 });
     tone({ freq: 140, to: 45, type: 'sawtooth', dur: 0.35, gain: 0.12 });
   },
+  item() {
+    tone({ freq: 520, to: 880, type: 'triangle', dur: 0.16, gain: 0.06 });
+    tone({ freq: 780, to: 1180, type: 'sine', dur: 0.2, gain: 0.045, delay: 0.06 });
+  },
   wave() {
     tone({ freq: 220, to: 330, type: 'triangle', dur: 0.25, gain: 0.06 });
     tone({ freq: 330, to: 440, type: 'triangle', dur: 0.25, gain: 0.05, delay: 0.08 });

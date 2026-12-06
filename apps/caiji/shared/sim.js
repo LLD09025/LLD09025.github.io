@@ -22,6 +22,13 @@ function mulberry32(a) {
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// 道具（每局固定次数，公共冷却）
+export const ITEMS = [
+  { id: 'pill', name: '回血丹', icon: '丹', color: '#7dffb0', uses: 2, cd: 10, desc: '立即回复 30% 体力' },
+  { id: 'talisman', name: '疾风符', icon: '风', color: '#8fd3ff', uses: 2, cd: 10, desc: '移速 +60%，持续 3 秒' },
+  { id: 'ward', name: '护身符', icon: '护', color: '#ffd166', uses: 2, cd: 10, desc: '获得 25% 体力护盾' },
+];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------------- 创建 ----------------
@@ -52,8 +59,10 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
       dead: false, respawnAt: 0,
       kills: 0, deaths: 0,
       stat: { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0, maxCombo: 0 },
-      input: { mx: 0, my: 0, atk: 0, heavy: 0, recall: 0, skills: [], dash: 0 },
-      lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99,
+      items: ITEMS.map(it => ({ id: it.id, left: it.uses })),
+      itemCd: 0,
+      input: { mx: 0, my: 0, atk: 0, heavy: 0, recall: 0, skills: [], dashQueued: 0, item: null, combo: [] },
+      lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99, atkBuf: 0, heavyBuf: 0,
       kx: 0, ky: 0, stunUntil: 0, lockUntil: 0, swingAnim: 0,
       sprite: c.sprite || null,
       avatar: c.avatar || c.sprite || null,
@@ -233,6 +242,7 @@ export function setInput(state, pid, input) {
     // 追加：同一帧内多次按键不丢
     skills: [...(prev?.skills || []), ...inc].slice(0, 6),
     dashQueued: (prev?.dashQueued || 0) + (input.dash ? 1 : 0),
+    item: typeof input.item === 'string' ? input.item : null,
   };
 }
 
@@ -283,6 +293,29 @@ export function tick(state) {
     // 被动回血
     if (p.char.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * p.char.regen * DT);
 
+    // 道具冷却
+    p.itemCd = Math.max(0, (p.itemCd || 0) - DT);
+    if (p.input.item) {
+      const slot = p.items.find(x => x.id === p.input.item);
+      if (slot && slot.left > 0 && p.itemCd <= 0) {
+        const def = ITEMS.find(x => x.id === slot.id);
+        slot.left--;
+        p.itemCd = def.cd;
+        if (slot.id === 'pill') {
+          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
+          pushFx(state, { type: 'heal', x: p.x, y: p.y, amount: Math.round(p.maxHp * 0.3), owner: p.id });
+        } else if (slot.id === 'talisman') {
+          addBuff(p, { spd: 1.6, duration: 3 });
+          pushFx(state, { type: 'buff', x: p.x, y: p.y, owner: p.id, color: '#8fd3ff' });
+        } else if (slot.id === 'ward') {
+          p.shield = Math.max(p.shield, p.maxHp * 0.25);
+          p.shieldUntil = state.t + 5;
+          pushFx(state, { type: 'shield', x: p.x, y: p.y, owner: p.id });
+        }
+        pushFx(state, { type: 'item', x: p.x, y: p.y, owner: p.id, item: slot.id });
+      }
+      p.input.item = null;
+    }
     // 冷却
     for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - DT);
     for (const k in p.buffs) { p.buffs[k].until -= DT; if (p.buffs[k].until <= 0) delete p.buffs[k]; }
@@ -318,12 +351,18 @@ export function tick(state) {
       p.y += my * spd * DT;
       if (mx !== 0) p.face = mx > 0 ? 1 : -1;
 
-      // 轻攻击三连
-      if (p.input.atk && state.t - p.lastAtk > 0.3) {
+      // 输入缓冲：按下但没打出去的，保留 0.35 秒
+      if (p.input.atk) { p.atkBuf = state.t; p.input.atk = 0; }
+      if (p.input.heavy) { p.heavyBuf = state.t; p.input.heavy = 0; }
+
+      // 轻攻击三连（有缓冲，冷却一好立刻补发）
+      if (p.atkBuf && state.t - p.atkBuf < 0.35 && state.t - p.lastAtk > 0.17) {
+        p.atkBuf = 0;
         lightAttack(state, p);
       }
       // 重攻击
-      if (p.input.heavy && state.t - p.heavyCd > 0.85) {
+      if (p.heavyBuf && state.t - p.heavyBuf < 0.4 && state.t - p.heavyCd > 0.62) {
+        p.heavyBuf = 0;
         heavyAttack(state, p);
       }
       // 冲刺（通用闪避）
@@ -333,10 +372,22 @@ export function tick(state) {
         p.invulnUntil = state.t + 0.13;
         pushFx(state, { type: 'dash', x: p.x, y: p.y, owner: p.id });
       }
-      // 技能
+      // 技能（带缓冲：条件满足就补发）
+      const actives = p.char.skills.filter(s => s.type !== 'passive');
       for (const idx of p.input.skills) {
-        const sk = p.char.skills.filter(s => s.type !== 'passive')[idx];
+        const sk = actives[idx];
         if (sk) useSkill(state, p, sk);
+      }
+      if (p.skillBuf) {
+        const { idx, at } = p.skillBuf;
+        if (state.t - at > 0.6) p.skillBuf = null;
+        else {
+          const sk = actives[idx];
+          if (sk && (p.cds[sk.id] || 0) <= 0 && p.energy >= sk.energy) {
+            p.skillBuf = null;
+            useSkill(state, p, sk);
+          }
+        }
       }
     } else if (p.input.atk || p.input.heavy) {
       // 被控时按键无效
@@ -391,10 +442,11 @@ function buffMul(p, key) {
   return m;
 }
 
+// 手机上没有鼠标瞄准，判定要宽松：范围加大、扇形接近半圆
 const COMBO_STEPS = [
-  { range: 112, arc: 1.35, mul: 0.85, knock: 90, stun: 0.10, cd: 0.30 },
-  { range: 120, arc: 1.7, mul: 0.95, knock: 130, stun: 0.12, cd: 0.32 },
-  { range: 132, arc: 2.2, mul: 1.45, knock: 330, stun: 0.26, cd: 0.46 },
+  { range: 150, arc: 2.6, mul: 0.85, knock: 90, stun: 0.10, cd: 0.20 },
+  { range: 158, arc: 2.9, mul: 0.95, knock: 130, stun: 0.12, cd: 0.22 },
+  { range: 172, arc: 3.2, mul: 1.45, knock: 330, stun: 0.26, cd: 0.36 },
 ];
 
 function unitsInRange(state, p, range) {
@@ -408,13 +460,25 @@ function unitsInRange(state, p, range) {
 
 function swingHits(state, p, { range, arc }, onHit) {
   let hit = false;
+  // 自动吸附：攻击瞬间转向最近的敌人（手游常见做法，避免"贴脸打不到"）
+  let nearest = null, nd = 1e9;
   for (const e of enemies(state, p)) {
     if (e.dead) continue;
-    if (dist(p, e) > range + 34) continue;
+    const d = dist(p, e);
+    if (d < nd) { nd = d; nearest = e; }
+  }
+  if (nearest && nd <= range + 70) p.face = nearest.x >= p.x ? 1 : -1;
+
+  for (const e of enemies(state, p)) {
+    if (e.dead) continue;
+    const d = dist(p, e);
+    // 距离放宽：立牌有宽度，视觉贴身就算命中
+    if (d > range + 70) continue;
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
     const facing = p.face > 0 ? 0 : Math.PI;
     const diff = Math.abs(((ang - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    if (diff > arc / 2) continue;
+    // 扇形放宽；很近时忽略角度（贴脸必中）
+    if (d > range * 0.6 && diff > arc * 0.8) continue;
     hit = true;
     onHit(e);
   }
@@ -451,10 +515,10 @@ function lightAttack(state, p) {
 function heavyAttack(state, p) {
   p.heavyCd = state.t;
   p.lastAtk = state.t;
-  p.lockUntil = state.t + 0.22;
+  p.lockUntil = state.t + 0.14;
   p.swingAnim = 0.3;
   pushFx(state, { type: 'swing', x: p.x, y: p.y, owner: p.id, face: p.face, step: 3, heavy: true });
-  const hit = swingHits(state, p, { range: 146, arc: 2.6 }, (e) => {
+  const hit = swingHits(state, p, { range: 190, arc: 3.4 }, (e) => {
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
     applyDamage(state, p, e, p.char.atk * 2.1, {
       type: 'heavy', knock: 520, stun: 0.42, dir: ang, guardBreak: true,
@@ -476,7 +540,19 @@ function allies(state, p) {
 }
 
 function useSkill(state, p, sk) {
-  if ((p.cds[sk.id] || 0) > 0 || p.energy < sk.energy) return;
+  if (!sk) return;
+  const actives = p.char.skills.filter(s => s.type !== 'passive');
+  const idx = actives.findIndex(s => s.id === sk.id);
+  if ((p.cds[sk.id] || 0) > 0) {
+    if (idx >= 0) p.skillBuf = { idx, at: state.t };
+    pushFx(state, { type: 'skillBlocked', owner: p.id, reason: 'cd', skill: sk.id });
+    return;
+  }
+  if (p.energy < sk.energy) {
+    if (idx >= 0) p.skillBuf = { idx, at: state.t };
+    pushFx(state, { type: 'skillBlocked', owner: p.id, reason: 'energy', skill: sk.id });
+    return;
+  }
   p.cds[sk.id] = sk.cd;
   p.energy -= sk.energy;
   if (p.stat) p.stat.casts++;
@@ -1290,6 +1366,7 @@ export function snapshot(state, viewerId = null) {
       hp: p.hp, maxHp: p.maxHp, energy: p.energy, maxEnergy: p.maxEnergy,
       shield: p.shield, dead: p.dead, cc: p.cc, respawnAt: p.respawnAt,
       kills: p.kills, deaths: p.deaths, cds: p.cds, element: p.char.element, stat: p.stat,
+      items: p.items, itemCd: p.itemCd,
       combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)),
       stun: state.t < p.stunUntil || p.cc === 'stun',
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),

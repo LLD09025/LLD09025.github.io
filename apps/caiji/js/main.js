@@ -8,12 +8,18 @@ import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simS
 import { processPhoto, makeSprites, simpleSprite } from './photo.js';
 import { BattleRenderer } from './render.js';
 import { sfx, unlockAudio, startBgm, stopBgm, bgmPlaying } from './sfx.js';
+import { loadRecords, saveRecord, clearRecords, summarize, MODE_NAME, fmtTime, fmtDate } from './records.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v3.4';
+const VERSION = 'v3.6';
+const ITEM_DEF = {
+  pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
+  talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
+  ward: { name: '护身符', icon: '护', color: '#ffd166', desc: '获得 25% 体力护盾' },
+};
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -128,7 +134,7 @@ function renderCreator() {
   const b = S.build;
   $('#c-name').value = b.name || S.name || '';
   renderElementChips();
-  renderStats();
+  renderStatSliders();
   renderSkillGrid();
   updateBudget();
   const chaos = S.build.chaos;
@@ -155,7 +161,7 @@ function renderElementChips() {
   }
 }
 
-function renderStats() {
+function renderStatSliders() {
   const box = $('#c-stats');
   box.innerHTML = '';
   for (const st of STATS) {
@@ -168,7 +174,7 @@ function renderStats() {
       <div class="sv">${v}<small>${Math.round(v * st.weight)}点</small></div>`;
     row.querySelector('input').oninput = e => {
       S.build.stats[st.id] = Number(e.target.value);
-      renderStats(); updateBudget();
+      renderStatSliders(); updateBudget();
     };
     box.appendChild(row);
   }
@@ -587,6 +593,81 @@ function bindRetouch() {
   $('#help-close').onclick = () => $('#help').classList.remove('on');
   $('#heroes-close').onclick = () => $('#heroes').classList.remove('on');
   addEventListener('resize', () => { if ($('#retouch').classList.contains('on')) resizeRetouch(); });
+}
+
+// ---------------- 战绩 ----------------
+function openStats() {
+  showScreen('stats');
+  renderStats();
+}
+
+function renderStats() {
+  const list = loadRecords();
+  const s = summarize(list);
+  $('#stats-sum').innerHTML = `
+    <div class="sm-grid">
+      <div class="sm-cell"><b>${s.total}</b><span>总场次</span></div>
+      <div class="sm-cell"><b>${s.win}</b><span>胜</span></div>
+      <div class="sm-cell"><b>${s.lose}</b><span>负</span></div>
+      <div class="sm-cell"><b>${s.winRate}%</b><span>胜率</span></div>
+      <div class="sm-cell"><b>${s.kills}</b><span>总击杀</span></div>
+      <div class="sm-cell"><b>${s.deaths}</b><span>总死亡</span></div>
+      <div class="sm-cell"><b>${s.kd.toFixed(2)}</b><span>K/D</span></div>
+      <div class="sm-cell"><b>${s.bestCombo}</b><span>最高连击</span></div>
+    </div>
+    <div class="sm-foot">累计输出 ${s.dealt} 伤害 · 承受 ${s.taken} · 释放 ${s.casts} 次技能 · 总时长 ${fmtTime(s.playMs)}</div>`;
+
+  const modes = ['fight', 'moba', 'arena', 'card'];
+  $('#stats-modes').innerHTML = modes.map(m => {
+    const b = s.byMode[m] || { total: 0, win: 0, lose: 0, kills: 0, deaths: 0, dealt: 0 };
+    const wr = b.total ? Math.round(b.win / b.total * 100) : 0;
+    return `<div class="stm-row">
+      <span class="stm-name">${MODE_NAME[m]}</span>
+      <span class="stm-bar"><i style="width:${wr}%"></i></span>
+      <span class="stm-num">${b.total} 场 · ${wr}%</span>
+      <span class="stm-sub">击杀 ${b.kills} · 死亡 ${b.deaths} · 输出 ${b.dealt}</span>
+    </div>`;
+  }).join('');
+
+  $('#stats-count').textContent = list.length ? `共 ${list.length} 条` : '';
+  if (!list.length) {
+    $('#stats-list').innerHTML = '<div class="stats-empty">还没有对局记录<br><small>打一局就会记在这里</small></div>';
+  } else {
+    $('#stats-list').innerHTML = list.slice(0, 40).map(r => {
+      const cls = r.win === true ? 'win' : r.win === false ? 'lose' : 'draw';
+      const label = r.win === true ? '胜' : r.win === false ? '负' : '平';
+      return `<div class="sr-row ${cls}">
+        <span class="sr-tag">${label}</span>
+        <span class="sr-main"><b>${MODE_NAME[r.mode] || r.mode}</b>
+          <small>${fmtDate(r.ts)} · ${fmtTime(r.ms || 0)} · ${r.players || 1} 人${r.local ? '' : ' · 联机'}</small></span>
+        <span class="sr-stat">击杀 ${r.kills || 0} / 死亡 ${r.deaths || 0}<small>输出 ${Math.round(r.dealt || 0)}</small></span>
+      </div>`;
+    }).join('');
+  }
+}
+
+// 一局结束记一条
+function recordMatch(m) {
+  const myId = S.local ? S.localId : S.id;
+  const snap = S.snapLocal || S.snap;
+  const players = snap?.players || [];
+  const me = players.find(p => p.id === myId);
+  if (!me) return;
+  const mode = S.local ? S.local.mode : (S.room?.mode || 'fight');
+  const team = me.team;
+  const win = m.winner === null ? null
+    : m.winner === myId ? true
+    : m.winner === 'team' + team ? true
+    : String(m.winner).startsWith('team') ? false
+    : m.winner === myId ? true : false;
+  saveRecord({
+    ts: Date.now(), mode, local: !!S.local, players: players.length,
+    win: win === null ? null : (m.winner === myId || m.winner === 'team' + team ? true : false),
+    kills: me.kills || 0, deaths: me.deaths || 0,
+    dealt: me.stat?.dealt || 0, taken: me.stat?.taken || 0,
+    casts: me.stat?.casts || 0, maxCombo: me.stat?.maxCombo || 0,
+    ms: Math.round((snap?.t || 0) * 1000),
+  });
 }
 
 // ---------------- 战国武将 ----------------
@@ -1153,7 +1234,18 @@ function updateHud(snap) {
       return `<button class="skbtn" data-i="${i}" style="--c:${ELEMENTS[sk.element]?.color || '#fff'};background-image:url(art/skills/${sk.id}.jpg)">
         <b class="sk-label">${sk.name}</b><small>${i + 1}</small><span class="cd"></span></button>`;
     }).join('');
-    $$('.skbtn', box).forEach(b => b.onclick = () => act('skill', Number(b.dataset.i)));
+    $$('.skbtn', box).forEach(b => b.onclick = (e) => {
+      e.preventDefault();
+      const i = Number(b.dataset.i);
+      act('skill', i);
+      // 立刻给一个视觉回弹，不管成功与否
+      b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap');
+      if (b.classList.contains('cooling')) {
+        const sk = SKILL_MAP[skills[i]];
+        toast(b.querySelector('.cd')?.textContent ? `冷却中 ${b.querySelector('.cd').textContent}s` : '能量不足');
+        sfx.whiff();
+      }
+    });
   }
   $$('.skbtn', box).forEach((b, i) => {
     const sk = SKILL_MAP[skills[i]];
@@ -1166,6 +1258,28 @@ function updateHud(snap) {
     b.style.setProperty('--cdp', cd > 0 ? Math.min(100, (cd / sk.cd) * 100).toFixed(0) : 0);
     b.classList.toggle('ready', !cooling);
   });
+  // 道具栏
+  const itemBox = $('#hud-items');
+  const items = me.items || [];
+  const sig = items.map(x => x.id + x.left).join(',') + '|' + Math.ceil(me.itemCd || 0);
+  if (itemBox.dataset.sig !== sig) {
+    itemBox.dataset.sig = sig;
+    itemBox.innerHTML = items.map(it => {
+      const def = ITEM_DEF[it.id] || {};
+      const cd = Math.ceil(me.itemCd || 0);
+      const dis = it.left <= 0 || cd > 0;
+      return `<button class="itembtn ${dis ? 'cooling' : ''}" data-item="${it.id}"
+        style="--c:${def.color || '#d9b45e'}" title="${def.desc || ''}">
+        <b>${def.icon || '?'}</b>
+        <small>${it.left}</small>
+        ${cd > 0 ? `<span class="icd">${cd}</span>` : ''}
+      </button>`;
+    }).join('');
+    $$('.itembtn', itemBox).forEach(b => {
+      b.onclick = () => { if (!b.classList.contains('cooling')) { act('item', b.dataset.item); sfx.ui(); } };
+    });
+  }
+
   const score = snap.score || [0, 0];
   if (snap.mode === 'moba') {
     const myTeam = me.team;
@@ -1202,6 +1316,12 @@ function playEvents(snap) {
     if (ev.type === 'bolt') sfx.bolt();
     if (ev.type === 'break') sfx.break();
     if (ev.type === 'wave') sfx.wave();
+    if (ev.type === 'item') sfx.item();
+    if (ev.type === 'skillBlocked' && ev.owner === (S.local ? S.localId : S.id)) {
+      const sk = SKILL_MAP[ev.skill];
+      toast(ev.reason === 'cd' ? `${sk?.name || '技能'} 冷却中` : '能量不足');
+      sfx.whiff();
+    }
   }
   const myId = S.local ? S.localId : S.id;
   for (const ev of snap.events || []) {
@@ -1235,9 +1355,11 @@ function act(kind, value) {
     if (kind === 'atk') { p.input.atk = 1; return; }
     if (kind === 'heavy') { p.input.heavy = 1; return; }
     if (kind === 'dash') p.input.dashQueued = (p.input.dashQueued || 0) + 1;
+    if (kind === 'item') p.input.item = value;
     return;
   }
-  if (kind === 'skill') S.pendingSkills.push(value);
+  if (kind === 'item') S.pendingItem = value;
+  else if (kind === 'skill') S.pendingSkills.push(value);
   else if (kind === 'atk') S.pendingAtk = 1;
   else if (kind === 'heavy') S.pendingHeavy = 1;
   else if (kind === 'dash') S.pendingDash = 1;
@@ -1264,9 +1386,10 @@ function startInputLoop() {
     } else {
       const input = {
         mx, my, atk: atk || S.pendingAtk ? 1 : 0, heavy: heavy || S.pendingHeavy ? 1 : 0,
-        recall, dash: dash || S.pendingDash ? 1 : 0, skills: S.pendingSkills,
+        recall, dash: dash || S.pendingDash ? 1 : 0, skills: S.pendingSkills, item: S.pendingItem || null,
       };
       send({ t: 'input', input });
+      S.pendingItem = null;
     }
     S.pendingSkills = [];
     S.pendingAtk = 0; S.pendingHeavy = 0; S.pendingDash = 0;
@@ -1277,6 +1400,14 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   S.keys[k] = true;
   if (!S.inGame) return;
+  if (k >= '5' && k <= '7') {
+    const idx = Number(k) - 5;
+    const snap = S.local ? S.snapLocal : S.snap;
+    const me = snap?.players.find(p => p.id === myId());
+    const it = me?.items?.[idx];
+    if (it && it.left > 0 && !(me.itemCd > 0)) act('item', it.id);
+    return;
+  }
   if (k >= '1' && k <= '4') {
     const i = Number(k) - 1;
     const snap = S.local ? S.snapLocal : S.snap;
@@ -1313,6 +1444,19 @@ function bindTouch() {
   pad.addEventListener('mousedown', start);
   addEventListener('mousemove', move);
   addEventListener('mouseup', end);
+
+  // 技能按钮：触摸按下即触发（比 click 快 100ms 左右）
+  document.addEventListener('touchstart', (e) => {
+    const b = e.target.closest?.('.skbtn, .itembtn');
+    if (!b || !S.inGame) return;
+    e.preventDefault();
+    if (b.classList.contains('skbtn')) {
+      act('skill', Number(b.dataset.i));
+      b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap');
+    } else if (b.classList.contains('itembtn')) {
+      if (!b.classList.contains('cooling')) act('item', b.dataset.item);
+    }
+  }, { passive: false });
 
   const atk = $('#btn-atk');
   const holdAtk = () => { S.keys.j = true; };
@@ -1582,6 +1726,7 @@ function showResult(m) {
   const me = players.find(p => p.id === myId);
   const win = S.local ? m.winner === 'me'
     : (m.winner === myId || m.winner === 'team' + players.find(p => p.id === myId)?.team);
+  recordMatch(m);
   const hasWinner = m.winner !== null;
   if (hasWinner) { (win ? sfx.win : sfx.lose)(); sealResult(win); }
 
@@ -1773,6 +1918,12 @@ function boot() {
     if (on) startBgm(); else stopBgm();
     $('#btn-bgm').textContent = on ? '音乐 开' : '音乐 关';
     sfx.ui();
+  };
+  $('#btn-stats').onclick = () => { sfx.ui(); openStats(); };
+  $('#stats-back').onclick = () => showScreen('home');
+  $('#stats-clear').onclick = async () => {
+    const yes = await askConfirm('清空所有战绩记录？这个不能撤销。', '清空战绩');
+    if (yes) { clearRecords(); renderStats(); toast('战绩已清空'); }
   };
   $('#btn-quality').onclick = () => {
     const next = qt === 'auto' ? 'low' : qt === 'low' ? 'high' : 'auto';

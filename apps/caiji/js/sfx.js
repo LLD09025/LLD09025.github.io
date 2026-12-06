@@ -51,6 +51,40 @@ function noise({ dur = 0.1, gain = 0.12, delay = 0, lp = 1800 }) {
   src.start(c.currentTime + delay);
 }
 
+let bgmNode = null, bgmGain = null, bgmTimer = null;
+export function startBgm() {
+  const c = ac();
+  if (!c || bgmNode) return;
+  bgmGain = c.createGain();
+  bgmGain.gain.value = 0.0;
+  bgmGain.connect(c.destination);
+  // 用两个低频振荡器做持续和声
+  const o1 = c.createOscillator(), o2 = c.createOscillator();
+  o1.type = 'sine'; o2.type = 'triangle';
+  o1.frequency.value = 98; o2.frequency.value = 147;
+  const g2 = c.createGain(); g2.gain.value = 0.35;
+  o1.connect(bgmGain); o2.connect(g2).connect(bgmGain);
+  o1.start(); o2.start();
+  bgmNode = [o1, o2];
+  bgmGain.gain.linearRampToValueAtTime(0.045, c.currentTime + 3);
+  // 偶尔来一声筝音
+  const pluck = () => {
+    if (!bgmNode) return;
+    const notes = [392, 440, 523, 587, 659];
+    tone({ freq: notes[Math.floor(Math.random() * notes.length)], to: 196, type: 'triangle', dur: 1.4, gain: 0.03 });
+    bgmTimer = setTimeout(pluck, 2600 + Math.random() * 3200);
+  };
+  bgmTimer = setTimeout(pluck, 1500);
+}
+export function stopBgm() {
+  if (bgmGain) { try { bgmGain.gain.linearRampToValueAtTime(0, (ac()?.currentTime || 0) + 0.4); } catch {} }
+  const old = bgmNode;
+  bgmNode = null;
+  if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
+  setTimeout(() => { if (old) for (const o of old) { try { o.stop(); } catch {} } bgmGain = null; }, 600);
+}
+export function bgmPlaying() { return !!bgmNode; }
+
 export const sfx = {
   ui() { tone({ freq: 520, to: 660, type: 'triangle', dur: 0.07, gain: 0.06 }); },
   hit(crit) {

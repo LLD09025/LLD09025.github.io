@@ -31,6 +31,7 @@ export class BattleRenderer {
     this.numbers = [];
     this.castTexts = [];
     this.impacts = [];
+    this.comboShow = new Map();
     this.hurtFx = 0;
     this.trails = new Map();
     this.slashes = [];
@@ -148,6 +149,12 @@ export class BattleRenderer {
     switch (ev.type) {
       case 'hit': {
         const crit = !!ev.crit;
+        if (ev.owner) {
+          const n = (this.comboShow.get(ev.owner) || 0) + 1;
+          this.comboShow.set(ev.owner, n);
+          this.comboAt = this.comboAt || new Map();
+          this.comboAt.set(ev.owner, { n, age: 0 });
+        }
         this.freeze = Math.max(this.freeze, crit ? 0.11 : 0.055);
         this.punch = Math.min(1.5, this.punch + (crit ? 1.2 : 0.6));
         this.shake = Math.min(14, this.shake + (crit ? 8 : 3.2));
@@ -347,6 +354,7 @@ export class BattleRenderer {
     this.drawRings(ctx);
     this.drawNumbers(ctx);
     this.drawCastTexts(ctx);
+    if (snap.mode === 'fight') this.drawCombo(ctx, myId);
     if (snap.mode === 'moba') this.drawMinimap(ctx, snap, myId, W, H);
 
     // 受伤：屏幕边缘泛红
@@ -1386,6 +1394,35 @@ export class BattleRenderer {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  drawCombo(ctx, myId) {
+    if (!this.comboAt) return;
+    for (const [id, c] of this.comboAt) {
+      c.age += 1 / 60;
+      if (c.n < 2 || c.age > 1.1) continue;
+      const p = this.lastSnap?.players.find(x => x.id === id);
+      if (!p) continue;
+      const d = this.disp.get(id) || p;
+      const k = c.age / 1.1;
+      ctx.save();
+      ctx.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
+      ctx.textAlign = 'center';
+      const scale = 1 + Math.min(0.35, c.age * 3);
+      ctx.translate(d.x + 70, d.y - 120);
+      ctx.scale(scale, scale);
+      ctx.font = '900 22px "Noto Serif SC","Songti SC",serif';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(20,10,4,0.85)';
+      ctx.strokeText(`${c.n} 连击`, 0, 0);
+      const g = ctx.createLinearGradient(0, -14, 0, 10);
+      g.addColorStop(0, '#fff2c8');
+      g.addColorStop(1, '#e8894a');
+      ctx.fillStyle = g;
+      ctx.fillText(`${c.n} 连击`, 0, 0);
+      ctx.restore();
+    }
+    for (const [id, c] of this.comboAt) if (c.age > 1.1) this.comboAt.delete(id);
   }
 
   drawCastTexts(ctx) {

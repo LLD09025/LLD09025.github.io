@@ -7,13 +7,13 @@ import {
 import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver } from '../shared/sim.js';
 import { processPhoto, makeSprites, simpleSprite } from './photo.js';
 import { BattleRenderer } from './render.js';
-import { sfx, unlockAudio } from './sfx.js';
+import { sfx, unlockAudio, startBgm, stopBgm, bgmPlaying } from './sfx.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v3.3';
+const VERSION = 'v3.4';
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
   const fromUrl = QP.get('server');
@@ -1576,38 +1576,62 @@ function sealResult(win, screenshotOnly) {
 }
 
 function showResult(m) {
+  const myId = S.local ? S.localId : S.id;
+  const snap = S.snapLocal || S.snap;
+  const players = snap?.players || [];
+  const me = players.find(p => p.id === myId);
   const win = S.local ? m.winner === 'me'
-    : (m.winner === S.id || m.winner === 'team' + (S.snap?.players.find(p => p.id === S.id)?.team));
-  if (m.winner !== null) { (win ? sfx.win : sfx.lose)(); sealResult(win); }
-  if (S.local) {
-    const box = $('#result');
-    box.classList.add('on');
-    box.innerHTML = `<div class="res ${win ? 'win' : 'lose'}">
-      <h2>${m.winner === null ? '平局' : win ? '你赢了！' : '被打哭了'}</h2>
-      <p>单人练习 · 再来一局？</p>
-      <div class="res-btns">
-        <button id="res-again">再来一局</button>
-        <button id="res-home">回首页</button>
-      </div></div>`;
-    $('#res-again').onclick = () => {
-      box.classList.remove('on');
-      S.localDone = false;
-      startSolo(S.local.mode);
-    };
-    $('#res-home').onclick = () => {
-      box.classList.remove('on');
-      S.inGame = false; S.local = null; S.localDone = false;
-      showScreen('home');
-    };
-    return;
-  }
+    : (m.winner === myId || m.winner === 'team' + players.find(p => p.id === myId)?.team);
+  const hasWinner = m.winner !== null;
+  if (hasWinner) { (win ? sfx.win : sfx.lose)(); sealResult(win); }
+
+  /* ---- 统计 ---- */
+  const rank = [...players].sort((a, b) =>
+    ((b.stat?.dealt || 0) + (b.kills || 0) * 200) - ((a.stat?.dealt || 0) + (a.kills || 0) * 200));
+  const mvp = rank[0];
+  const statRow = (p, isMe) => {
+    const st = p.stat || {};
+    const score = Math.round((st.dealt || 0) + (p.kills || 0) * 200);
+    const max = Math.max(1, ...players.map(x => Math.round((x.stat?.dealt || 0) + (x.kills || 0) * 200)));
+    return `<div class="st-row ${isMe ? 'me' : ''}">
+      <span class="st-name">${p.name}${p.id === mvp?.id && players.length > 1 ? '<i class="mvp">MVP</i>' : ''}</span>
+      <span class="st-bar"><i style="width:${Math.round(score / max * 100)}%"></i></span>
+      <span class="st-num">${Math.round(st.dealt || 0)}</span>
+      <span class="st-sub">击杀 ${p.kills || 0} · 承伤 ${Math.round(st.taken || 0)}${st.casts ? ` · 技能 ${st.casts}` : ''}</span>
+    </div>`;
+  };
+
   const box = $('#result');
+  const paint = () => {
   box.classList.add('on');
   box.innerHTML = `<div class="res ${win ? 'win' : 'lose'}">
     <h2>${m.winner === null ? '平局' : win ? '胜利！' : '失败…'}</h2>
-    <p>${S.mode === 'arena' ? `比分 ${m.score?.[0]} : ${m.score?.[1]}` : ''}</p>
-    <button id="res-back">回房间</button></div>`;
-  $('#res-back').onclick = () => { S.inGame = false; box.classList.remove('on'); showScreen('lobby'); renderLobby(); };
+    <p>${S.local && S.local.mode === 'moba' ? '拆塔对战' : S.local && S.local.mode === 'arena' ? `比分 ${m.score?.[0] ?? 0} : ${m.score?.[1] ?? 0}` : S.local && S.local.mode === 'card' ? '战国杀' : '单挑对决'}
+      ${players.length > 1 ? ` · ${players.length} 人` : ''}</p>
+    <div class="st-list">${rank.map(p => statRow(p, p.id === myId)).join('')}</div>
+    ${me ? `<div class="st-mine">你打出 ${Math.round(me.stat?.dealt || 0)} 伤害 · 承受 ${Math.round(me.stat?.taken || 0)}${me.stat?.maxCombo ? ` · 最高连击 ${me.stat.maxCombo}` : ''}</div>` : ''}
+    <div class="res-btns">
+      ${S.local ? '<button id="res-again">再来一局</button>' : ''}
+      <button id="res-home">${S.local ? '回首页' : '回房间'}</button>
+    </div></div>`;
+
+  const again = $('#res-again');
+  if (again) again.onclick = () => {
+    box.classList.remove('on');
+    S.localDone = false; S.inGame = false; S.loopOn = false;
+    const mode = S.local.mode;
+    S.local = null;
+    if (mode === 'card') openSelect(); else startSolo(mode);
+  };
+  $('#res-home').onclick = () => {
+    const wasRoom = !!S.room;
+    box.classList.remove('on');
+    S.inGame = false; S.local = null; S.localDone = false; S.loopOn = false;
+    if (wasRoom) { showScreen('lobby'); renderLobby(); } else { S.room = null; showScreen('home'); }
+  };
+  };
+  // 先让「胜/败」印章砸下来，再显示明细
+  if (hasWinner) setTimeout(paint, 1150); else paint();
 }
 
 // ---------------- 提示 ----------------
@@ -1740,6 +1764,16 @@ function boot() {
   const qt = localStorage.getItem('cc_q') || 'auto';
   const qLabel = { auto: '画质 自动', low: '画质 流畅', high: '画质 精细' };
   $('#btn-quality').textContent = qLabel[qt] || qLabel.auto;
+  const bgmOn = localStorage.getItem('cc_bgm') === '1';
+  $('#btn-bgm').textContent = bgmOn ? '音乐 开' : '音乐 关';
+  if (bgmOn) { const kick = () => { startBgm(); removeEventListener('pointerdown', kick); }; addEventListener('pointerdown', kick, { once: true }); }
+  $('#btn-bgm').onclick = () => {
+    const on = !bgmPlaying();
+    localStorage.setItem('cc_bgm', on ? '1' : '0');
+    if (on) startBgm(); else stopBgm();
+    $('#btn-bgm').textContent = on ? '音乐 开' : '音乐 关';
+    sfx.ui();
+  };
   $('#btn-quality').onclick = () => {
     const next = qt === 'auto' ? 'low' : qt === 'low' ? 'high' : 'auto';
     localStorage.setItem('cc_q', next);

@@ -51,6 +51,7 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
       dash: null,
       dead: false, respawnAt: 0,
       kills: 0, deaths: 0,
+      stat: { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0, maxCombo: 0 },
       input: { mx: 0, my: 0, atk: 0, heavy: 0, recall: 0, skills: [], dash: 0 },
       lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99,
       kx: 0, ky: 0, stunUntil: 0, lockUntil: 0, swingAnim: 0,
@@ -478,6 +479,7 @@ function useSkill(state, p, sk) {
   if ((p.cds[sk.id] || 0) > 0 || p.energy < sk.energy) return;
   p.cds[sk.id] = sk.cd;
   p.energy -= sk.energy;
+  if (p.stat) p.stat.casts++;
   pushFx(state, { type: 'cast', x: p.x, y: p.y, owner: p.id, skill: sk.id, color: sk.color || '#fff' });
 
   const aim = aimPoint(state, p, sk);
@@ -544,6 +546,7 @@ function useSkill(state, p, sk) {
       for (const t of targets) {
         const amt = t.maxHp * sk.heal * (t.char.healBonus || 1);
         t.hp = Math.min(t.maxHp, t.hp + amt);
+        if (p.stat) p.stat.heals += amt;
         pushFx(state, { type: 'heal', x: t.x, y: t.y, amount: Math.round(amt), owner: t.id });
       }
       break;
@@ -619,6 +622,9 @@ function applyDamage(state, src, tgt, raw, meta = {}) {
   let absorbed = 0;
   if (tgt.shield > 0) { absorbed = Math.min(tgt.shield, dmg); tgt.shield -= absorbed; dmg -= absorbed; }
   tgt.hp -= dmg;
+  if (src.stat) { src.stat.dealt += dmg; src.stat.hits++; }
+  if (tgt.stat) tgt.stat.taken += dmg;
+  if (src.combo > (src.stat?.maxCombo || 0)) src.stat.maxCombo = src.combo;
   if (src.char.lifesteal > 0 && dmg > 0) src.hp = Math.min(src.maxHp, src.hp + dmg * src.char.lifesteal);
   pushFx(state, {
     type: 'hit', x: tgt.x, y: tgt.y - 40, amount: Math.round(dmg),
@@ -765,6 +771,7 @@ function initCard(state, rng) {
     jiuBuff: false,
   };
   state.players.forEach((p, i) => {
+    p.stat = { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0 };
     p.lock = {};                                  // 锁定技开关
     for (const sk of p.char.skills.filter(s => s.type === 'passive')) {
       for (const k of Object.keys(sk.passive || {})) p.lock[k] = (p.lock[k] || 0) + sk.passive[k];
@@ -902,6 +909,8 @@ function damageCard(state, target, amount, src) {
     return;
   }
   target.hp -= amount;
+  if (src?.stat) { src.stat.dealt += amount; src.stat.hits++; }
+  if (target.stat) target.stat.taken += amount;
   state.events.push({ type: 'hit', x: 0, y: 0, amount, target: target.id, owner: src?.id, crit: amount >= 2 });
   if (target.hp <= 0) dying(state, target, src);
 }
@@ -940,6 +949,7 @@ function cardInput(state, p, input) {
     const sk = (p.skills || [])[input.idx];
     if (!sk || c.phase !== 'play' || active.id !== p.id) return;
     const used = c.skillsUsed?.[p.id] || [];
+    if (p.stat) p.stat.casts++;
     if (used.includes(sk.id)) return fail(state, '这个技能本回合用过了');
     const foe = state.players.find(x => x.id !== p.id);
     used.push(sk.id);
@@ -1255,7 +1265,7 @@ export function snapshot(state, viewerId = null) {
       winner: c.winner, pending: c.pending ? { ...c.pending, card: undefined } : null,
       players: state.players.map(p => ({
         id: p.id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp,
-        dead: p.dead, handCount: p.hand.length, armor: p.armorTemp || 0,
+        dead: p.dead, handCount: p.hand.length, armor: p.armorTemp || 0, stat: p.stat,
         equip: p.equip, judge: p.judge, skipPlay: p.skipPlay,
         avatar: p.avatar, element: p.char.element, state: p.char.state || null, title: p.char.title || null, heroId: p.char.heroId || null,
         skills: p.skills?.map(s => ({ id: s.id, name: s.name, desc: s.desc })),
@@ -1279,7 +1289,7 @@ export function snapshot(state, viewerId = null) {
       id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, face: p.face,
       hp: p.hp, maxHp: p.maxHp, energy: p.energy, maxEnergy: p.maxEnergy,
       shield: p.shield, dead: p.dead, cc: p.cc, respawnAt: p.respawnAt,
-      kills: p.kills, deaths: p.deaths, cds: p.cds, element: p.char.element,
+      kills: p.kills, deaths: p.deaths, cds: p.cds, element: p.char.element, stat: p.stat,
       combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)),
       stun: state.t < p.stunUntil || p.cc === 'stun',
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),

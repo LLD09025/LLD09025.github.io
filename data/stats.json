@@ -1,5 +1,5 @@
 {
-  "total": 106,
+  "total": 114,
   "assets": [
     {
       "name": "dsh-1.3.0.apk",
@@ -12,6 +12,12 @@
       "tag": "apk-caiji-3.0",
       "size": 503757,
       "count": 11
+    },
+    {
+      "name": "dsh-0.12.0.apk",
+      "tag": "apk-dsh-0.12.0",
+      "size": 81959724,
+      "count": 5
     },
     {
       "name": "dsh-0.11.0.apk",
@@ -38,9 +44,9 @@
       "count": 5
     },
     {
-      "name": "dsh-0.12.0.apk",
-      "tag": "apk-dsh-0.12.0",
-      "size": 81959724,
+      "name": "dsh-1.2.0.apk",
+      "tag": "apk-dsh-1.2.0",
+      "size": 124623,
       "count": 4
     },
     {
@@ -48,6 +54,18 @@
       "tag": "apk-dsh-1.1.0",
       "size": 120527,
       "count": 4
+    },
+    {
+      "name": "a001.webp",
+      "tag": "win-xiaoyu-0.1",
+      "size": 3958494,
+      "count": 3
+    },
+    {
+      "name": "a002.webp",
+      "tag": "win-xiaoyu-0.1",
+      "size": 3792986,
+      "count": 3
     },
     {
       "name": "dsh-0.8.0.apk",
@@ -74,15 +92,21 @@
       "count": 3
     },
     {
-      "name": "dsh-1.2.0.apk",
-      "tag": "apk-dsh-1.2.0",
-      "size": 124623,
-      "count": 3
+      "name": "a032.webp",
+      "tag": "win-xiaoyu-0.1",
+      "size": 3754576,
+      "count": 2
     },
     {
-      "name": "a001.webp",
+      "name": "a058.webp",
       "tag": "win-xiaoyu-0.1",
-      "size": 3958494,
+      "size": 3871844,
+      "count": 2
+    },
+    {
+      "name": "a099.webp",
+      "tag": "win-xiaoyu-0.1",
+      "size": 6712190,
       "count": 2
     },
     {
@@ -182,30 +206,6 @@
       "count": 2
     },
     {
-      "name": "a002.webp",
-      "tag": "win-xiaoyu-0.1",
-      "size": 3792986,
-      "count": 1
-    },
-    {
-      "name": "a032.webp",
-      "tag": "win-xiaoyu-0.1",
-      "size": 3754576,
-      "count": 1
-    },
-    {
-      "name": "a058.webp",
-      "tag": "win-xiaoyu-0.1",
-      "size": 3871844,
-      "count": 1
-    },
-    {
-      "name": "a099.webp",
-      "tag": "win-xiaoyu-0.1",
-      "size": 6712190,
-      "count": 1
-    },
-    {
       "name": "caiji-2.4.apk",
       "tag": "apk-caiji-2.4",
       "size": 132490,
@@ -224,11 +224,11 @@
       "count": 0
     },
     {
-      "name": "picbox-0.1.34.apk",
+      "name": "picbox-0.1.39.apk",
       "tag": "local",
-      "size": 20979236,
+      "size": 20987593,
       "count": 0
     }
   ],
-  "updated": "2026-12-05T19:18:23+00:00"
+  "updated": "2026-12-06T01:38:15+00:00"
 }

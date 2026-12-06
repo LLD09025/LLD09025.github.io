@@ -872,9 +872,9 @@
         if (dy < -140 || dy > LOOK) continue;
         var obHalfW = 30 * (ob.scale || 1);
         var obHalfH = 44 * (ob.scale || 1);
-        if (Math.abs(ob.y - hero.y) > (hero.halfH + obHalfH) * 0.78 + 40) continue;
+        if (Math.abs(ob.y - hero.y) > (CONFIG.hero.halfH + obHalfH) * 0.78 + 40) continue;
         for (var l = 0; l < 3; l++) {
-          if (Math.abs(ob.x - laneX(l)) < (hero.halfW + obHalfW) * 0.82) {
+          if (Math.abs(ob.x - laneX(l)) < (CONFIG.hero.halfW + obHalfW) * 0.82) {
             blocked[l] = true;
             row.push({ lane: l, ob: ob });
           }
@@ -908,9 +908,11 @@
         var obHalfH = 44 * (ob.scale || 1);
         var dx = Math.abs(ob.x - hero.x);
         var dy = Math.abs(ob.y - hero.y);
+        // 注意：半宽高在 CONFIG.hero 上，game.hero 里没有，写错会得到 NaN
+        var hw = CONFIG.hero.halfW, hh = CONFIG.hero.halfH;
         // 留一点宽容度，擦身而过不算撞（碰撞盒略小于车身）
-        if (dx > (hero.halfW + obHalfW) * 0.82) continue;
-        if (dy > (hero.halfH + obHalfH) * 0.78) continue;
+        if (dx > (hw + obHalfW) * 0.82) continue;
+        if (dy > (hh + obHalfH) * 0.78) continue;
         if (game.run.shield) {
           game.run.shield = false;
           game.obstacles.splice(i, 1);

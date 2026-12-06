@@ -38,13 +38,20 @@ a{color:var(--acc)}
   backdrop-filter:blur(14px);
   border-bottom:1px solid var(--line);
 }
-.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;letter-spacing:.02em}
+.homebtn{
+  flex:0 0 auto;display:flex;align-items:center;gap:4px;
+  font-size:12px;line-height:1;padding:8px 11px;border-radius:9px;
+  border:1px solid var(--line);background:rgba(255,255,255,.03);
+  color:var(--dim);text-decoration:none;transition:.18s;margin-right:10px;
+}
+.homebtn:hover,.homebtn:active{color:var(--acc);border-color:rgba(53,224,200,.45)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;letter-spacing:.02em;flex:1;min-width:0}
 .logo i{
   width:11px;height:22px;border-radius:3px;
   background:linear-gradient(180deg,var(--acc),var(--acc2));
   box-shadow:0 0 14px rgba(53,224,200,.55);
 }
-.status{font-size:12px;color:var(--dim);max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status{font-size:11.5px;color:var(--dim);max-width:38vw;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- 标签 ---------- */
 .tabs{

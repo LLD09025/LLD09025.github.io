@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 08:45
+> 最后更新：2026-12-06 09:05
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v36`（`picbox/public/sw.js`）· APK `versionCode 27 / versionName 0.1.36`
+**当前版本**：web `CACHE_VERSION = picbox-v37`（`picbox/public/sw.js`）· APK `versionCode 28 / versionName 0.1.37`
 
 ---
 
@@ -141,6 +141,28 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之三、0.1.37：真机取景黑屏修复（2026-12-06 早上）
+
+用户真机截图：取景框全黑（只有网格/水平仪等 overlay），顶栏显示 `GPU`、帧率 55 FPS。
+根因有两层，都修了：
+
+1. **video 元素在相机页没有样式**：`offscreen-video` 的样式只写在 `studio.css` 里，
+   而 Studio 是懒加载路由，进相机页时那份 CSS 根本没加载 → video 按默认尺寸/位置盖在
+   GL 画布上，同时又是黑的（纹理源不可见后 WebView 会挂起解码）。
+   **修法**：把 `.bmd-view video.offscreen-video` 写进 `procamera.css`——铺满取景器、
+   `opacity: 0.001`（对合成器可见、所以会持续解码），z-index 排到 GL 画布下面，
+   所有 overlay 统一 `z-index: 2`。取景层叠序：
+   `video(0) < GL canvas(1) < 网格/水平/直方/顶部条/rail(2~6)`。
+2. **WebView 拿不到 video 纹理时 GPU 会画出一片黑**：加了**黑帧探测**——每 1.2 秒把
+   GL 画布和 video 各缩到 32×18 采一次平均亮度，如果「画布 < 4 且 video > 12」连续 2 次，
+   自动切直通预览（CSS 滤镜近似），记 `preview-black-fallback` 诊断并 toast。
+3. 右侧工具栏新增 **「预览」◐**：手动在 GPU / 直通之间切，用户遇到黑屏可以自己一键救；
+   切直通时不带 GPU 的 LUT/蒙版细节，但画面和风格近似都在。切回前会清掉自动降级标记。
+4. 直通状态下不再每帧跑 GPU 渲染（`p` 直接为空），省电省热。
+
+注意：真机取景黑屏如果还出现，先让用户点「预览」切直通，再导诊断日志看
+`preview-black-fallback` / `render-fail` / `fps.mode`。
 
 ## 五之前之二、0.1.36：相机界面重做成 Blackmagic Camera 布局（2026-12-06 早上）
 

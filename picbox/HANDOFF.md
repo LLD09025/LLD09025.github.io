@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 12:05
+> 最后更新：2026-12-06 12:25
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v41`（`picbox/public/sw.js`）· APK `versionCode 32 / versionName 0.1.41`
+**当前版本**：web `CACHE_VERSION = picbox-v42`（`picbox/public/sw.js`）· APK `versionCode 33 / versionName 0.1.42`
 
 ---
 
@@ -141,6 +141,20 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之八、0.1.42：修图可用性 + 全站体检（2026-12-06 中午）
+
+1. **修图裁剪**（之前比例和拖动都是坏的）
+   - 比例换算错了：归一化坐标下框的像素比是 `(w*imgW)/(h*imgH)`，之前直接拿 `w/h` 比，
+     所以选 1:1 出来是长方形。已修，1:1/4:3/9:16 都准了。
+   - 裁剪框可以**手指拖动**（pointer + setPointerCapture）；遮罩改成 `clip-path` 挖洞。
+   - 「缩放」滑杆改成「框占画面百分比」（20–100%），以前是 `1/v` 的怪映射。
+   - 旋转/镜像后自动重置裁切框（`FULL`），不会再出现「转完框尺寸莫名其妙」。
+   - 裁剪层 `.rt-frame` 只包住画布，overlay 和画布严格对齐（以前 overlay 盖整个 stage，比例看着不对）。
+2. **全站体检**：10 个路由逐个加载 + 交互，0 报错（`probe-all.mjs`）。
+3. **其他页也补了画布看门狗**：证件照预览、抠图 `buildCutout` 的读回画布都改成 CPU 后端，
+   避免「读回全 0 / 预览变透明」的老问题在别的页面复现。
+4. 界面收尾：工具条选中态更明显、面板更紧凑、导出按钮直接显示成片尺寸。
 
 ## 五之前之七、0.1.41：新增「修图」+ 画布丢失系列 bug（2026-12-06 中午）
 

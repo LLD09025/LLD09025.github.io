@@ -489,8 +489,12 @@
         var other = game.obstacles[q];
         if (Math.abs(other.y - newY) < 260) nearBlocked[other.lane] = true;
       }
+      // 按洗牌后的顺序挑车道，否则永远从 0 号（左道）开始堵，
+      // 右道几乎永远安全 —— 这就是「停右道无敌」的根因
       var options = [];
-      for (var l = 0; l < 3; l++) if (!nearBlocked[l]) options.push(l);
+      for (var li = 0; li < lanes.length; li++) {
+        if (!nearBlocked[lanes[li]]) options.push(lanes[li]);
+      }
       if (options.length === 0) options = lanes.slice(0, 1); // 理论上不会发生
       var wantBlock = Math.random() < 0.32 + hard * 0.3 ? 2 : 1;
       var blockCount = Math.min(wantBlock, Math.max(1, options.length - 1));

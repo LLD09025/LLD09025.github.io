@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 12:25
+> 最后更新：2026-12-06 12:45
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v42`（`picbox/public/sw.js`）· APK `versionCode 33 / versionName 0.1.42`
+**当前版本**：web `CACHE_VERSION = picbox-v43`（`picbox/public/sw.js`）· APK `versionCode 34 / versionName 0.1.43`
 
 ---
 
@@ -141,6 +141,21 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之九、0.1.43：自建预设 + 水印 + 批量（2026-12-06 中午）
+
+### 新增：用户自建预设（`src/lib/userPresets.ts` + `src/ui/PresetBar.tsx`）
+- 修图 / 相机 / 调色三个页面都能「存为预设」：把当前风格、强度、四轴微调、美颜、相机参数
+  一起存下来，**同名同类型自动覆盖**（不会攒一堆「我的预设1/2/3」）。
+- 点预设直接套用；长按（或右键）改名；右侧 × 删除；最多存 60 套。
+- **导出/导入 JSON**：换手机、分享给别人都能带走（`图匣-预设.json`）。
+- 存储：`localStorage['picbox.presets.v1']`，只在本机，不上传。
+- 存完自动展开列表，让用户立刻看到结果（否则会以为没存上——测试踩过）。
+
+### 新增：修图页的水印与批量
+- **水印**：可输入最多 24 字，导出时画在右下角，字号按图宽自适应，带描边保证可读。
+- **批量套用**：多选图片，把当前美颜 + 调色 + 风格（+ 水印）套到每一张并逐张导出；
+  每张间隔 260ms，避免浏览器拦连续下载；单张失败不影响其它张。
 
 ## 五之前之八、0.1.42：修图可用性 + 全站体检（2026-12-06 中午）
 

@@ -6,7 +6,7 @@
  *   - 图片 / 字体 / txt 走「先缓存、后台更新」，最快
  *   - 每次改版把 VERSION 改一下就自动清旧缓存
  */
-const VERSION = 'lld-5c30adca';
+const VERSION = 'lld-3cf93c33';
 const STATIC_CACHE = VERSION + '-static';
 const PAGE_CACHE = VERSION + '-pages';
 

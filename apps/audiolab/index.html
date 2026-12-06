@@ -233,6 +233,31 @@
   <div class="seqwrap" id="mkGrid"></div>
 
   <div class="card">
+    <div class="row tight" style="justify-content:space-between">
+      <label>编辑旋律轨
+        <select id="mkTrack">
+          <option value="lead">主旋</option>
+          <option value="chord">和弦</option>
+          <option value="bass">贝斯</option>
+          <option value="pad">铺底</option>
+        </select>
+      </label>
+      <button class="btn ghost sm" id="btnTrackClear">清空这一轨</button>
+    </div>
+    <div class="pianoroll" id="pianoRoll"></div>
+    <p class="hint" id="prHint">点格子画音符，同一行连着的格子会自动连成一个音</p>
+  </div>
+
+  <div class="card">
+    <h3>人声 / 麦克风</h3>
+    <div class="row tight">
+      <button class="btn" id="btnRec">🎤 开始录音</button>
+      <button class="btn ghost sm" id="btnRecDel" hidden>删除录音</button>
+    </div>
+    <p class="hint" id="recStatus">还没录音 —— 录完点「播放」，人声会和伴奏一起响</p>
+  </div>
+
+  <div class="card">
     <h3>导出</h3>
     <div class="row">
       <label>格式

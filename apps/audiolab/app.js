@@ -1145,15 +1145,19 @@ function noteFreq(name) {
 }
 
 const TRACK_DEFS = [
-  { id: 'kick', name: '底鼓', inst: 'kick', notes: null },
-  { id: 'snare', name: '军鼓', inst: 'snare', notes: null },
-  { id: 'hat', name: '踩镲', inst: 'hat', notes: null },
-  { id: 'clap', name: '拍手', inst: 'clap', notes: null },
-  { id: 'bass', name: '贝斯', inst: 'bass', notes: ['A1', 'B1', 'C2', 'D2', 'E2', 'F2', 'G2', 'A2'], def: 'A1' },
-  { id: 'chord', name: '和弦', inst: 'chord', notes: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4'], def: 'A3' },
-  { id: 'lead', name: '主旋', inst: 'lead', notes: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5'], def: 'A4' },
-  { id: 'pad', name: '铺底', inst: 'pad', notes: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'C4', 'E4'], def: 'C4' }
+  { id: 'kick', name: '底鼓', inst: 'kick', drum: true },
+  { id: 'snare', name: '军鼓', inst: 'snare', drum: true },
+  { id: 'hat', name: '踩镲', inst: 'hat', drum: true },
+  { id: 'clap', name: '拍手', inst: 'clap', drum: true },
+  { id: 'bass', name: '贝斯', inst: 'bass', melodic: true, low: 36, high: 60 },
+  { id: 'chord', name: '和弦', inst: 'chord', melodic: true, low: 48, high: 72 },
+  { id: 'lead', name: '主旋', inst: 'lead', melodic: true, low: 60, high: 84 },
+  { id: 'pad', name: '铺底', inst: 'pad', melodic: true, low: 48, high: 72 }
 ];
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+function midiName(m) { return NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1); }
+function midiFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
 const DEFAULT_PAT = {
   kick: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
@@ -1175,15 +1179,58 @@ function initSeq() {
   MK.tracks = TRACK_DEFS.map(def => ({
     def,
     steps: new Array(256).fill(0),
-    note: def.def || null,
-    vol: def.inst === 'hat' ? 0.5 : 0.85
+    grid: Object.create(null),
+    vol: def.inst === 'hat' ? 0.5 : (def.melodic ? 0.7 : 0.85)
   }));
-  // 默认节奏铺满整个长度
-  MK.tracks.forEach((t, i) => {
+  MK.tracks.forEach(t => {
+    if (!t.def.drum) return;
     const pat = DEFAULT_PAT[t.def.id] || [];
     for (let s = 0; s < 256; s++) t.steps[s] = pat.length ? pat[s % 16] : 0;
   });
+  seedSong();
   renderSeq();
+  renderPianoRoll();
+}
+
+function trackById(id) {
+  for (let i = 0; i < MK.tracks.length; i++) if (MK.tracks[i].def.id === id) return MK.tracks[i];
+  return null;
+}
+
+function setNote(tr, midi, start, len) {
+  if (!tr.grid[midi]) tr.grid[midi] = new Uint8Array(256);
+  for (let i = 0; i < len && start + i < 256; i++) tr.grid[midi][start + i] = 1;
+}
+
+/* 一打开就有一段像样的编曲，不是只有鼓 */
+function seedSong() {
+  const bar = 16;
+  const prog = [
+    { root: 45, triad: [57, 60, 64] },   // Am
+    { root: 41, triad: [53, 57, 60] },   // F
+    { root: 48, triad: [55, 60, 64] },   // C
+    { root: 43, triad: [55, 59, 62] }    // G
+  ];
+  const bass = trackById('bass'), chord = trackById('chord'),
+        pad = trackById('pad'), lead = trackById('lead');
+  if (!bass) return;
+  for (let b = 0; b < 16; b++) {
+    const c = prog[b % 4];
+    const base = b * bar;
+    setNote(bass, c.root, base, 6);
+    setNote(bass, c.root, base + 6, 4);
+    setNote(bass, c.root + 12, base + 10, 4);
+    c.triad.forEach(n => setNote(chord, n, base, 12));
+    setNote(pad, c.triad[1] + 12, base, 15);
+  }
+  // 主旋律：32 步循环，8 次
+  const mel = [
+    [76, 0, 3], [74, 3, 3], [72, 6, 2], [69, 8, 4],
+    [72, 12, 4], [69, 16, 3], [67, 19, 3], [64, 22, 2], [67, 24, 4], [72, 28, 4]
+  ];
+  for (let rep = 0; rep < 8; rep++) {
+    mel.forEach(([m, st, ln]) => setNote(lead, m, rep * 32 + st, ln));
+  }
 }
 
 let seqCells = [];
@@ -1195,6 +1242,7 @@ function renderSeq() {
   seqCells = [];
   const frag = document.createDocumentFragment();
   MK.tracks.forEach((t, ti) => {
+    if (!t.def.drum) return;
     const row = document.createElement('div');
     row.className = 'seqrow';
 
@@ -1203,17 +1251,6 @@ function renderSeq() {
     const b = document.createElement('b');
     b.textContent = t.def.name;
     nameBox.appendChild(b);
-    if (t.def.notes) {
-      const sel = document.createElement('select');
-      t.def.notes.forEach(n => {
-        const o = document.createElement('option');
-        o.value = n; o.textContent = n;
-        if (n === t.note) o.selected = true;
-        sel.appendChild(o);
-      });
-      sel.addEventListener('change', () => { t.note = sel.value; });
-      nameBox.appendChild(sel);
-    }
     row.appendChild(nameBox);
 
     const steps = document.createElement('div');
@@ -1232,6 +1269,130 @@ function renderSeq() {
   });
   box.appendChild(frag);
 }
+
+/* ---------------- 钢琴卷帘 ---------------- */
+function currentMelodicTrack() {
+  const sel = el('mkTrack');
+  return trackById(sel ? sel.value : 'lead') || trackById('lead');
+}
+
+function renderPianoRoll() {
+  const box = el('pianoRoll');
+  if (!box) return;
+  const tr = currentMelodicTrack();
+  if (!tr) { box.innerHTML = ''; return; }
+  const total = totalSteps();
+  const low = tr.def.low, high = tr.def.high;
+  box.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (let midi = high; midi >= low; midi--) {
+    const row = document.createElement('div');
+    row.className = 'prrow';
+    const lab = document.createElement('div');
+    lab.className = 'prlabel' + (midi % 12 === 0 ? ' oct' : '');
+    lab.textContent = midi % 12 === 0 ? midiName(midi) : '';
+    row.appendChild(lab);
+    const cells = document.createElement('div');
+    cells.className = 'prcells';
+    cells.style.gridTemplateColumns = 'repeat(' + total + ',minmax(0,1fr))';
+    const g = tr.grid[midi];
+    for (let st = 0; st < total; st++) {
+      const c = document.createElement('button');
+      c.className = 'prcell' + (st % 4 === 0 ? ' beat' : '') + (g && g[st] ? ' on' : '');
+      c.dataset.s = st;
+      c.dataset.m = midi;
+      cells.appendChild(c);
+    }
+    row.appendChild(cells);
+    frag.appendChild(row);
+  }
+  box.appendChild(frag);
+  const hint = el('prHint');
+  if (hint) hint.textContent = tr.def.name + ' · ' + midiName(low) + ' – ' + midiName(high) + ' · 点格子画音符，同一行连着的格子会自动连成一个音';
+}
+
+function refreshPrRow(tr, midi) {
+  const cells = document.querySelectorAll('#pianoRoll .prcell');
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    if (+c.dataset.m !== midi) continue;
+    c.classList.toggle('on', !!(tr.grid[midi] && tr.grid[midi][+c.dataset.s]));
+  }
+}
+
+function previewMidi(tr, midi) {
+  const ac = AC();
+  const g = ac.createGain();
+  g.gain.value = 0.9;
+  g.connect(ac.destination);
+  triggerInst(ac, g, tr.def.inst, midiFreq(midi), ac.currentTime + 0.01, 0.9, 0.3);
+}
+
+if (el('pianoRoll')) {
+  el('pianoRoll').addEventListener('click', e => {
+    const c = e.target.closest && e.target.closest('.prcell');
+    if (!c) return;
+    const tr = currentMelodicTrack();
+    if (!tr) return;
+    const st = +c.dataset.s, midi = +c.dataset.m;
+    if (!tr.grid[midi]) tr.grid[midi] = new Uint8Array(256);
+    tr.grid[midi][st] = tr.grid[midi][st] ? 0 : 1;
+    refreshPrRow(tr, midi);
+    if (tr.grid[midi][st]) previewMidi(tr, midi);
+  });
+}
+if (el('mkTrack')) el('mkTrack').addEventListener('change', renderPianoRoll);
+if (el('btnTrackClear')) el('btnTrackClear').addEventListener('click', () => {
+  const tr = currentMelodicTrack();
+  if (tr) { tr.grid = Object.create(null); renderPianoRoll(); toast('已清空这一轨'); }
+});
+
+/* ---------------- 人声录音 ---------------- */
+const REC = { rec: null, chunks: [], on: false };
+
+async function toggleRecord() {
+  if (REC.on && REC.rec) { REC.rec.stop(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return toast('这个环境不支持录音', true);
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    const mr = new MediaRecorder(stream);
+    REC.chunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
+    mr.onstop = async () => {
+      REC.on = false;
+      el('btnRec').textContent = '🎤 开始录音';
+      try { stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      try {
+        const blob = new Blob(REC.chunks, { type: mr.mimeType || 'audio/webm' });
+        const buf = await AC().decodeAudioData(await blob.arrayBuffer());
+        MK.vocal = { buf: buf, vol: 0.9 };
+        el('recStatus').textContent = '已录 ' + buf.duration.toFixed(1) + ' 秒';
+        el('btnRecDel').hidden = false;
+        toast('人声录好了，点播放一起听');
+      } catch (e) {
+        toast('录音解码失败：' + (e.message || e), true);
+      }
+    };
+    mr.start();
+    REC.rec = mr;
+    REC.on = true;
+    el('btnRec').textContent = '⏹ 停止录音';
+    el('recStatus').textContent = '录音中…（再点一次停止）';
+  } catch (e) {
+    toast('拿不到麦克风：' + (e.message || e) + '（需要允许麦克风权限）', true);
+  }
+}
+if (el('btnRec')) el('btnRec').addEventListener('click', toggleRecord);
+if (el('btnRecDel')) el('btnRecDel').addEventListener('click', () => {
+  MK.vocal = null;
+  el('recStatus').textContent = '还没录音';
+  el('btnRecDel').hidden = true;
+  toast('录音已删除');
+});
 
 /* 音序器点击：事件委托，256 个格子只挂一个监听 */
 el('mkGrid').addEventListener('click', e => {
@@ -1265,8 +1426,10 @@ function envGain(ac, t, peak, attack, decay, sustain, dur) {
   return g;
 }
 
-function triggerInst(ac, dest, inst, freq, t, vol) {
+function triggerInst(ac, dest, inst, freq, t, vol, durSec) {
   const spb = 60 / (+el('mkBpm').value || 100) / 4;
+  const defDur = inst === 'chord' ? spb * 3.6 : inst === 'pad' ? spb * 8 : spb * 1.6;
+  const noteDur = durSec || defDur;
   const nz = () => {
     const n = ac.createBufferSource();
     n.buffer = getNoise(ac);
@@ -1331,8 +1494,8 @@ function triggerInst(ac, dest, inst, freq, t, vol) {
   }
 
   // 旋律类
-  const f0 = noteFreq(freq || 'A4');
-  const dur = spb * 1.6;
+  const f0 = typeof freq === 'number' ? freq : noteFreq(freq || 'A4');
+  const dur = noteDur;
   if (inst === 'bass') {
     const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
     o.type = 'sawtooth'; o.frequency.value = f0;
@@ -1354,9 +1517,9 @@ function triggerInst(ac, dest, inst, freq, t, vol) {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.20 * vol, t + 0.03);
       g.gain.exponentialRampToValueAtTime(0.12 * vol, t + 0.2);
-      g.gain.exponentialRampToValueAtTime(0.0006, t + spb * 3.6);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
       o.connect(g).connect(dest);
-      o.start(t); o.stop(t + spb * 3.7);
+      o.start(t); o.stop(t + dur + 0.05);
     });
     return;
   }
@@ -1369,9 +1532,9 @@ function triggerInst(ac, dest, inst, freq, t, vol) {
       lp.type = 'lowpass'; lp.frequency.value = 1800;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.10 * vol, t + 0.35);
-      g.gain.exponentialRampToValueAtTime(0.0006, t + spb * 8);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
       o.connect(lp).connect(g).connect(dest);
-      o.start(t); o.stop(t + spb * 8.2);
+      o.start(t); o.stop(t + dur + 0.1);
     });
     return;
   }
@@ -1401,8 +1564,22 @@ function previewStep(track) {
 function playStepAt(ac, dest, stepIdx, t, vol) {
   const total = totalSteps();
   const s = stepIdx % total;
+  const spb = 60 / (+el('mkBpm').value || 100) / 4;
   MK.tracks.forEach(tr => {
-    if (tr.steps[s]) triggerInst(ac, dest, tr.def.inst, tr.note, t, tr.vol * vol);
+    if (tr.def.drum) {
+      if (tr.steps[s]) triggerInst(ac, dest, tr.def.inst, null, t, tr.vol * vol);
+      return;
+    }
+    // 旋律：只在该音符的起点触发，时值由连续格子长度决定
+    for (const key in tr.grid) {
+      const row = tr.grid[key];
+      if (!row[s]) continue;
+      if (s > 0 && row[s - 1]) continue;
+      let e = s;
+      while (e < total && row[e]) e++;
+      const len = e - s;
+      triggerInst(ac, dest, tr.def.inst, midiFreq(+key), t, tr.vol * vol, spb * len * 0.96);
+    }
   });
 }
 
@@ -1440,6 +1617,17 @@ function startSeq() {
     MK.bus.connect(ac.destination);
   }
   MK.bus.gain.value = 1;
+  if (MK.vocal) {
+    try {
+      const vs = ac.createBufferSource();
+      vs.buffer = MK.vocal.buf;
+      const vg = ac.createGain();
+      vg.gain.value = MK.vocal.vol;
+      vs.connect(vg).connect(ac.destination);
+      vs.start(ac.currentTime + 0.08);
+      MK.vocalSrc = vs;
+    } catch (e) { }
+  }
   MK.playing = true;
   MK.step = 0;
   MK.nextTime = ac.currentTime + 0.08;
@@ -1449,6 +1637,7 @@ function startSeq() {
 function stopSeq() {
   MK.playing = false;
   clearInterval(MK.timer); MK.timer = 0;
+  if (MK.vocalSrc) { try { MK.vocalSrc.stop(); } catch (e) { } MK.vocalSrc = null; }
   el('btnMkPlay').textContent = '▶ 播放';
   el('mkGrid').querySelectorAll('.step.playing').forEach(b => b.classList.remove('playing'));
 }
@@ -1458,11 +1647,15 @@ el('btnMkPlay').addEventListener('click', () => {
 });
 el('btnMkStop').addEventListener('click', stopSeq);
 el('btnMkClear').addEventListener('click', () => {
-  MK.tracks.forEach(t => t.steps.fill(0));
-  renderSeq();
-  toast('已清空');
+  MK.tracks.forEach(t => { t.steps.fill(0); t.grid = Object.create(null); });
+  renderSeq(); renderPianoRoll();
+  toast('已清空全部轨道');
 });
-['mkBars'].forEach(id => el(id).addEventListener('change', () => { if (MK.tracks.length) renderSeq(); }));
+['mkBars'].forEach(id => el(id).addEventListener('change', () => {
+  if (!MK.tracks.length) return;
+  renderSeq();
+  renderPianoRoll();
+}));
 
 async function exportSong() {
   initSeq();
@@ -1470,7 +1663,8 @@ async function exportSong() {
   const bars = parseInt(el('mkBars').value, 10) || 2;
   const total = 16 * bars;
   const spb = 60 / bpm / 4;
-  const dur = total * spb + 2.0;
+  const vocalLen = MK.vocal ? MK.vocal.buf.duration : 0;
+  const dur = Math.max(total * spb + 2.0, vocalLen + 0.5);
   const sr = 44100;
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const oac = new OAC(2, Math.ceil(sr * dur), sr);
@@ -1478,6 +1672,16 @@ async function exportSong() {
   bus.gain.value = +el('mkVol').value;
   bus.connect(oac.destination);
   for (let i = 0; i < total; i++) playStepAt(oac, bus, i, i * spb + 0.05, 1);
+  if (MK.vocal) {
+    try {
+      const vs = oac.createBufferSource();
+      vs.buffer = MK.vocal.buf;
+      const vg = oac.createGain();
+      vg.gain.value = MK.vocal.vol;
+      vs.connect(vg).connect(bus);
+      vs.start(0.05);
+    } catch (e) { }
+  }
   const rendered = await oac.startRendering();
 
   const L = rendered.getChannelData(0);
@@ -1500,8 +1704,25 @@ el('btnMkExport').addEventListener('click', async () => {
   try {
     const { LL, RR, sr } = await exportSong();
     const fmt = el('mkFormat').value;
-    const blob = await renderWavBlob(LL, RR, sr, 16);
     const base = (el('mkName').value || '我的作品').trim() || '我的作品';
+
+    if (await probeMode()) {
+      const canMp3 = fmt === 'mp3' && window.lamejs;
+      const blob = canMp3
+        ? encodeMp3(LL, RR, sr, 256)
+        : new Blob([encodeWav(LL, RR, sr, 16)], { type: 'audio/wav' });
+      const fn = base + (canMp3 ? '.mp3' : '.wav');
+      downloadBlob(blob, fn);
+      el('mkResult').className = 'result';
+      el('mkResult').innerHTML = '<div class="fileline">已生成 ' + fn + '</div>' +
+        '<div>已下载到「下载」目录 · ' + hsize(blob.size) +
+        (canMp3 ? '' : ' · 网页版出 WAV，要更多格式用 APK') + '</div>';
+      toast('曲子做好了 · ' + fn);
+      hideOverlay();
+      return;
+    }
+
+    const blob = await renderWavBlob(LL, RR, sr, 16);
     const res = await sendRender(blob, base + '.' + fmt, fmt, '256', 44100, 2);
     resultBlock(el('mkResult'), res, '成品：');
     if (res.ok) { toast('曲子做好了 · ' + res.name); autoSaveToMusic(res); }

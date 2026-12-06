@@ -3,7 +3,7 @@
 > 这是两个 DSH 对话之间的**交接文件**。谁动过这个仓库，就在这里记一笔。
 > 用法：开工前先读这个文件；收工前把你这边的状态补到「第四节」。
 
-最后更新：2026-12-05 21:05 · 「GitHub 涨星与仓库优化」下载区整理（第九节）
+最后更新：2026-12-06 · 「网站发布 / 法律页」补三页法律文件 + 全站署名 + AudioLab 介绍页（第十节）
 
 ---
 
@@ -410,3 +410,55 @@ Windows 桌宠版是 **v0.1 工程包，不是双击能跑的 exe**：要在电�
 1. `apps/shottext/index.html` 里内嵌了整段法律文本（离线也能读），文案与 `legal/*.html` 同源，改的时候两边一起改（或参考 `apps/shottext/tools/gen-legal.py`）。
 2. 工具**没有任何外链**（不加载 CDN / 字体 / 统计），保持这个特性，别往里面塞远程脚本。
 3. 独立仓库 `LLD09025/shottext` 已备好推送（见对话），建好仓库后一条命令即可 push；建好记得开 Pages。
+
+---
+
+## 十、2026-12-06 · 法律页三件套 + 全站署名 + 声波工坊 AudioLab（提交 `aa1fbd4`）
+
+**会话**：网站发布（site-legal）· **完成度**：已推送并线上验证（5 个页面全 200）
+
+### 1. 新增文件
+
+| 文件 | 内容 |
+| --- | --- |
+| `privacy.html` | 隐私政策：纯静态站点、不设账号、不收集个人信息、localStorage 用途、GitHub Pages 常规日志、站内外部请求、第三方外链、未成年人声明、联系方式、政策变更 |
+| `terms.html` | 服务条款：个人作品展示、可做/禁做清单、下载软件按各自许可证、AS IS 无担保、修改与中断权、知识产权、适用法律（中华人民共和国）、条款变更 |
+| `disclaimer.html` | 免责声明：仅供学习与个人使用、使用风险自负、第三方内容与链接免责、无明示或暗示担保、侵权联系即删（DMCA 式六要素 + 3 个工作日）、非专业建议 |
+| `apps/audiolab.html` | 「声波工坊 AudioLab」介绍页：五页面结构（剪辑/提取/创作/工具/作品）、8 轨音序器、8 种导出格式、ffmpeg 滤镜（afftdn / rubberband / loudnorm）、怎么用、免责、信息表、版本与更新记录 |
+
+三张法律页与 `legal.html` 用同一套内联样式（配色/排版完全一致、无新框架），每页顶部「← 返回首页」、页脚 `作者：爱偷懒的端`，并互相交叉链接。`legal.html` 顶部加了指向三页的入口。
+
+### 2. 全站页脚
+
+- 所有页面（根目录 + `apps/*.html` + `downloads/*.html` + `apps/caiji/` + `apps/shottext/`）页脚插入一行：
+  `© 2026 爱偷懒的端 · 隐私政策 · 服务条款 · 免责声明`（相对路径按目录自动加 `../`）
+- `index.html` 的 `.flinks` 里把原先指向 `legal.html#disclaimer|privacy|terms` 的三条换成了三个独立页面，并保留「法律总览 → legal.html」
+- **没动任何正文**，只加页脚；署名全站统一为「爱偷懒的端」（`read.html` 里的 `${work.author}` 是每篇小说自己的作者字段，未动）
+
+### 3. 同步的其它位置
+
+| 位置 | 改动 |
+| --- | --- |
+| `sitemap.xml` | 新增 3 条法律页 + `apps/audiolab.html`，共 33 条 |
+| `README.md` | 作品表加一行 AudioLab，徽章 15 → **16** |
+| `sw.js` | `scripts/stamp-sw.py` 自动打版本（没手改 VERSION） |
+| `index.html` | `const APPS` **顶部**插入 AudioLab 一条，`file` 指向 `https://github.com/LLD09025/audiolab/releases/latest/download/AudioLab-1.0.apk`，`page: apps/audiolab.html` |
+
+### 4. 还悬着的（留给下一轮）
+
+1. **`LLD09025/audiolab` 仓库还没建**。内容已备好在 `/root/dsh/audiolab-repo/`（README / LICENSE / .gitignore / web / android / AudioLab-1.0.apk / PUSH-TODO.md）。
+   手上只有 `LLD09025.github.io` 的部署密钥（`ssh -T` 回 `Hi LLD09025/LLD09025.github.io!`），**建不了新仓库**。
+   建仓库要 PAT（`Administration: write` + `Contents: write`），或者手动建空仓库 + 把 `publish-kit/lld_site_key.pub` 加成带 write 的 Deploy key。
+   仓库一建好，`index.html` 里那条 APK 链接和介绍页的下载按钮立刻生效（现在点会 404）。
+2. **`preflight.py` 报了 3 条历史遗留的误报/旧问题**（不是这次引入的）：
+   - `图匣: downloads/picbox-0.1.41.apk 不存在` —— 仓库里实际是 `picbox-0.1.44.apk`，`index.html` 那条 `file` 需要跟着改（**动 `const APPS` 前先看这里**）
+   - `超级小车神: apps/hero-drive/?v=04` —— 带查询串，preflight 当成文件路径误报，实际 `apps/hero-drive/index.html` 存在
+   - `DSH 破·三件套: downloads/dsh/dsh-entropy-1.0.2.tgz` —— 文件在仓库里确实存在，是本地稀疏检出的误报
+3. **`picbox/index.html` 是打包后的 SPA，没有 `<footer>`**，这次没往里塞页脚（怕破坏构建产物）。
+4. `apps/caiji/art/cards/*.jpg` 里有几张在本地稀疏检出的工作副本里显示为 modified，**不是内容改动**，没提交、没推送。
+
+### 5. 环境坑（这一轮踩得很惨，写下来省得下一个人再踩）
+
+- 容器 `/dev/null` 一度变成 `EACCES`（`open` 直接被拒），连锁导致 `bash` 工具 `spawn bash EACCES`、`git` 全部命令 `fatal: could not open '/dev/null'`、`ssh` `Couldn't open /dev/null`、`nohup` 起不来。
+- 绕过：把 `/usr/bin/git` 和 `/usr/bin/ssh` 各复制一份，把里面的 `/dev/null` 字符串替换成等长的 `/tmp/dev0`（普通空文件），再把 `GIT_EXEC_PATH` 指到一个软链目录（166 个 helper 全指向打过补丁的 git）。**App 里「设置 → 容器终端 → 一键修复容器」之后一切恢复正常，这堆补丁就不需要了**（`/root/bin`、`/root/gitcore` 可删）。
+- 内存也很紧（dsh RSS 到过 2.5 GB，峰值 2.9 GB，App 侧累计重启 17 次），`git` 的按需拉 blob 会被 OOM 打断；`--filter=blob:none --depth 1` 克隆后配合 `sparse-checkout` 是最省的做法。

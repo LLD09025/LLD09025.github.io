@@ -385,3 +385,28 @@ Windows 桌宠版是 **v0.1 工程包，不是双击能跑的 exe**：要在电�
 
 - `win-<名字>-<版本>`：桌面版套件（exe 或工程 zip）
 - 动画素材也可以挂在这个 Release 下当在线资源用（预览页就是这么取的）
+
+---
+
+## 六、2026-12-06 · 「截图改字器」
+
+**会话**：截图改字器（截图改字工具 + 法律文件）
+**作者署名**：爱偷懒的端
+
+### 动了哪些文件
+
+| 文件 | 动作 |
+| --- | --- |
+| `apps/shottext/` | 新增。工具本体 `index.html`（1.7 MB 单文件，示例图内嵌）+ `legal/`（条款/隐私/免责三页）+ `README.md` + `LICENSE` |
+| `apps/shottext.html` | 新增。作品介绍页（用 `assets/tool.css`，带 iframe 试玩） |
+| `index.html` | `const APPS` 顶部插入一条「截图改字器」，`file: apps/shottext/index.html`、`page: apps/shottext.html` |
+| `sitemap.xml` | 追加 `apps/shottext.html` |
+| `README.md` | 作品表加一行，徽章作品数 14 → 15 |
+| `sw.js` | `scripts/stamp-sw.py` 自动打版本 |
+| 本文件 | 你正在读的这段 |
+
+### 注意事项
+
+1. `apps/shottext/index.html` 里内嵌了整段法律文本（离线也能读），文案与 `legal/*.html` 同源，改的时候两边一起改（或参考 `apps/shottext/tools/gen-legal.py`）。
+2. 工具**没有任何外链**（不加载 CDN / 字体 / 统计），保持这个特性，别往里面塞远程脚本。
+3. 独立仓库 `LLD09025/shottext` 已备好推送（见对话），建好仓库后一条命令即可 push；建好记得开 Pages。

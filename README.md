@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://lld09025.github.io/"><img alt="网站" src="https://img.shields.io/badge/%E6%89%93%E5%BC%80%E7%BD%91%E7%AB%99-lld09025.github.io-7c5cff?style=flat-square"></a>
-  <a href="https://lld09025.github.io/#apps"><img alt="作品" src="https://img.shields.io/badge/%E4%BD%9C%E5%93%81-14%20%E4%B8%AA-22c55e?style=flat-square"></a>
+  <a href="https://lld09025.github.io/#apps"><img alt="作品" src="https://img.shields.io/badge/%E4%BD%9C%E5%93%81-15%20%E4%B8%AA-22c55e?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
   <img alt="无广告" src="https://img.shields.io/badge/%E5%B9%BF%E5%91%8A-0-ff6b6b?style=flat-square">
   <img alt="无追踪" src="https://img.shields.io/badge/Cookie-0-9aa4b2?style=flat-square">
@@ -31,6 +31,7 @@
 
 | 作品 | 平台 | 一句话 | 入口 |
 | --- | --- | --- | --- |
+| **截图改字器** | 网页 | 点一下截图里的文字，就能原地改掉它：自动认字行、自动吸走背景色与字色、字号边打边缩，抹掉的原文看不出补丁。纯前端零上传，单文件断网可用。 | [玩](apps/shottext.html) · [下载](apps/shottext/index.html) |
 | **菜鸡耻辱** | 安卓 · 网页 | 战国题材格斗：1v1 实时对战、推塔、2-6 人乱斗，还有原创《战国杀》卡牌。能把朋友的全身照自动抠图做成武将立牌，抠不准还能用笔刷自己修。 | [玩](https://lld09025.github.io/apps/caiji/) |
 | **超级小车神** | 网页 | 三车道高速追逐：车自动加速，左右切道躲车流、捡金币、擦身而过加连击。带氮气 / 护盾 / 磁铁道具，撞车能看广告原地复活，车房能解锁 4 台车。纯 Canvas 手写，竖屏点开就玩。 | [玩](https://lld09025.github.io/apps/hero-drive/) |
 | **墨匣** | 安卓 | 本地阅读器，只读你自己导入的 txt / epub。自动分章、划词翻译、整章连播朗读，v4.2 还能两台设备点对点加密传书，不经过服务器。 | [看](https://lld09025.github.io/apps/moxia.html) |

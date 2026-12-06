@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="爱偷懒的端">
+<title>隐私政策 · 截图改字器 ShotText</title>
+<style>
+:root{--bg:#0b0d12;--panel:#141821;--line:#232a38;--tx:#e6eaf2;--tx2:#8d97aa;--acc:#3b82f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);
+  font:15px/1.85 system-ui,-apple-system,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:24px 18px 72px}
+.top{display:flex;align-items:center;gap:10px;padding:14px 0 6px;border-bottom:1px solid var(--line);margin-bottom:22px;flex-wrap:wrap}
+.top a{color:var(--tx2);text-decoration:none;font-size:13px}
+.top a:hover{color:var(--acc)}
+h1{font-size:22px;margin:8px 0 4px}
+h2{font-size:16px;margin:26px 0 8px;color:#cfd8e6}
+p{margin:8px 0;color:#c3cbd9}
+ul{color:#c3cbd9;padding-left:20px}
+li{margin:5px 0}
+a{color:var(--acc)}
+.hl{background:#161d2b;border-left:3px solid var(--acc);padding:10px 14px;border-radius:0 8px 8px 0;color:#dfe6f2}
+.meta{color:var(--tx2);font-size:12.5px;margin-top:26px}
+.foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--tx2);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap}
+.foot a{color:var(--tx2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top">
+  <a href="../index.html">← 截图改字器</a>
+  <span style="color:#2b3444">|</span>
+  <a href="terms.html">使用条款</a>
+  <a href="privacy.html">隐私政策</a>
+  <a href="disclaimer.html">免责声明</a>
+</div>
+<h1>隐私政策</h1>
+
+<h2>一句话版本</h2>
+<p class="hl">你的图片和文字<strong>不会离开这台设备</strong>。本工具没有服务器、没有账号、没有统计、没有第三方脚本。</p>
+
+<h2>一、我们收集哪些信息</h2>
+<p>1.1 <strong>不收集任何个人信息。</strong>本工具不需要注册、不要求登录、不读取你的通讯录、位置、相册目录或设备标识。</p>
+<p>1.2 不接入任何统计、埋点、广告或崩溃上报 SDK。</p>
+
+<h2>二、图片与文字如何处理</h2>
+<p>2.1 你选择的图片通过浏览器的本地文件接口读入，被绘制到页面内的 Canvas 上；所有取色、抹字、排版、导出操作均在本机内存中完成。</p>
+<p>2.2 <strong>不会上传、不会缓存到服务器、不会备份到云端。</strong>关闭或刷新页面后，内存中的图片数据即被释放。</p>
+<p>2.3 导出的 PNG 由浏览器直接生成并交给系统下载/保存流程，同样不经过任何服务器。</p>
+
+<h2>三、本地存储</h2>
+<p>3.1 本工具<strong>不写入</strong> Cookie、IndexedDB 或服务器端 Session。</p>
+<p>3.2 若你使用"记住偏好"类功能（如上次的字体、颜色），相关设置仅保存在你浏览器自身的 localStorage 中，可随时通过清除浏览器数据删除。</p>
+
+<h2>四、第三方与网络请求</h2>
+<p>4.1 本工具<strong>零外链</strong>：不加载 CDN 字体、不加载统计脚本、不请求任何远程接口，因此可以断网使用。</p>
+<p>4.2 本项目页面托管在 GitHub Pages 上。你访问托管页面时，GitHub 可能按其自身隐私政策记录访问日志（IP、User-Agent 等）。这部分与作者无关，详见 GitHub 的隐私声明。</p>
+<p>4.3 若你使用的是下载到本地的单文件版本，则完全没有任何网络请求。</p>
+
+<h2>五、未成年人</h2>
+<p>5.1 本工具不面向 14 周岁以下儿童单独提供服务，也不会有意收集儿童信息（事实上不收集任何人的信息）。</p>
+<p>5.2 未成年人在监护人指导下使用本工具，并应遵守所在平台与法律对内容发布的要求。</p>
+
+<h2>六、数据安全</h2>
+<p>6.1 由于不存在数据传输与集中存储，通常意义上的"数据泄露"风险被降到最低。</p>
+<p>6.2 请自行注意：你在公共设备上使用本工具时，浏览器内存与下载文件可能被他人看到。</p>
+
+<h2>七、你的权利</h2>
+<p>7.1 由于作者不持有你的任何数据，通常不存在"查阅、更正、删除、导出"的操作对象。</p>
+<p>7.2 你可以随时清除浏览器数据以删除本工具在本机留下的任何痕迹。</p>
+
+<h2>八、政策变更</h2>
+<p>8.1 本政策更新后在本页面公布即生效。若未来引入任何联网功能，作者会在此明确说明其范围与目的。</p>
+
+<h2>九、联系方式</h2>
+<p>隐私相关问题请通过 <a href="https://github.com/LLD09025/LLD09025.github.io/issues" target="_blank" rel="noopener">GitHub Issues</a> 提出。</p>
+<p class="meta">生效日期：2026 年 12 月 6 日 · 版本 v1.0</p>
+
+<div class="foot">
+  <span>作者：爱偷懒的端</span>
+  <span>版本 v1.0</span>
+  <a href="https://lld09025.github.io/">lld09025.github.io</a>
+  <a href="https://lld09025.github.io/apps/shottext.html" target="_blank" rel="noopener">源代码</a>
+</div>
+</div>
+</body>
+</html>

@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 12:45
+> 最后更新：2026-12-06 13:05
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v43`（`picbox/public/sw.js`）· APK `versionCode 34 / versionName 0.1.43`
+**当前版本**：web `CACHE_VERSION = picbox-v44`（`picbox/public/sw.js`）· APK `versionCode 35 / versionName 0.1.44`
 
 ---
 
@@ -141,6 +141,21 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之十、0.1.44：找 bug + 优化（2026-12-06 下午）
+
+逐页点遍按钮做深度体检（`probe-bugs.mjs`：修图四个工具面板所有按钮、看图页全部按钮、
+相机右侧全部开关、压缩/证件照/抠图/调色各载入一张图），结果 **0 报错**。顺手修了这些：
+
+1. **预设改名在手机上做不到**：原来只挂 `onContextMenu`（长按/右键），手机上不触发。
+   加了显式 **✎ 改名按钮**（和 × 删除并列）。
+2. **批量套用的美颜是糊的**：原来是「缩到 800 宽 → 美颜 → 放大回原尺寸」，细节全丢。
+   改成**全分辨率美颜**（人脸在 800 宽缩略图上找，坐标按比例放大），批量是离线跑，慢点没关系。
+3. **换图后可能导出上一张**：`load()` 里如果新图解码失败，`fullRef` 还留着上一张的底图，
+   点导出会得到旧图。现在换图第一件事就是清掉 `fullRef` + `preview`。
+4. **预览为空时没有任何提示**：加了「正在准备预览…」占位（配合 `!preview` 状态）。
+5. **诊断页可以管理预设**：显示「我的预设 N 套」，一键清空（带二次确认），
+   避免用户想重置又找不到入口。
 
 ## 五之前之九、0.1.43：自建预设 + 水印 + 批量（2026-12-06 中午）
 

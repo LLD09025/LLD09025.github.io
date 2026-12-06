@@ -8,7 +8,7 @@
 
 纯前端 · 零上传 · 单文件 · 断网可用
 
-[**▶ 在线使用**](https://lld09025.github.io/shottext/) ·
+[**▶ 在线使用**](https://lld09025.github.io/apps/shottext/) ·
 [使用条款](legal/terms.html) ·
 [隐私政策](legal/privacy.html) ·
 [免责声明](legal/disclaimer.html)
@@ -52,7 +52,7 @@
 
 ## 怎么用
 
-**在线版**：打开 <https://lld09025.github.io/shottext/>，点「载入图片」或直接把图拖进来（`Ctrl+V` 粘贴也可以）。
+**在线版**：打开 <https://lld09025.github.io/apps/shottext/>，点「载入图片」或直接把图拖进来（`Ctrl+V` 粘贴也可以）。
 
 **离线版**：把 `index.html` 下载到本地，双击打开即可。示例图是内嵌的，不依赖任何外部文件。
 

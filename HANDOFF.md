@@ -413,7 +413,7 @@ Windows 桌宠版是 **v0.1 工程包，不是双击能跑的 exe**：要在电�
 
 ---
 
-## 十、2026-12-06 · 法律页三件套 + 全站署名 + 声波工坊 AudioLab（提交 `aa1fbd4`）
+## 十、2026-12-06 · 法律页三件套 + 全站署名 + 声波工坊 AudioLab（提交 `aa1fbd4` → `51ba080`）
 
 **会话**：网站发布（site-legal）· **完成度**：已推送并线上验证（5 个页面全 200）
 
@@ -442,18 +442,24 @@ Windows 桌宠版是 **v0.1 工程包，不是双击能跑的 exe**：要在电�
 | `sitemap.xml` | 新增 3 条法律页 + `apps/audiolab.html`，共 33 条 |
 | `README.md` | 作品表加一行 AudioLab，徽章 15 → **16** |
 | `sw.js` | `scripts/stamp-sw.py` 自动打版本（没手改 VERSION） |
-| `index.html` | `const APPS` **顶部**插入 AudioLab 一条，`file` 指向 `https://github.com/LLD09025/audiolab/releases/latest/download/AudioLab-1.0.apk`，`page: apps/audiolab.html` |
+| `index.html` | `const APPS` **顶部**插入 AudioLab 一条，`file: downloads/AudioLab-1.0.apk`（APK 先挂站内，见下方 4.1），`page: apps/audiolab.html` |
+| `downloads/AudioLab-1.0.apk` | 新增，16 220 759 字节（15.5 MB）。独立仓库建好后可以改成 Release 链接、再从仓库里删掉 |
+| `index.html`（图匣那条） | 修 404：`file` 由 `picbox-0.1.41.apk`（不存在）改为 `picbox-0.1.44.apk`，`version` → `v0.1.44`，`size` → `20 MB` |
 
 ### 4. 还悬着的（留给下一轮）
 
 1. **`LLD09025/audiolab` 仓库还没建**。内容已备好在 `/root/dsh/audiolab-repo/`（README / LICENSE / .gitignore / web / android / AudioLab-1.0.apk / PUSH-TODO.md）。
    手上只有 `LLD09025.github.io` 的部署密钥（`ssh -T` 回 `Hi LLD09025/LLD09025.github.io!`），**建不了新仓库**。
    建仓库要 PAT（`Administration: write` + `Contents: write`），或者手动建空仓库 + 把 `publish-kit/lld_site_key.pub` 加成带 write 的 Deploy key。
-   仓库一建好，`index.html` 里那条 APK 链接和介绍页的下载按钮立刻生效（现在点会 404）。
-2. **`preflight.py` 报了 3 条历史遗留的误报/旧问题**（不是这次引入的）：
-   - `图匣: downloads/picbox-0.1.41.apk 不存在` —— 仓库里实际是 `picbox-0.1.44.apk`，`index.html` 那条 `file` 需要跟着改（**动 `const APPS` 前先看这里**）
-   - `超级小车神: apps/hero-drive/?v=04` —— 带查询串，preflight 当成文件路径误报，实际 `apps/hero-drive/index.html` 存在
-   - `DSH 破·三件套: downloads/dsh/dsh-entropy-1.0.2.tgz` —— 文件在仓库里确实存在，是本地稀疏检出的误报
+   **现状（2026-12-06 已解决下载 404）**：APK 先放进了 `downloads/AudioLab-1.0.apk`，`const APPS` 和介绍页的下载按钮都指向站内，
+   线上 `https://lld09025.github.io/downloads/AudioLab-1.0.apk` 实测 200（16 220 759 字节）。
+   等独立仓库 + Release 建好，把两处链接换成 `https://github.com/LLD09025/audiolab/releases/latest/download/AudioLab-1.0.apk`，
+   再从仓库里删掉这个 16 MB 的包（保持仓库体积）。
+2. **`preflight.py` 现在报 4 条，全部是「本地工作副本是稀疏检出」造成的误报**（推送前已用 `git ls-tree` 逐条核对，远端都在）：
+   - `超级小车神: apps/hero-drive/?v=04` —— 带查询串，被当成文件路径，实际 `apps/hero-drive/index.html` 存在
+   - `图匣: downloads/picbox-0.1.44.apk` —— 存在，线上实测 200（21 004 398 字节）
+   - `墨匣: downloads/moxia-4.2-common.apk`、`DSH 破·三件套: downloads/dsh/dsh-entropy-1.0.2.tgz` —— 都存在
+   - 想在本地让 preflight 全绿：把这几条路径加进 `.git/info/sparse-checkout` 再 `git sparse-checkout reapply`
 3. **`picbox/index.html` 是打包后的 SPA，没有 `<footer>`**，这次没往里塞页脚（怕破坏构建产物）。
 4. `apps/caiji/art/cards/*.jpg` 里有几张在本地稀疏检出的工作副本里显示为 modified，**不是内容改动**，没提交、没推送。
 

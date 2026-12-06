@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 08:30
+> 最后更新：2026-12-06 08:45
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v35`（`picbox/public/sw.js`）· APK `versionCode 26 / versionName 0.1.35`
+**当前版本**：web `CACHE_VERSION = picbox-v36`（`picbox/public/sw.js`）· APK `versionCode 27 / versionName 0.1.36`
 
 ---
 
@@ -141,6 +141,23 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之二、0.1.36：相机界面重做成 Blackmagic Camera 布局（2026-12-06 早上）
+
+用户要求「界面搞得和 Blackmagic Camera 一样」。只改了 JSX 结构和 `procamera.css`，不动采集/渲染逻辑：
+
+- **顶部状态条**：`●REC + 时码(HH:MM:SS:FF，录制时按 rAF 走帧) | 分辨率 | 帧率 | REAR/FRONT |
+  降级标记 | 电量(电池图标+百分比) | 剩余空间`。电量用 `navigator.getBattery`，空间用
+  `navigator.storage.estimate()`（拿不到就不显示）。
+- **右侧一列图标栏**（不占取景）：网格 / 直方 / 水平 / 智能 / 调节 / 工具，选中是高亮黄；
+  原来挤在顶栏的小按钮全挪过来了。
+- **底部**：参数条改成**单行横滑**（WB/TINT/EV/CON/SAT/LUT/NR/HDR/FPS），下面一行模式
+  （照片/视频 + 当前风格名），再下面 **媒体 / 大快门 / 镜头切换** 三栏，快门沿用
+  「白色圆环 + 白圆点」，视频模式是红点、录制中是红方块。
+- **调节抽屉**（齿轮）里放：调色盘、滑杆、风格预设、LUT 导入、逆光/高清/多帧/性能开关、原生相机入口。
+- 三分线改成 9 格拼（以前 4 格少一条横线）；录制时隐藏 AI 场景标签和构图提示，避免和 REC HUD 打架。
+- ⚠️ 测试选择器约定：`.bmd-shutter`、`.bmd-rec-hud`、`.bmd-top`、`.bmd-cell`、`.bmd-slider-row`、
+  `.bmd-lutbtn`、`.bmd-warn`、`调节`(aria-label) 这些不要随便改名，`.tooling` 里的测试脚本都依赖它们。
 
 ## 五之前、0.1.35：新增「查看图片」页（2026-12-06 早上）
 

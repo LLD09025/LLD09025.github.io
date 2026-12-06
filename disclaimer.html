@@ -256,8 +256,36 @@
       </p>
     </section>
 
-    <section id="contact">
+
+    <section id="oss">
       <span class="num">08</span>
+      <h2>第三方组件与开源许可</h2>
+      <p>
+        声波工坊 AudioLab 不是从零手写的黑盒，它站在开源项目的肩膀上。
+        这些组件各自遵循自己的许可证，与本站的免责声明相互独立：
+      </p>
+      <ul>
+        <li><strong>FFmpeg</strong>（GPL v3）—— APK 内的处理引擎，负责降噪、变调保音高、混响、
+          EQ、压缩、EBU R128 响度标准化与全部格式转换。源码见
+          <a href="https://ffmpeg.org" target="_blank" rel="noopener">ffmpeg.org</a>，
+          以及本项目的 <code>android/build.sh</code>（说明如何把静态 ffmpeg 打进 APK）。</li>
+        <li><strong>lamejs</strong>（LGPL）—— 网页版里的 MP3 编码器。</li>
+        <li><strong>Web Audio API / Canvas / MediaRecorder</strong> —— 浏览器原生能力，无第三方许可负担。</li>
+      </ul>
+      <p>
+        <strong>按照 GPL 的要求</strong>：分发包含 FFmpeg 的二进制时，必须能提供对应源码。
+        本项目的构建脚本与镜像源都指向 FFmpeg 官方发行版；如果你需要一份随包源码，
+        通过下面的联系方式索取即可。
+      </p>
+      <p>
+        另外要提醒的是：<strong>软件本身开源不等于素材可以随便用。</strong>
+        你用本工具剪辑、提取、混音的音频，其权利仍属于原来的权利人。
+        处理他人作品前，请确认你有相应授权，或属于合理使用范围。
+      </p>
+    </section>
+
+    <section id="contact">
+      <span class="num">09</span>
       <h2>联系方式</h2>
       <p>
         任何问题——报 bug、要功能、侵权投诉、单纯想聊两句——都可以发到：<br />

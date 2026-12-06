@@ -999,3 +999,12 @@ html,body{background:#0c0906}
   35%{transform:scale(.86);filter:brightness(1.5)}
   100%{transform:scale(1)}
 }
+
+/* 卡牌模式道具 */
+.sgs-items{display:flex;gap:6px;justify-content:center}
+.sgs-item{width:52px;height:40px;border-radius:9px;border:1px solid var(--c,#d9b45e);
+  background:color-mix(in srgb,var(--c) 16%,#120c06);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;color:var(--c);font-family:var(--serif)}
+.sgs-item b{font-size:15px;line-height:1}
+.sgs-item small{font-size:8px;color:var(--dim)}
+.sgs-item.dis{opacity:.35;filter:grayscale(.6)}

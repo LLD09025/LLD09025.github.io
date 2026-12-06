@@ -848,6 +848,7 @@ function initCard(state, rng) {
   };
   state.players.forEach((p, i) => {
     p.stat = { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0 };
+    p.cardItems = { pill: 1, ward: 1 };
     p.lock = {};                                  // 锁定技开关
     for (const sk of p.char.skills.filter(s => s.type === 'passive')) {
       for (const k of Object.keys(sk.passive || {})) p.lock[k] = (p.lock[k] || 0) + sk.passive[k];
@@ -1015,6 +1016,25 @@ function cardInput(state, p, input) {
   const c = state.card;
   if (!c || c.phase === 'over' || p.dead) return;
   const active = state.players[c.turn];
+
+  if (input.type === 'item') {
+    if (c.phase !== 'play' || c.active !== p.id) return;
+    const it = input.item;
+    if (!p.cardItems || !p.cardItems[it]) return fail(state, '这个道具用完了');
+    if (it === 'pill') {
+      if (p.hp >= p.maxHp) return fail(state, '体力已满');
+      p.cardItems[it]--;
+      p.hp = Math.min(p.maxHp, p.hp + 1);
+      state.events.push({ type: 'item', player: p.id, item: it, text: '回血丹：回复 1 点体力' });
+      cardLog(c, `${p.name} 使用【回血丹】回复 1 点体力`);
+    } else if (it === 'ward') {
+      p.cardItems[it]--;
+      p.armorTemp = (p.armorTemp || 0) + 1;
+      state.events.push({ type: 'item', player: p.id, item: it, text: '护身符：获得 1 点护甲' });
+      cardLog(c, `${p.name} 使用【护身符】获得 1 点护甲`);
+    }
+    return;
+  }
 
   if (input.type === 'end') {
     if (c.phase === 'react' && c.pending?.target === p.id) resolvePending(state, false);
@@ -1341,7 +1361,7 @@ export function snapshot(state, viewerId = null) {
       winner: c.winner, pending: c.pending ? { ...c.pending, card: undefined } : null,
       players: state.players.map(p => ({
         id: p.id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp,
-        dead: p.dead, handCount: p.hand.length, armor: p.armorTemp || 0, stat: p.stat,
+        dead: p.dead, handCount: p.hand.length, armor: p.armorTemp || 0, stat: p.stat, cardItems: p.cardItems,
         equip: p.equip, judge: p.judge, skipPlay: p.skipPlay,
         avatar: p.avatar, element: p.char.element, state: p.char.state || null, title: p.char.title || null, heroId: p.char.heroId || null,
         skills: p.skills?.map(s => ({ id: s.id, name: s.name, desc: s.desc })),

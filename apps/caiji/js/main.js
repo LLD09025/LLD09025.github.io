@@ -14,7 +14,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v3.6';
+const VERSION = 'v3.7';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -1599,6 +1599,12 @@ function renderCard(snap) {
       ${panel(me, true)}
       ${(me.skills || []).length ? `<div class="sgs-skills">${me.skills.map((sk, i) =>
         `<button class="sgs-skill ${myTurn ? '' : 'dis'}" data-sk="${i}" style="background-image:url(art/skills/${sk.id}.jpg)"><b>${sk.name}</b></button>`).join('')}</div>` : ''}
+      ${(me.cardItems && (me.cardItems.pill || me.cardItems.ward)) ? `<div class="sgs-items">
+        ${me.cardItems.pill ? `<button class="sgs-item ${myTurn && me.hp < me.maxHp ? '' : 'dis'}" data-item="pill"
+          style="--c:#7dffb0"><b>丹</b><small>回血</small></button>` : ''}
+        ${me.cardItems.ward ? `<button class="sgs-item ${myTurn ? '' : 'dis'}" data-item="ward"
+          style="--c:#ffd166"><b>护</b><small>护甲</small></button>` : ''}
+      </div>` : ''}
       <div class="sgs-hand">${handCards}</div>
       <div class="card-actions">
         ${reacting ? `<button id="card-pass">不出</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
@@ -1628,6 +1634,12 @@ function renderCard(snap) {
   if (end) end.onclick = () => { sfx.ui(); cardInput({ type: 'end' }); };
   const pass = $('#card-pass');
   if (pass) pass.onclick = () => { sfx.ui(); cardInput({ type: 'end' }); };
+  $$('.sgs-item', $('#card-ui')).forEach(b => {
+    b.onclick = () => {
+      if (b.classList.contains('dis')) { toast('现在用不了'); return; }
+      sfx.item(); cardInput({ type: 'item', item: b.dataset.item });
+    };
+  });
   const help = $('#sgs-help');
   if (help) help.onclick = () => { sfx.ui(); $('#help').classList.add('on'); };
 }
@@ -1652,6 +1664,8 @@ function cardFxFromEvents(snap) {
       sfx.death();
     } else if (ev.type === 'fail') {
       toast(ev.text);
+    } else if (ev.type === 'item' && ev.text) {
+      toast(ev.text); sfx.item();
     } else if (ev.type === 'judge') {
       showJudge(ev);
       sfx.deal();

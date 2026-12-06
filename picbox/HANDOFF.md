@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 09:05
+> 最后更新：2026-12-06 09:10
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v37`（`picbox/public/sw.js`）· APK `versionCode 28 / versionName 0.1.37`
+**当前版本**：web `CACHE_VERSION = picbox-v38`（`picbox/public/sw.js`）· APK `versionCode 29 / versionName 0.1.38`
 
 ---
 
@@ -141,6 +141,29 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之四、0.1.38：暗光降噪 / 去遮挡 / 横屏 / 默认原相机（2026-12-06 上午）
+
+用户一次提了 4 点，逐条改：
+
+1. **暗光噪点多**：默认降噪 0.25 → **0.4**；`photoPipeline` 的降噪从 4 邻域扩成 **3×3 九点**，
+   暗部权重 0.9 → 1.3（`clamp 0.95`）；成片导出时再额外 +0.2 降噪（暗光噪点导出后更明显）。
+   注意：`uDenoise` 是 `look.denoise`，`on = look.strength > 0`，别把这段优化删掉。
+2. **界面遮挡/难受**：
+   - 竖屏改成 flex 纵向：取景占满剩余高度、底部控制条在文档流里，**不再叠在画面上**；
+   - 调节面板变成 `position: fixed` 底部抽屉（`max-height: 62dvh`、内部滚动），打开时取景仍露出上半屏；
+   - 顶部状态条 `white-space: nowrap`，窄屏（<480px）隐藏 `FREE` 和电量百分比，不再折行；
+   - 右侧图标栏缩小（34px）并降底透明度；**网格默认关**；AI 场景标签只在「智能」开启时显示；
+   - 「原生相机」按钮留在调节抽屉里，不再压在取景上。
+3. **横屏不跟随**：
+   - `picbox-apk/AndroidManifest.xml` 删掉两处 `android:screenOrientation="portrait"`
+     （MainActivity + NativeCamera；`configChanges` 本来就带 orientation，不会重建 Activity）；
+   - `public/manifest.webmanifest` 的 `orientation` 改成 `any`；
+   - 横屏布局按 Blackmagic：**取景铺满全屏**，右侧一列（照片/视频、媒体、大快门、切换镜头），
+     顶部图标栏横排到右上角，参数条/脚注隐藏；点「调节」仍是底部抽屉。
+   - ⚠️ 横屏只在真机/浏览器窗口实际变横时生效，改完必须重新打 APK（manifest 变了）。
+4. **默认要「不改」（原相机）**：初始 preset 从 `'pop'` 改成 `'none'`（`presetRef` 同步），
+   现在打开就是无滤镜原相机，噪点由默认降噪兜底，想套风格再点。
 
 ## 五之前之三、0.1.37：真机取景黑屏修复（2026-12-06 早上）
 

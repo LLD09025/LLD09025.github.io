@@ -1016,7 +1016,7 @@ footer .flinks a:hover{color:var(--ink)}
             <span id="hsClock">—</span>
           </div>
 
-          <div class="hs-row"><span class="k">软件</span><span class="v"><span id="hsApps">15</span><em>个</em></span></div>
+          <div class="hs-row"><span class="k">软件</span><span class="v"><span id="hsApps">10</span><em>个</em></span></div>
           <div class="hs-row"><span class="k">在架小说</span><span class="v"><span id="hsBooks">9</span><em>本</em></span></div>
           <div class="hs-row"><span class="k">代码</span><span class="v"><span id="hsLines">5,771</span><em>行</em></span></div>
           <div class="hs-row"><span class="k">后端</span><span class="v">0<em>个</em></span></div>
@@ -1228,7 +1228,7 @@ footer .flinks a:hover{color:var(--ink)}
       <div class="j-num reveal">
         <div><b data-j="commits">132</b><span>次提交</span></div>
         <div><b data-j="lines">5771</b><span>行代码</span></div>
-        <div><b data-j="apps">15</b><span>个软件</span></div>
+        <div><b data-j="apps">10</b><span>个软件</span></div>
         <div><b data-j="words">40285</b><span>字小说</span></div>
         <div><b>0</b><span>个后端</span></div>
       </div>
@@ -1548,10 +1548,10 @@ footer .flinks a:hover{color:var(--ink)}
     <div class="container row">
       <span>© <span id="year">2026</span> 爱偷懒的端 · 云南腾冲 · 手工搭建，没有模板</span>
       <nav class="flinks">
-        <a href="privacy.html">隐私政策</a>
-        <a href="terms.html">服务条款</a>
-        <a href="disclaimer.html">免责声明</a>
-        <a href="legal.html">法律总览</a>
+        <a href="legal.html#disclaimer">免责声明</a>
+        <a href="legal.html#privacy">隐私政策</a>
+        <a href="legal.html#terms">使用条款</a>
+        <a href="legal.html#license">版权许可</a>
         <a href="novels.html">阅读架</a>
         <a href="submit.html">投稿</a>
         <a href="support.html">赞助支持</a>
@@ -1589,36 +1589,6 @@ footer .flinks a:hover{color:var(--ink)}
    ============================================================ */
 const APPS = [
   {
-    name: '声波工坊 AudioLab',
-    dlKey: 'audiolab',
-    version: 'v1.0',
-    platforms: ['android'],
-    icon: 'box',
-    tone: 'cyan',
-    size: '16 MB',
-    date: '2026-12-06',
-    desc: '安卓上的本地音频工作站：波形剪辑、从视频里抽出音轨、8 轨音序器作曲，ffmpeg 驱动的降噪 / 变调 / 混响 / EQ / 响度标准化，一条龙导出 MP3 / M4A / WAV / FLAC / OGG / OPUS / AAC / WMA。全程离线，不上传、不要账号。',
-    file: 'downloads/AudioLab-1.0.apk',
-    open: true,
-    page: 'apps/audiolab.html'
-  },
-  {
-    name: '截图改字器',
-    dlKey: 'shottext',
-    version: 'v1.5',
-    platforms: ['web', 'android'],
-    icon: 'grid',
-    tone: 'cyan',
-    size: '1.7 MB / APK 1.4 MB',
-    date: '2026-12-06',
-    desc: '点一下截图里的文字，就能原地把它改掉：自动认出画面里所有文字行，自动吸走原来的背景色与字色，字号边打边缩，抹掉的原文看不出补丁。做梗图、改价目表、把别人的截图换成自己的话，几秒钟一张。纯前端、零上传、断网也能用。',
-    file: 'apps/shottext/index.html',
-    alt: [{ label: '安卓 APK', file: 'downloads/shottext-1.0.apk', note: '离线版，装进手机断网也能用' }],
-    open: true,
-    page: 'apps/shottext.html',
-    img: 'assets/apps/shottext.jpg'
-  },
-  {
     name: 'DSH',
     dlKey: 'dsh',
     version: 'v0.43.0',
@@ -1628,7 +1598,7 @@ const APPS = [
     size: '78.3 MB',
     date: '2026-12-06',
     desc: '独立完整版：安装包内置 Node + DSH 引擎，不用再装别的 App。原生界面、权限一次要到、手机操控、后台安装运行时；网页版可单独聊天、带 Key 和文件导入导出。',
-    file: 'https://github.com/LLD09025/DSH-Full/releases/download/apk-dsh-0.43.0/DSH-Full-0.43.0-release.apk',
+    file: 'https://github.com/LLD09025/DSH-Full-Android/releases/download/apk-dsh-0.43.0/DSH-Full-0.43.0-release.apk',
     open: true,
     page: 'apps/dsh.html',
     img: 'assets/apps/dsh.png'
@@ -1663,14 +1633,14 @@ const APPS = [
   {
     name: '图匣',
     dlKey: 'picbox',
-    version: 'v0.1.44',
+    version: 'v0.1.41',
     platforms: ['web', 'android'],
     icon: 'grid',
     tone: 'cyan',
-    size: '20 MB',
+    size: '21 MB',
     date: '2026-12-05',
     desc: '手机上的本地图片工具箱：证件照自动抠图换底色、按规格裁切、6 寸相纸拼版直接打印；HEIC 转 JPG、批量压体积、一键调色。网页版在浏览器里算，安卓版装进手机断网也能用 —— 两种模式照片都不上传。',
-    file: 'downloads/picbox-0.1.44.apk',
+    file: 'downloads/picbox-0.1.41.apk',
     page: 'apps/picbox.html',
     open: true
   },

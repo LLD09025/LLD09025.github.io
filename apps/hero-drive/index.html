@@ -53,6 +53,7 @@
     run: { invulnAfterRevive: 2.2, nitroTime: 4.5, magnetTime: 6, ghostTime: 3, doubleTime: 8, slowTime: 6, shieldFlash: 1.2 },
     adUnits: { revive: '' },
     storageKey: 'hero-drive-v2',
+    weather: { rainChance: 0.0009, rainTime: 12, dropCount: 90 },
   };
 
   var CARS = [
@@ -393,6 +394,8 @@
       distance: 0,
       hero: { lane: 1, x: laneX(1), tilt: 0, y: CONFIG.hero.y },
       run: { coins: 0, bonus: 0, combo: 0, comboTimer: 0, maxCombo: 0, reviveUsed: false, invuln: 0, nitro: 0, magnet: 0, shield: false },
+      weather: { rain: 0, drops: [], nextCheck: 0 },
+      skid: [],
       obstacles: [],
       coins: [],
       powerups: [],
@@ -439,6 +442,8 @@
       game.powerups = [];
       game.particles = [];
       game.texts = [];
+      game.skid = [];
+      game.weather = { rain: 0, drops: [], nextCheck: 0 };
       game.paused = false;
       game.nextSpawn = 560;
       game.toast = null;
@@ -631,7 +636,9 @@
       // 车道移动
       var targetX = laneX(hero.lane);
       var before = hero.x;
-      hero.x = lerp(hero.x, targetX, Math.min(1, dt * CONFIG.hero.laneEase));
+      // 下雨时转向变钝，制造打滑手感
+      var ease = CONFIG.hero.laneEase * (game.weather.rain > 0 ? 0.62 : 1);
+      hero.x = lerp(hero.x, targetX, Math.min(1, dt * ease));
       hero.tilt = clamp((hero.x - before) / (dt * 900), -1, 1);
 
       // 刷怪
@@ -653,6 +660,22 @@
             if (run.combo > run.maxCombo) run.maxCombo = run.combo;
             run.bonus += 2 + Math.min(20, run.combo);
             sound.play('combo');
+            // 擦身火花：贴着对方车身外侧炸开
+            var gapDir = ob.x > hero.x ? 1 : -1;
+            for (var sp = 0; sp < 5; sp++) {
+              game.particles.push({
+                x: ob.x - gapDir * 30, y: ob.y + rand(-30, 30),
+                vx: gapDir * rand(40, 160), vy: rand(-90, 40),
+                life: 0.28 + Math.random() * 0.22, age: 0,
+                color: Math.random() < 0.5 ? '#ffd54a' : '#fff3c4',
+                size: 2 + Math.random() * 3,
+              });
+            }
+            // 连击 3 的倍数时震一下 + 飘字
+            if (run.combo > 0 && run.combo % 3 === 0) {
+              game.shake = Math.max(game.shake, 0.18);
+              floatText(hero.x, hero.y - 90, 'x' + run.combo + ' 连击', '#ffd54a', 30);
+            }
           }
         }
       }
@@ -691,6 +714,55 @@
         if (Math.abs(pu.x - hero.x) < 62 && Math.abs(pu.y - hero.y) < 72) {
           game.powerups.splice(p, 1);
           applyPowerup(pu.type);
+        }
+      }
+
+      // ---- 漂移痕迹：转向时在车后留下胎痕 ----
+      if (Math.abs(hero.tilt) > 0.25 && game.skid.length < 40) {
+        game.skid.push({ x: hero.x, y: hero.y + 34, age: 0, life: 0.9, tilt: hero.tilt });
+      }
+      for (var sk = game.skid.length - 1; sk >= 0; sk--) {
+        var m = game.skid[sk];
+        m.age += dt;
+        m.y += v * dt;
+        if (m.age > m.life || m.y > DESIGN_H + 80) game.skid.splice(sk, 1);
+      }
+
+      // ---- 天气：随机下雨，持续一段时间 ----
+      var W = game.weather;
+      if (W.rain > 0) {
+        W.rain = Math.max(0, W.rain - dt);
+        for (var dr = W.drops.length - 1; dr >= 0; dr--) {
+          var dp = W.drops[dr];
+          dp.y += (v * 0.85 + dp.sp) * dt;
+          dp.x -= dp.wind * dt;
+          if (dp.y > DESIGN_H + 40 || dp.x < -40) {
+            if (W.rain > 0.3) {
+              dp.y = -30;
+              dp.x = Math.random() * (DESIGN_W + 160);
+            } else {
+              W.drops.splice(dr, 1);
+            }
+          }
+        }
+      } else {
+        W.nextCheck -= dt;
+        if (W.nextCheck <= 0) {
+          W.nextCheck = 1.2;
+          if (Math.random() < 0.06 && game.distance > 1500) {
+            W.rain = CONFIG.weather.rainTime;
+            W.drops = [];
+            for (var q = 0; q < CONFIG.weather.dropCount; q++) {
+              W.drops.push({
+                x: Math.random() * (DESIGN_W + 160),
+                y: Math.random() * DESIGN_H,
+                sp: 620 + Math.random() * 520,
+                len: 14 + Math.random() * 22,
+                wind: 90 + Math.random() * 70,
+              });
+            }
+            toast('下雨了，路面打滑', 1.6);
+          }
         }
       }
 
@@ -1028,6 +1100,7 @@
       ctx.save();
       ctx.translate(shakeX, shakeY);
       drawRoad();
+      drawSkid();
       drawObstacles();
       drawCoins();
       drawPowerups();
@@ -1036,6 +1109,60 @@
       drawTexts();
       ctx.restore();
       drawNight();
+      drawRain();
+    }
+
+    // 漂移胎痕：两条渐隐的暗线
+    function drawSkid() {
+      if (!game.skid.length) return;
+      ctx.save();
+      for (var i = 0; i < game.skid.length; i++) {
+        var m = game.skid[i];
+        var k = 1 - m.age / m.life;
+        if (k <= 0) continue;
+        ctx.globalAlpha = k * 0.34;
+        ctx.strokeStyle = '#05070c';
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        var spread = m.tilt * 12;
+        ctx.beginPath();
+        ctx.moveTo(m.x - 16 + spread, m.y);
+        ctx.lineTo(m.x - 16 + spread * 1.6, m.y + 26);
+        ctx.moveTo(m.x + 16 + spread, m.y);
+        ctx.lineTo(m.x + 16 + spread * 1.6, m.y + 26);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 雨：斜向细线 + 地面水光
+    function drawRain() {
+      var W = game.weather;
+      if (!W.rain && !W.drops.length) return;
+      ctx.save();
+      var strength = Math.min(1, W.rain / 2);
+      // 整体压暗压蓝
+      ctx.globalAlpha = strength * 0.16;
+      ctx.fillStyle = '#0b1a2e';
+      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
+      // 雨丝
+      ctx.globalAlpha = strength * 0.55;
+      ctx.strokeStyle = 'rgba(190,220,255,0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (var i = 0; i < W.drops.length; i++) {
+        var d = W.drops[i];
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - d.wind * 0.02, d.y + d.len);
+      }
+      ctx.stroke();
+      // 路面反光
+      ctx.globalAlpha = strength * 0.10;
+      ctx.fillStyle = '#a8d4ff';
+      var hy = CONFIG.hero.y;
+      ctx.fillRect(0, hy + 60, DESIGN_W, 240);
+      ctx.restore();
     }
 
     function drawTexts() {

@@ -1,7 +1,7 @@
 # 图匣 · 交接文档（HANDOFF）
 
 > 给下一个接手这个项目的 AI / 人看。**先读完这一页再动手**，能省很多返工。
-> 最后更新：2026-12-06 09:10
+> 最后更新：2026-12-06 09:40
 
 ---
 
@@ -18,7 +18,7 @@
 | APK 源码 | `/root/workspace/picbox-apk`（Java，手写 aapt2 链） |
 | 站点仓库 | `/root/workspace/site`（= LLD09025/LLD09025.github.io 的克隆） |
 
-**当前版本**：web `CACHE_VERSION = picbox-v38`（`picbox/public/sw.js`）· APK `versionCode 29 / versionName 0.1.38`
+**当前版本**：web `CACHE_VERSION = picbox-v39`（`picbox/public/sw.js`）· APK `versionCode 30 / versionName 0.1.39`
 
 ---
 
@@ -141,6 +141,21 @@ curl -sI https://lld09025.github.io/downloads/picbox-X.Y.Z.apk | head -1
 改 `left/top/box-shadow/max-height` 每帧触发重排 → 卡。已统一到 transform/opacity + `will-change`。
 
 ---
+
+## 五之前之五、0.1.39：EV 修复 / 拍完即看 / 双指变焦（2026-12-06 上午）
+
+1. **EV 滑杆以前是摆设**：`currentLook()` 从来没把 `ev` 合进 look，滑了等于没滑。
+   现在换算成曝光倍率 `exposure = 2^ev`，GPU 着色器新增 `uExp`（跟在 LUT 后、HDR 前），
+   `looks.applyLook` 的 CPU 路径也同步乘上，成片/降级都生效。
+2. **暗光自动降噪**：场景统计里顺便算平均亮度，`darkRef = clamp((95-mean)/95, 0, 1)`，
+   `currentLook` 的 denoise = 用户滑杆值 + `dark*0.25`（key 里带 `Math.round(dark*20)` 保证缓存会失效）。
+3. **拍完立刻看**：每次拍照（普通/多帧/高清系统相机/降级）都会弹一张大图浮层（4 秒自动收，
+   点一下或「关闭」立即收），媒体按钮同时显示最近一张缩略图。
+4. **双指数码变焦 1–5×**：取景器上双指缩放，GPU 着色器 `uZoom` 只取中间一块（成片同样裁，
+   降级路径 `renderStill2d` 也按同倍数裁），右上角显示 `2.3×` 徽标，点徽标复位；切镜头自动复位。
+   直通模式下用 CSS transform 模拟缩放。
+5. 快门/开始录像/停止录像加了震动反馈（`navigator.vibrate`，不支持就静默）。
+6. 测试：`unit32.mjs` 现在 5 项（多了 EV 曝光倍率），`probe-039.mjs` 覆盖拍完即看/缩略图/双指变焦。
 
 ## 五之前之四、0.1.38：暗光降噪 / 去遮挡 / 横屏 / 默认原相机（2026-12-06 上午）
 

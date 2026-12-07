@@ -1,5 +1,5 @@
 {
-  "total": 122,
+  "total": 123,
   "assets": [
     {
       "name": "dsh-1.3.0.apk",
@@ -14,16 +14,16 @@
       "count": 11
     },
     {
+      "name": "dsh-0.33.0.apk",
+      "tag": "apk-dsh-0.33.0",
+      "size": 82082973,
+      "count": 6
+    },
+    {
       "name": "dsh-0.12.0.apk",
       "tag": "apk-dsh-0.12.0",
       "size": 81959724,
       "count": 6
-    },
-    {
-      "name": "dsh-0.33.0.apk",
-      "tag": "apk-dsh-0.33.0",
-      "size": 82082973,
-      "count": 5
     },
     {
       "name": "dsh-0.32.0.apk",
@@ -236,5 +236,5 @@
       "count": 0
     }
   ],
-  "updated": "2026-12-07T13:46:15+00:00"
+  "updated": "2026-12-07T19:50:46+00:00"
 }

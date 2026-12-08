@@ -1,5 +1,5 @@
 {
-  "total": 123,
+  "total": 124,
   "assets": [
     {
       "name": "dsh-1.3.0.apk",
@@ -80,6 +80,12 @@
       "count": 3
     },
     {
+      "name": "caiji-4.0.apk",
+      "tag": "apk-caiji-4.0",
+      "size": 876286,
+      "count": 3
+    },
+    {
       "name": "a001.webp",
       "tag": "win-xiaoyu-0.1",
       "size": 3958494,
@@ -102,12 +108,6 @@
       "tag": "apk-dsh-0.7.0",
       "size": 102021255,
       "count": 3
-    },
-    {
-      "name": "caiji-4.0.apk",
-      "tag": "apk-caiji-4.0",
-      "size": 876286,
-      "count": 2
     },
     {
       "name": "caiji-3.9.apk",
@@ -236,5 +236,5 @@
       "count": 0
     }
   ],
-  "updated": "2026-12-08T01:43:19+00:00"
+  "updated": "2026-12-08T07:46:13+00:00"
 }

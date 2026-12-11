@@ -1,5 +1,5 @@
 {
-  "total": 130,
+  "total": 132,
   "assets": [
     {
       "name": "dsh-1.3.0.apk",
@@ -17,7 +17,7 @@
       "name": "caiji-3.3.apk",
       "tag": "apk-caiji-3.3",
       "size": 868024,
-      "count": 7
+      "count": 9
     },
     {
       "name": "dsh-0.33.0.apk",
@@ -236,5 +236,5 @@
       "count": 0
     }
   ],
-  "updated": "2026-12-11T02:04:49+00:00"
+  "updated": "2026-12-11T08:16:20+00:00"
 }

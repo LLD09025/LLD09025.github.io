@@ -1072,3 +1072,7 @@ html,body{background:#0c0906}
   .card-box{padding:11px;gap:9px}
   .steps{display:none}
 }
+
+/* 3D 画布 */
+#cv3{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#cv3[hidden]{display:none}

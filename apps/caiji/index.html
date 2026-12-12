@@ -6,19 +6,7 @@
 <meta name="theme-color" content="#05070d">
 <title>菜鸡耻辱</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%230b1220%27/%3E%3Ccircle cx=%2716%27 cy=%2714%27 r=%277%27 fill=%27%234dffc3%27/%3E%3Crect x=%279%27 y=%2722%27 width=%2714%27 height=%274%27 rx=%272%27 fill=%27%2354d7ff%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=4.0">
-<link rel="canonical" href="https://lld09025.github.io/apps/caiji/" />
-<meta property="og:url" content="https://lld09025.github.io/apps/caiji/" />
-<meta property="og:site_name" content="爱偷懒的端" />
-<meta property="og:locale" content="zh_CN" />
-<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="菜鸡耻辱" />
-<meta name="twitter:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
-<meta name="author" content="爱偷懒的端" />
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "菜鸡耻辱", "url": "https://lld09025.github.io/apps/caiji/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"}, "author": {"@type": "Person", "name": "爱偷懒的端", "url": "https://lld09025.github.io/"}, "description": "菜鸡耻辱"}</script>
+<link rel="stylesheet" href="css/style.css?v=4.1">
 </head>
 <body>
 <svg style="display:none">
@@ -87,7 +75,8 @@
       <span class="ver">版本 <b id="ver">-</b></span>
       <button id="btn-quality" class="mini">画质 自动</button>
       <button id="btn-bgm" class="mini">音乐 关</button>
-      <button id="btn-stats" class="mini">战绩</button></p>
+      <button id="btn-stats" class="mini">战绩</button>
+      <button id="btn-gfx" class="mini">画面 3D</button></p>
 
     <div class="steps">
       <div class="step"><b>01</b><span>上传朋友全身照，自动抠图 + 抽象滤镜</span></div>
@@ -95,7 +84,7 @@
       <div class="step"><b>03</b><span>建房 → 朋友扫码进房 → 开打</span></div>
     </div>
     <a id="apk-link" class="apk-link"
-       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-4.0/caiji-4.0.apk">
+       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-4.1/caiji-4.1.apk">
       下载 Android 版 · 125 KB · 离线也能玩
     </a>
   </section>
@@ -134,7 +123,6 @@
     <footer class="create-foot">
       <div id="c-warn" class="warns"></div>
       <button id="c-save" class="btn primary wide">保存角色</button>
-          <span class="legal-links">© 2026 爱偷懒的端 · <a href="../privacy.html">隐私政策</a> · <a href="../terms.html">服务条款</a> · <a href="../disclaimer.html">免责声明</a></span>
     </footer>
   </section>
 
@@ -194,6 +182,7 @@
   <section id="screen-game" class="screen game">
     <div id="game-hud">
       <canvas id="cv"></canvas>
+      <canvas id="cv3" hidden></canvas>
 
       <div id="battle-hud">
         <div class="hud-top">
@@ -305,6 +294,6 @@
 
   <div id="toast" class="toast"></div>
 </div>
-<script type="module" src="js/main.js?v=4.0"></script>
+<script type="module" src="js/main.js?v=4.1"></script>
 </body>
 </html>

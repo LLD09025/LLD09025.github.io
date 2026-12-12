@@ -698,6 +698,7 @@ function applyDamage(state, src, tgt, raw, meta = {}) {
   let absorbed = 0;
   if (tgt.shield > 0) { absorbed = Math.min(tgt.shield, dmg); tgt.shield -= absorbed; dmg -= absorbed; }
   tgt.hp -= dmg;
+  tgt.hurtT = state.t;
   if (src.stat) { src.stat.dealt += dmg; src.stat.hits++; }
   if (tgt.stat) tgt.stat.taken += dmg;
   if (src.combo > (src.stat?.maxCombo || 0)) src.stat.maxCombo = src.combo;
@@ -1387,7 +1388,7 @@ export function snapshot(state, viewerId = null) {
       shield: p.shield, dead: p.dead, cc: p.cc, respawnAt: p.respawnAt,
       kills: p.kills, deaths: p.deaths, cds: p.cds, element: p.char.element, stat: p.stat,
       items: p.items, itemCd: p.itemCd,
-      combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)),
+      combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)), hurtT: p.hurtT || -9,
       stun: state.t < p.stunUntil || p.cc === 'stun',
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),
       avatar: p.avatar, sprite: p.sprite, invuln: state.t < p.invulnUntil,

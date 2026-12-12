@@ -7,7 +7,6 @@ import {
 import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver } from '../shared/sim.js';
 import { processPhoto, makeSprites, simpleSprite } from './photo.js';
 import { BattleRenderer } from './render.js';
-import { Renderer3D } from './render3d.js';
 import { sfx, unlockAudio, startBgm, stopBgm, bgmPlaying } from './sfx.js';
 import { loadRecords, saveRecord, clearRecords, summarize, MODE_NAME, fmtTime, fmtDate } from './records.js';
 
@@ -15,7 +14,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v4.1';
+const VERSION = 'v4.2';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -1123,18 +1122,6 @@ function stepLocal(dt) {
 }
 
 // ---------------- 战斗 ----------------
-// WebGL 能力检测（不支持就自动用 2D，避免黑屏）
-let _webgl = null;
-function webglOK() {
-  if (_webgl !== null) return _webgl;
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl');
-    _webgl = !!gl && !!gl.getParameter;
-  } catch { _webgl = false; }
-  return _webgl;
-}
-
 function startGame(m) {
   // 上一局的残留状态全部清掉，否则切换模式会卡住
   S.inGame = true;
@@ -1159,31 +1146,9 @@ function startGame(m) {
   $('#touch').classList.toggle('on', m.mode !== 'card');
   $('#result').classList.remove('on');
   if (m.mode !== 'card') {
-    const want3d = (localStorage.getItem('cc_gfx') || '3d') === '3d';
-    const use3d = want3d && webglOK();
-    if (want3d && !use3d) {
-      localStorage.setItem('cc_gfx', '2d');
-      toast('这台设备不支持 WebGL，已用 2D 立牌');
-    }
-    S.gfx = use3d ? '3d' : '2d';
-    $('#cv').hidden = use3d;
-    $('#cv3').hidden = !use3d;
-    if (use3d) {
-      try {
-        S.renderer = new Renderer3D($('#cv3'));
-        S.renderer.faceSource = (p) => {
-          if (p.id === S.localId && S.photo?.avatar) return S.photo.avatar;
-          if (p.avatar) return p.avatar;
-          return null;
-        };
-      } catch (e) {
-        console.warn('3D 初始化失败，回退 2D', e);
-        S.gfx = '2d'; $('#cv').hidden = false; $('#cv3').hidden = true;
-        S.renderer = new BattleRenderer($('#cv'));
-      }
-    } else {
-      S.renderer = new BattleRenderer($('#cv'));
-    }
+    S.gfx = '2d';
+    $('#cv').hidden = false;
+    S.renderer = new BattleRenderer($('#cv'));
     const qt = localStorage.getItem('cc_q') || 'auto';
     if (qt === 'low') S.renderer.setQuality?.(true);
     else if (qt === 'high') S.lowQ = false;
@@ -1230,17 +1195,8 @@ function loop(ts) {
     S.errCount = (S.errCount || 0) + 1;
     console.warn('渲染异常', e);
     if (S.errCount === 12) {
-      if (S.gfx === '3d') {
-        toast('3D 渲染出错，已切回 2D');
-        localStorage.setItem('cc_gfx', '2d');
-        S.gfx = '2d';
-        $('#cv').hidden = false;
-        $('#cv3').hidden = true;
-        try { S.renderer = new BattleRenderer($('#cv')); } catch {}
-      } else {
-        toast('画面出错，已尝试自动恢复');
-        try { S.renderer = new BattleRenderer($('#cv')); } catch {}
-      }
+      toast('画面出错，已尝试自动恢复');
+      try { S.renderer = new BattleRenderer($('#cv')); } catch {}
     }
     if (S.errCount > 60) { S.loopOn = false; toast('渲染持续失败，请退出重进'); return; }
   }
@@ -1981,16 +1937,6 @@ function boot() {
     localStorage.setItem('cc_bgm', on ? '1' : '0');
     if (on) startBgm(); else stopBgm();
     $('#btn-bgm').textContent = on ? '音乐 开' : '音乐 关';
-    sfx.ui();
-  };
-  const gfxMode = (localStorage.getItem('cc_gfx') || '3d') === '3d' && webglOK() ? '3d' : '2d';
-  $('#btn-gfx').textContent = gfxMode === '3d' ? '画面 3D' : '画面 2D';
-  if (!webglOK()) $('#btn-gfx').title = '这台设备不支持 WebGL';
-  $('#btn-gfx').onclick = () => {
-    const next = (localStorage.getItem('cc_gfx') || '3d') === '3d' ? '2d' : '3d';
-    localStorage.setItem('cc_gfx', next);
-    $('#btn-gfx').textContent = next === '3d' ? '画面 3D' : '画面 2D';
-    toast(next === '3d' ? '已切到 3D 塑像视角（下一局生效）' : '已切到 2D 立牌（下一局生效）');
     sfx.ui();
   };
   $('#btn-stats').onclick = () => { sfx.ui(); openStats(); };

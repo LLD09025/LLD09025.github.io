@@ -318,7 +318,7 @@ export class BattleRenderer {
     const zoomIn = this.lowQ ? 1.15 : 1.0;
     // 视野：统一按"屏幕短边"换算，保证两种方向看到的范围一致
     const shortSide = Math.min(W, H);
-    const worldShort = (moba ? 430 : 400) * zoomIn;   // 短边对应的世界尺寸
+    const worldShort = (moba ? 520 : 640) * zoomIn;   // 短边对应的世界尺寸
     let scale = shortSide / worldShort;
     // 上限：视野不能超过地图本身（否则地图边缘会露出空白）
     scale = Math.max(scale, Math.max(W / world.w, H / world.h));
@@ -338,9 +338,9 @@ export class BattleRenderer {
         const d = Math.hypot(o.x - meD.x, o.y - meD.y);
         if (d < bd) { bd = d; best = o; }
       }
-      if (best && bd < viewW * 0.75) {
+      if (best && bd < viewW * 1.05) {
         const bD = this.disp.get(best.id) || best;
-        const k = 0.18 * (1 - bd / (viewW * 0.75));
+        const k = 0.34 * (1 - bd / (viewW * 1.05));
         target.x = target.x * (1 - k) + bD.x * k;
         target.y = target.y * (1 - k) + bD.y * k;
       }

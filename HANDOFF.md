@@ -481,3 +481,49 @@ Windows 桌宠版是 **v0.1 工程包，不是双击能跑的 exe**：要在电�
 - **还差一块**：`index.html?rear=1` 在 2.4.2 的 bundle 里没有 rear 渲染分支，背屏窗口会打开但显示完整播放器而非纯歌词。
 - 改包工具链：apktool 2.11（只有 smali 能用，aapt2 是 x86 二进制，aarch64 上 SIGILL）＋ 自写 AXML 二进制补丁器
   `/root/folia-fix/axml_patch.py`（UTF-16 池只有一个长度字段；属性必须带 android 命名空间索引 68）。
+
+---
+
+## 七、2026-12-12 · 截图改字器（收工交接）
+
+**这是什么**：截图改字工具。点一下截图里的文字 → 原地擦掉原笔画 → 按原字重/宋黑写回新字。纯前端零上传，另有安卓 APK。
+
+### 现在的版本
+
+| 位置 | 版本 |
+| --- | --- |
+| 网页 `apps/shottext/index.html` | **v2.8** |
+| 安卓包 `downloads/shottext-2.7.apk` | v2.7（1,380,758 B，落后网页 1 个版本） |
+| 首页卡片 `version` 字段 | v2.7 |
+
+> ⚠️ 版本号三个地方要对齐：`apps/shottext/index.html` 里的 `CREDIT.version`、首页 `APPS` 那条的 `version`、`downloads/` 里的包名。
+
+### 本次涉及的文件
+
+| 文件 | 说明 |
+| --- | --- |
+| `apps/shottext/` | 本体 `index.html`（约 1.79 MB，示例图内嵌）+ `legal/` 三页 + `assets/preview.jpg` + `README.md` + `LICENSE` + `tools/gen-legal.py` |
+| `apps/shottext.html` | 介绍页（`tool.css` 版式，含 iframe 试玩、截图、SoftwareApplication 结构化数据） |
+| `assets/apps/shottext.jpg` | 首页卡片缩略图 |
+| `downloads/shottext-*.apk` | 安卓包；**换版本时记得 `git rm --cached` 旧包**，别留两份 |
+| `index.html` | `const APPS` 里一条；顺带把首页两处写死的「软件 10 个」改成 15 |
+| `sitemap.xml` | 已加 `apps/shottext.html` |
+| `README.md` | 作品表加一行，徽章 14→15 |
+| `<key>.txt`（根目录） | IndexNow 校验文件，别删 |
+
+### 踩过的坑（重要）
+
+1. **`APPS` 条目被别的对话覆盖过两次**。并发改 `index.html` 时，rebase 取远端会把这条冲掉，表现为「首页看不到这个作品」。
+   → 规矩：**每次 fetch/rebase 之后先跑一遍校验**：
+   ```bash
+   node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');const i=h.indexOf('const APPS = [');const j=h.indexOf('\n]',i)+2;eval(h.slice(i,j));console.log(APPS.some(a=>a.name==='截图改字器'))"
+   ```
+   不是 `true` 就别推。
+2. **下载包 404 ≠ 没传上去**。Pages 部署要 1–3 分钟，推送后立刻验会 404。等 2 分钟再验，连验两次一致才算数。
+3. **`<details>` 分组是脚本插入的**，第一次插错过位置（插进页脚），教训：改 HTML 结构后必须核对 `h.count('<details') === h.count('</details>')` 且都在 `#props` 内。
+
+### 还没做的
+
+- APK 图标还是系统默认（`res/` 里没放自己的图标）
+- 图片图层只有矩形裁切，圆形头像需要加「圆形」开关
+- 没有 OCR：点开是空白重打，不会带出原文

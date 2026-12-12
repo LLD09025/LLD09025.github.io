@@ -1,5 +1,5 @@
 {
-  "total": 131,
+  "total": 132,
   "assets": [
     {
       "name": "dsh-1.3.0.apk",
@@ -8,16 +8,16 @@
       "count": 15
     },
     {
+      "name": "caiji-3.3.apk",
+      "tag": "apk-caiji-3.3",
+      "size": 868024,
+      "count": 11
+    },
+    {
       "name": "caiji-3.0.apk",
       "tag": "apk-caiji-3.0",
       "size": 503757,
       "count": 11
-    },
-    {
-      "name": "caiji-3.3.apk",
-      "tag": "apk-caiji-3.3",
-      "size": 868024,
-      "count": 9
     },
     {
       "name": "folia-2.4.2-rear.apk",
@@ -200,10 +200,10 @@
       "count": 2
     },
     {
-      "name": "caiji-2.6.apk",
-      "tag": "apk-caiji-2.6",
-      "size": 132490,
-      "count": 2
+      "name": "caiji-4.3.apk",
+      "tag": "apk-caiji-4.3",
+      "size": 847543,
+      "count": 1
     },
     {
       "name": "dsh-0.31.0.apk",
@@ -236,11 +236,11 @@
       "count": 0
     },
     {
-      "name": "shottext-2.7.apk",
+      "name": "shottext-2.9.apk",
       "tag": "local",
-      "size": 1380758,
+      "size": 1381224,
       "count": 0
     }
   ],
-  "updated": "2026-12-12T08:00:58+00:00"
+  "updated": "2026-12-12T13:44:36+00:00"
 }

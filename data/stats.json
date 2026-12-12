@@ -32,6 +32,12 @@
       "count": 6
     },
     {
+      "name": "folia-2.4.2-rear.apk",
+      "tag": "apk-folia-2.4.2-rear",
+      "size": 20414586,
+      "count": 5
+    },
+    {
       "name": "dsh-0.32.0.apk",
       "tag": "apk-dsh-0.32.0",
       "size": 82082973,
@@ -65,12 +71,6 @@
       "name": "caiji-2.5.apk",
       "tag": "apk-caiji-2.5",
       "size": 132490,
-      "count": 5
-    },
-    {
-      "name": "caiji-2.3.apk",
-      "tag": "apk-caiji-2.3",
-      "size": 128394,
       "count": 5
     },
     {
@@ -214,7 +214,7 @@
     {
       "name": "AudioLab-1.0.apk",
       "tag": "local",
-      "size": 18121491,
+      "size": 18133845,
       "count": 0
     },
     {
@@ -230,11 +230,11 @@
       "count": 0
     },
     {
-      "name": "shottext-1.0.apk",
+      "name": "shottext-2.2.apk",
       "tag": "local",
       "size": 1376662,
       "count": 0
     }
   ],
-  "updated": "2026-12-11T19:49:11+00:00"
+  "updated": "2026-12-12T02:02:17+00:00"
 }

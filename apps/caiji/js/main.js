@@ -14,7 +14,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v4.2';
+const VERSION = 'v4.3';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -1150,8 +1150,12 @@ function startGame(m) {
     $('#cv').hidden = false;
     S.renderer = new BattleRenderer($('#cv'));
     const qt = localStorage.getItem('cc_q') || 'auto';
-    if (qt === 'low') S.renderer.setQuality?.(true);
-    else if (qt === 'high') S.lowQ = false;
+    // 手机默认从中档起步，桌面全效
+    const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
+    if (qt === 'low') S.renderer.setQuality?.(3);
+    else if (qt === 'mid') S.renderer.setQuality?.(2);
+    else if (qt === 'high') S.renderer.setQuality?.(0);
+    else S.renderer.setQuality?.(isMobile ? 1 : 0);
     S.renderer.setAvatars(m.roster || S.room?.players || []);
     startInputLoop();
   } else {
@@ -1174,13 +1178,25 @@ function loop(ts) {
   if (!S.inGame) { S.loopOn = false; return; }
   const dt = Math.min(0.05, (ts - (S.lastTs || ts)) / 1000);
   S.lastTs = ts;
-  // 自适应画质：连续慢帧就降分辨率
-  if (dt > 0.055) S.slowFrames = (S.slowFrames || 0) + 1;
-  else S.slowFrames = Math.max(0, (S.slowFrames || 0) - 1);
-  if (S.slowFrames > 20 && !S.lowQ) {
-    S.lowQ = true;
-    S.renderer?.setQuality(true);
-    toast('帧率偏低，已自动降低画质');
+  // ===== 自适应画质：实测帧时间，逐级升降 =====
+  S.ft = (S.ft || 0.016) * 0.85 + dt * 0.15;      // 平滑帧时间
+  S.ftWin = (S.ftWin || []); S.ftWin.push(dt);
+  if (S.ftWin.length > 90) {
+    S.ftWin.shift();
+    const avg = S.ftWin.reduce((a, b) => a + b, 0) / S.ftWin.length;
+    const q = S.renderer?.quality ?? 0;
+    const manual = localStorage.getItem('cc_q') || 'auto';
+    // 自动模式下才调
+    if (manual === 'auto' && S.renderer?.setQuality) {
+      if (avg > 0.026 && q < 3) {
+        S.renderer.setQuality(q + 1);
+        S.ftWin = [];
+        toast(q + 1 === 1 ? '帧率偏低，已降低画质' : q + 1 === 2 ? '帧率仍低，继续降画质' : '已切到极简画面');
+      } else if (avg < 0.013 && q > 0) {
+        S.renderer.setQuality(q - 1);
+        S.ftWin = [];
+      }
+    }
   }
   try {
     if (S.local && !S.localDone) {

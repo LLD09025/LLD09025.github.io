@@ -62,16 +62,23 @@ export class BattleRenderer {
     this.lastGoodFrame = 0;
   }
 
-  setQuality(low) {
-    this.lowQ = low;
-    this.noCache = low;          // 低画质下彻底不用离屏缓存
+  // 画质分 4 档：0 全效 / 1 中 / 2 低 / 3 极简
+  setQuality(v) {
+    const lv = typeof v === 'number' ? Math.max(0, Math.min(3, v)) : (v ? 2 : 0);
+    if (this.q === lv) return;
+    this.q = lv;
+    this.lowQ = lv >= 2;                 // 兼容旧判断
+    this.noCache = lv >= 3;              // 只有极简才完全放弃离屏背景
     this.resize();
     this.bgKey = null;
     this.badFrames = 0;
   }
 
+  get quality() { return this.q || 0; }
+
   resize() {
-    const cap = this.lowQ ? 1.0 : 1.4;
+    const q = this.q || 0;
+    const cap = [1.4, 1.25, 1.0, 0.85][q];
     const dpr = Math.min(cap, devicePixelRatio || 1);
     const r = this.canvas.getBoundingClientRect();
     let w = Math.max(1, Math.round(r.width * dpr));
@@ -143,7 +150,7 @@ export class BattleRenderer {
   }
 
   addFx(ev, snap) {
-    const cap = this.lowQ ? 40 : 90;
+    const cap = [140, 90, 45, 24][this.q || 0];
     if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
     const now = performance.now();
     const el = ELEMENT_COLORS[ev.element] || null;
@@ -315,7 +322,7 @@ export class BattleRenderer {
     // ===== 跟随式镜头：只显示人物周围一小块，不是整张地图 =====
     const moba = snap.mode === 'moba';
     // 人物在屏幕上的可见高度（世界单位）—— 数值越小，人物越大、视野越窄
-    const zoomIn = this.lowQ ? 1.15 : 1.0;
+    const zoomIn = (this.q || 0) >= 2 ? 1.12 : 1.0;
     // 视野：统一按"屏幕短边"换算，保证两种方向看到的范围一致
     const shortSide = Math.min(W, H);
     const worldShort = (moba ? 520 : 640) * zoomIn;   // 短边对应的世界尺寸
@@ -429,7 +436,7 @@ export class BattleRenderer {
 
   // 自检：画面变成一片纯色（通常是画布出问题），重建背景缓存
   selfCheck(ctx, W, H) {
-    if (this.lowQ) return;
+    if ((this.q || 0) >= 2) return;
     this.checkTick = (this.checkTick || 0) + 1;
     if (this.checkTick % 90 !== 0) return;
     try {
@@ -1041,13 +1048,13 @@ export class BattleRenderer {
     ctx.scale((p.face < 0 ? -1 : 1) * squashX, squashY);
 
     const el = ELEMENT_COLORS[p.element] || '#ffffff';
-    const useBlur = !this.lowQ && this.images.size <= 4;
+    const useBlur = (this.q || 0) <= 1 && this.images.size <= 4;
     if (useBlur) {
       ctx.shadowColor = hexA(el, 0.55 + prof.chaos * 0.4);
       ctx.shadowBlur = 10 + prof.chaos * 16;
     }
 
-    if (prof.strips > 1 && !this.lowQ) {
+    if (prof.strips > 1 && (this.q || 0) === 0) {
       const n = prof.strips;
       const sh = img.height / n;
       const dh = h / n;
@@ -1321,7 +1328,7 @@ export class BattleRenderer {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       // 白色爆闪
-      if (!this.lowQ) {
+      if ((this.q || 0) <= 1) {
         const burst = ctx.createRadialGradient(im.x, im.y, 0, im.x, im.y, (im.strong ? 88 : 54) * (0.5 + k));
         burst.addColorStop(0, `rgba(255,255,255,${0.85 * fade})`);
         burst.addColorStop(0.35, `rgba(255,225,170,${0.45 * fade})`);
@@ -1408,7 +1415,7 @@ export class BattleRenderer {
     if (this.lowQ && this.particles.length > 40) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const useGlow = !this.lowQ && this.particles.length < 70;
+    const useGlow = (this.q || 0) <= 1 && this.particles.length < 70;
     for (const p of this.particles) {
       const k = 1 - p.age / p.ttl;
       ctx.globalAlpha = Math.max(0, k);

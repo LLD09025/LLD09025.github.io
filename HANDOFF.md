@@ -468,3 +468,16 @@ Windows 桌宠版是 **v0.1 工程包，不是双击能跑的 exe**：要在电�
 - 容器 `/dev/null` 一度变成 `EACCES`（`open` 直接被拒），连锁导致 `bash` 工具 `spawn bash EACCES`、`git` 全部命令 `fatal: could not open '/dev/null'`、`ssh` `Couldn't open /dev/null`、`nohup` 起不来。
 - 绕过：把 `/usr/bin/git` 和 `/usr/bin/ssh` 各复制一份，把里面的 `/dev/null` 字符串替换成等长的 `/tmp/dev0`（普通空文件），再把 `GIT_EXEC_PATH` 指到一个软链目录（166 个 helper 全指向打过补丁的 git）。**App 里「设置 → 容器终端 → 一键修复容器」之后一切恢复正常，这堆补丁就不需要了**（`/root/bin`、`/root/gitcore` 可删）。
 - 内存也很紧（dsh RSS 到过 2.5 GB，峰值 2.9 GB，App 侧累计重启 17 次），`git` 的按需拉 blob 会被 OOM 打断；`--filter=blob:none --depth 1` 克隆后配合 `sparse-checkout` 是最省的做法。
+
+## 2026-12-12 · Folia 背屏版 2.4.2（官方版 + 内置 rear）
+
+- 新增 `dist/folia-2.4.2-rear.apk`（20.4 MB），tag `apk-folia-2.4.2-rear`。
+- 来源：官方安卓移植版 `ti.folia.ming` 2.4.2（Timingyyds）＋ 从 `top.izuna.foliamajor` 0.7.29-backscreen4 搬过去的背屏实现：
+  `rear/*`（40 类）＋ `rikka.shizuku/*`（35）＋ `moe/shizuku/*`（18），Manifest 补 `RearLyricsActivity` /
+  `RearLyricsControlReceiver` / `ShizukuProvider` 三件套，用 `folia-release.jks` 重签（CN=Folia Local Build）。
+- **状态：能装、能启动、Receiver 能收到广播**；日志实测 `FoliaRearControl: 外部开启结果 success=false
+  / 没有可用的特权通道：请先启动并授权 Shizuku（或 root）` —— 卡在 Shizuku 授权。
+  已把 `ti.folia.ming`（uid 10377）写进 `/data/user_de/0/com.android.shell/shizuku.json`，需重启 shizuku_server 生效。
+- **还差一块**：`index.html?rear=1` 在 2.4.2 的 bundle 里没有 rear 渲染分支，背屏窗口会打开但显示完整播放器而非纯歌词。
+- 改包工具链：apktool 2.11（只有 smali 能用，aapt2 是 x86 二进制，aarch64 上 SIGILL）＋ 自写 AXML 二进制补丁器
+  `/root/folia-fix/axml_patch.py`（UTF-16 池只有一个长度字段；属性必须带 android 命名空间索引 68）。

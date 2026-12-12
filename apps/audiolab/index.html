@@ -12,18 +12,6 @@
 <link rel="apple-touch-icon" href="./icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="canonical" href="https://lld09025.github.io/apps/audiolab/" />
-<meta property="og:url" content="https://lld09025.github.io/apps/audiolab/" />
-<meta property="og:site_name" content="爱偷懒的端" />
-<meta property="og:locale" content="zh_CN" />
-<meta property="og:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="声波工坊 · AudioLab" />
-<meta name="twitter:image" content="https://lld09025.github.io/assets/og-1200.jpg" />
-<meta name="author" content="爱偷懒的端" />
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "声波工坊", "url": "https://lld09025.github.io/apps/audiolab/", "applicationCategory": "MultimediaApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"}, "author": {"@type": "Person", "name": "爱偷懒的端", "url": "https://lld09025.github.io/"}, "description": "声波工坊"}</script>
 </head>
 <body>
 
@@ -240,6 +228,27 @@
       <button class="btn ghost" id="btnMkClear">清空</button>
       <button class="btn" id="btnMkExport">导出成品</button>
     </div>
+    <div class="row tight" style="margin-top:8px">
+      <button class="btn sm ghost" id="btnSongMode">单段循环</button>
+      <button class="btn sm ghost" id="btnLoop">循环：关</button>
+      <button class="btn sm ghost" id="btnMetro">节拍器：关</button>
+      <span class="hint" id="saveState" style="margin-left:auto">自动保存已开启</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>段落与歌曲顺序</h3>
+    <div class="row tight">
+      <div class="patbar" id="patBar"></div>
+      <span class="hint" id="patNow"></span>
+    </div>
+    <div class="songbar" id="songBar"></div>
+    <p class="hint">点 A/B/C/D 切换要编辑的段落 · 下面一排是整首歌的顺序，点方块换段落，＋ 加一段、－ 删一段</p>
+  </div>
+
+  <div class="card">
+    <h3>混音</h3>
+    <div class="mixer" id="mixer"></div>
   </div>
 
   <div class="seqwrap" id="mkGrid"></div>

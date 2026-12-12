@@ -1170,7 +1170,21 @@ const DEFAULT_PAT = {
   pad: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 };
 
-const MK = { tracks: [], playing: false, step: 0, nextTime: 0, timer: 0, noise: {} };
+const MK = {
+  tracks: [], playing: false, step: 0, nextTime: 0, timer: 0, noise: {},
+  cur: 'A',                 // 当前编辑的段落
+  patterns: {},             // 'A' -> { bars, tracks }
+  song: ['A'],              // 歌曲顺序
+  songPos: 0,               // Song 模式下播到第几段
+  loop: false,              // 循环
+  metronome: false,         // 节拍器
+  songMode: false,          // 顺序播放整首
+  vocal: null
+};
+
+const STORE_KEY = 'audiolab.project.v2';
+const IDB_NAME = 'audiolab';
+const IDB_STORE = 'assets';
 
 function totalSteps() { return 16 * (parseInt(el('mkBars').value, 10) || 2); }
 
@@ -1187,9 +1201,150 @@ function initSeq() {
     const pat = DEFAULT_PAT[t.def.id] || [];
     for (let s = 0; s < 256; s++) t.steps[s] = pat.length ? pat[s % 16] : 0;
   });
-  seedSong();
+
+  const restored = loadProject();
+  if (!restored) {
+    seedSong();
+    MK.patterns = {};
+    MK.cur = 'A';
+    MK.song = ['A'];
+  } else {
+    toast('已恢复上次的工程');
+  }
+  MK.patterns[MK.cur] = snapshotTracks();
+
   renderSeq();
   renderPianoRoll();
+  renderPatternBar();
+  renderSongBar();
+  renderMixer();
+  loadVocalFromDB(b => {
+    if (!b) return;
+    MK.vocal = { buf: b, vol: 0.9 };
+    const st = el('recStatus');
+    if (st) st.textContent = '已恢复人声 ' + b.duration.toFixed(1) + ' 秒';
+    const dl = el('btnRecDel');
+    if (dl) dl.hidden = false;
+  });
+}
+
+/* ---------------- 工程序列化 ---------------- */
+function snapshotTracks() {
+  const out = [];
+  MK.tracks.forEach(t => {
+    const grid = {};
+    for (const k in t.grid) grid[k] = Array.prototype.slice.call(t.grid[k]);
+    out.push({
+      id: t.def.id, steps: Array.prototype.slice.call(t.steps),
+      grid: grid, vol: t.vol, mute: !!t.mute, solo: !!t.solo
+    });
+  });
+  return { bars: parseInt(el('mkBars').value, 10) || 2, tracks: out };
+}
+
+function restoreTracks(p) {
+  if (!p) return;
+  MK.tracks.forEach(t => {
+    const src = (p.tracks || []).find(x => x.id === t.def.id);
+    if (!src) { t.steps.fill(0); t.grid = Object.create(null); return; }
+    t.steps.fill(0);
+    (src.steps || []).forEach((v, i) => { if (i < 256) t.steps[i] = v; });
+    t.grid = Object.create(null);
+    for (const k in (src.grid || {})) {
+      const arr = src.grid[k];
+      const u = new Uint8Array(256);
+      arr.forEach((v, i) => { if (i < 256) u[i] = v; });
+      t.grid[k] = u;
+    }
+    if (typeof src.vol === 'number') t.vol = src.vol;
+    t.mute = !!src.mute; t.solo = !!src.solo;
+  });
+  if (p.bars) el('mkBars').value = String(p.bars);
+}
+
+function serialize() {
+  MK.patterns[MK.cur] = snapshotTracks();
+  const pats = {};
+  for (const k in MK.patterns) pats[k] = MK.patterns[k];
+  return {
+    v: 2, bpm: +el('mkBpm').value || 100, vol: +el('mkVol').value,
+    cur: MK.cur, song: MK.song, patterns: pats,
+    hasVocal: !!MK.vocal, vocalLen: MK.vocal ? MK.vocal.buf.duration : 0
+  };
+}
+
+let saveTimer = 0;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(serialize()));
+      const elp = el('saveState');
+      if (elp) { elp.textContent = '已自动保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }); }
+    } catch (e) { }
+  }, 900);
+}
+
+function loadProject() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORE_KEY); } catch (e) { }
+  if (!raw) return false;
+  let d;
+  try { d = JSON.parse(raw); } catch (e) { return false; }
+  if (!d || !d.patterns) return false;
+  try {
+    el('mkBpm').value = d.bpm || 100;
+    el('mkVol').value = typeof d.vol === 'number' ? d.vol : 0.85;
+    MK.patterns = d.patterns;
+    MK.song = Array.isArray(d.song) && d.song.length ? d.song : ['A'];
+    MK.cur = d.cur && MK.patterns[d.cur] ? d.cur : Object.keys(MK.patterns)[0];
+    restoreTracks(MK.patterns[MK.cur]);
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- IndexedDB 存人声（localStorage 放不下） ---------------- */
+function idb(cb) {
+  if (typeof indexedDB === 'undefined') return cb(null);
+  let req;
+  try { req = indexedDB.open(IDB_NAME, 1); } catch (e) { return cb(null); }
+  req.onupgradeneeded = () => { req.result.createObjectStore(IDB_STORE); };
+  req.onsuccess = () => cb(req.result);
+  req.onerror = () => cb(null);
+}
+function idbPut(key, val) {
+  if (typeof indexedDB === 'undefined') return;
+  idb(db => {
+    if (!db) return;
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(val, key);
+  });
+}
+function idbGet(key, cb) {
+  idb(db => {
+    if (!db) return cb(null);
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const r = tx.objectStore(IDB_STORE).get(key);
+    r.onsuccess = () => cb(r.result || null);
+    r.onerror = () => cb(null);
+  });
+}
+
+/* 把 AudioBuffer 存成 16bit WAV 的 ArrayBuffer */
+function bufferToWavArray(buf) {
+  const L = buf.getChannelData(0);
+  const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  return encodeWav(L, R, buf.sampleRate, 16);
+}
+function saveVocalToDB() {
+  if (!MK.vocal) { idbPut('vocal', null); return; }
+  try { idbPut('vocal', bufferToWavArray(MK.vocal.buf)); } catch (e) { }
+}
+function loadVocalFromDB(cb) {
+  idbGet('vocal', ab => {
+    if (!ab) return cb(null);
+    AC().decodeAudioData(ab.slice(0)).then(b => cb(b)).catch(() => cb(null));
+  });
 }
 
 function trackById(id) {
@@ -1276,6 +1431,105 @@ function currentMelodicTrack() {
   return trackById(sel ? sel.value : 'lead') || trackById('lead');
 }
 
+const PAT_IDS = ['A', 'B', 'C', 'D'];
+
+function blankPattern() {
+  return {
+    bars: parseInt(el('mkBars').value, 10) || 2,
+    tracks: MK.tracks.map(t => ({
+      id: t.def.id, steps: new Array(256).fill(0),
+      grid: {}, vol: t.vol, mute: false, solo: false
+    }))
+  };
+}
+
+function switchPattern(id) {
+  if (MK.cur === id) return;
+  MK.patterns[MK.cur] = snapshotTracks();
+  if (!MK.patterns[id]) MK.patterns[id] = blankPattern();
+  restoreTracks(MK.patterns[id]);
+  MK.cur = id;
+  renderSeq(); renderPianoRoll(); renderPatternBar(); renderSongBar(); renderMixer();
+  scheduleSave();
+  toast('正在编辑 ' + id + ' 段');
+}
+
+function renderPatternBar() {
+  const box = el('patBar');
+  if (!box) return;
+  box.innerHTML = '';
+  PAT_IDS.forEach(id => {
+    const b = document.createElement('button');
+    b.className = 'patbtn' + (id === MK.cur ? ' on' : '') + (MK.patterns[id] ? ' has' : '');
+    b.textContent = id;
+    b.addEventListener('click', () => switchPattern(id));
+    box.appendChild(b);
+  });
+  const elc = el('patNow');
+  if (elc) elc.textContent = MK.cur + ' 段 · ' + (parseInt(el('mkBars').value, 10) || 2) + ' 小节';
+}
+
+function renderSongBar() {
+  const box = el('songBar');
+  if (!box) return;
+  box.innerHTML = '';
+  MK.song.forEach((pid, i) => {
+    const b = document.createElement('button');
+    b.className = 'songslot';
+    b.textContent = pid;
+    b.title = '点一下换成下一段';
+    b.addEventListener('click', () => {
+      const idx = PAT_IDS.indexOf(pid);
+      MK.song[i] = PAT_IDS[(idx + 1) % PAT_IDS.length];
+      renderSongBar(); scheduleSave();
+    });
+    box.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'songslot add';
+  add.textContent = '＋';
+  add.addEventListener('click', () => {
+    if (MK.song.length >= 16) return toast('最多 16 段', true);
+    MK.song.push(MK.cur); renderSongBar(); scheduleSave();
+  });
+  box.appendChild(add);
+  const del = document.createElement('button');
+  del.className = 'songslot del';
+  del.textContent = '－';
+  del.addEventListener('click', () => {
+    if (MK.song.length <= 1) return;
+    MK.song.pop(); renderSongBar(); scheduleSave();
+  });
+  box.appendChild(del);
+}
+
+/* ---------------- 混音台 ---------------- */
+function renderMixer() {
+  const box = el('mixer');
+  if (!box) return;
+  box.innerHTML = '';
+  MK.tracks.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'mixrow';
+    const nm = document.createElement('span');
+    nm.className = 'mname';
+    nm.textContent = t.def.name;
+    const sl = document.createElement('input');
+    sl.type = 'range'; sl.min = '0'; sl.max = '1'; sl.step = '0.01'; sl.value = String(t.vol);
+    sl.addEventListener('input', () => { t.vol = +sl.value; scheduleSave(); });
+    const m = document.createElement('button');
+    m.className = 'mbtn' + (t.mute ? ' off' : '');
+    m.textContent = 'M';
+    m.addEventListener('click', () => {
+      t.mute = !t.mute;
+      m.classList.toggle('off', t.mute);
+      scheduleSave();
+    });
+    row.appendChild(nm); row.appendChild(sl); row.appendChild(m);
+    box.appendChild(row);
+  });
+}
+
 function renderPianoRoll() {
   const box = el('pianoRoll');
   if (!box) return;
@@ -1339,6 +1593,7 @@ if (el('pianoRoll')) {
     tr.grid[midi][st] = tr.grid[midi][st] ? 0 : 1;
     refreshPrRow(tr, midi);
     if (tr.grid[midi][st]) previewMidi(tr, midi);
+    scheduleSave();
   });
 }
 if (el('mkTrack')) el('mkTrack').addEventListener('change', renderPianoRoll);
@@ -1372,6 +1627,7 @@ async function toggleRecord() {
         MK.vocal = { buf: buf, vol: 0.9 };
         el('recStatus').textContent = '已录 ' + buf.duration.toFixed(1) + ' 秒';
         el('btnRecDel').hidden = false;
+        saveVocalToDB();
         toast('人声录好了，点播放一起听');
       } catch (e) {
         toast('录音解码失败：' + (e.message || e), true);
@@ -1389,6 +1645,7 @@ async function toggleRecord() {
 if (el('btnRec')) el('btnRec').addEventListener('click', toggleRecord);
 if (el('btnRecDel')) el('btnRecDel').addEventListener('click', () => {
   MK.vocal = null;
+  saveVocalToDB();
   el('recStatus').textContent = '还没录音';
   el('btnRecDel').hidden = true;
   toast('录音已删除');
@@ -1404,6 +1661,7 @@ el('mkGrid').addEventListener('click', e => {
   t.steps[si] = t.steps[si] ? 0 : 1;
   b.classList.toggle('on', !!t.steps[si]);
   if (t.steps[si]) previewStep(t);
+  scheduleSave();
 });
 
 function getNoise(ac) {
@@ -1566,6 +1824,7 @@ function playStepAt(ac, dest, stepIdx, t, vol) {
   const s = stepIdx % total;
   const spb = 60 / (+el('mkBpm').value || 100) / 4;
   MK.tracks.forEach(tr => {
+    if (tr.mute) return;
     if (tr.def.drum) {
       if (tr.steps[s]) triggerInst(ac, dest, tr.def.inst, null, t, tr.vol * vol);
       return;
@@ -1583,16 +1842,55 @@ function playStepAt(ac, dest, stepIdx, t, vol) {
   });
 }
 
+function clickAt(ac, t, accent) {
+  try {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'square';
+    o.frequency.value = accent ? 1760 : 1100;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.12, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    o.connect(g).connect(ac.destination);
+    o.start(t); o.stop(t + 0.06);
+  } catch (e) { }
+}
+
 function seqTick() {
   const ac = AC();
   const spb = 60 / (+el('mkBpm').value || 100) / 4;
+  const vol = +el('mkVol').value;
   while (MK.nextTime < ac.currentTime + 0.15) {
     const t = MK.nextTime;
-    playStepAt(ac, MK.bus, MK.step, t, +el('mkVol').value);
-    const s = MK.step;
+
+    // 段尾处理：Song 模式换段，单段模式循环或停
+    if (MK.stepInSeg >= totalSteps()) {
+      if (MK.songMode && MK.song.length > 1) {
+        let next = MK.songIdx + 1;
+        if (next >= MK.song.length) {
+          if (MK.loop) next = 0; else { stopSeq(); return; }
+        }
+        const pid = MK.song[next];
+        MK.patterns[MK.cur] = snapshotTracks();
+        if (MK.patterns[pid]) restoreTracks(MK.patterns[pid]);
+        MK.cur = pid;
+        MK.songIdx = next;
+        MK.stepInSeg = 0;
+        renderSeq(); renderPianoRoll();
+      } else if (MK.loop) {
+        MK.stepInSeg = 0;
+      } else {
+        stopSeq(); return;
+      }
+    }
+
+    playStepAt(ac, MK.bus, MK.stepInSeg, t, vol);
+    if (MK.metronome && MK.stepInSeg % 4 === 0) {
+      clickAt(ac, t, MK.stepInSeg % 16 === 0);
+    }
+    const s = MK.stepInSeg;
     const delay = Math.max(0, (t - ac.currentTime) * 1000);
     setTimeout(() => highlightStep(s), delay);
-    MK.step = (MK.step + 1) % totalSteps();
+    MK.stepInSeg++;
     MK.nextTime += spb;
   }
 }
@@ -1630,6 +1928,13 @@ function startSeq() {
   }
   MK.playing = true;
   MK.step = 0;
+  MK.stepInSeg = 0;
+  MK.songIdx = 0;
+  if (MK.songMode && MK.song.length > 1) {
+    MK.patterns[MK.cur] = snapshotTracks();
+    const first = MK.song[0];
+    if (MK.patterns[first]) { restoreTracks(MK.patterns[first]); MK.cur = first; renderSeq(); renderPianoRoll(); }
+  }
   MK.nextTime = ac.currentTime + 0.08;
   MK.timer = setInterval(seqTick, 40);
   el('btnMkPlay').textContent = '❚❚ 暂停';
@@ -1646,15 +1951,37 @@ el('btnMkPlay').addEventListener('click', () => {
   if (MK.playing) stopSeq(); else { initSeq(); startSeq(); }
 });
 el('btnMkStop').addEventListener('click', stopSeq);
+if (el('btnSongMode')) el('btnSongMode').addEventListener('click', () => {
+  MK.songMode = !MK.songMode;
+  el('btnSongMode').textContent = MK.songMode ? '整首顺序' : '单段循环';
+  el('btnSongMode').classList.toggle('primary', MK.songMode);
+  toast(MK.songMode ? '播完整首（按下面的顺序）' : '只播当前这一段');
+});
+if (el('btnLoop')) el('btnLoop').addEventListener('click', () => {
+  MK.loop = !MK.loop;
+  el('btnLoop').textContent = '循环：' + (MK.loop ? '开' : '关');
+  el('btnLoop').classList.toggle('primary', MK.loop);
+});
+if (el('btnMetro')) el('btnMetro').addEventListener('click', () => {
+  MK.metronome = !MK.metronome;
+  el('btnMetro').textContent = '节拍器：' + (MK.metronome ? '开' : '关');
+  el('btnMetro').classList.toggle('primary', MK.metronome);
+});
 el('btnMkClear').addEventListener('click', () => {
+  if (!confirm('清空所有段落？这个操作撤销不了。')) return;
   MK.tracks.forEach(t => { t.steps.fill(0); t.grid = Object.create(null); });
-  renderSeq(); renderPianoRoll();
-  toast('已清空全部轨道');
+  MK.patterns = { [MK.cur]: snapshotTracks() };
+  MK.song = [MK.cur];
+  renderSeq(); renderPianoRoll(); renderPatternBar(); renderSongBar();
+  scheduleSave();
+  toast('已清空');
 });
 ['mkBars'].forEach(id => el(id).addEventListener('change', () => {
   if (!MK.tracks.length) return;
   renderSeq();
   renderPianoRoll();
+  renderPatternBar();
+  scheduleSave();
 }));
 
 async function exportSong() {

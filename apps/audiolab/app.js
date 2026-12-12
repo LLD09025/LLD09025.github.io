@@ -280,7 +280,7 @@ el('btnPick').addEventListener('click', () => safePick('edit'));
 async function loadDemo() {
   showOverlay('正在准备示例…');
   try {
-    const demoUrl = (await probeMode()) ? 'demo.wav' : './demo.wav';
+    const demoUrl = (await probeMode()) ? 'demo.wav' : '/static/demo.wav';
     const r = await fetch(demoUrl);
     if (!r.ok) throw new Error('示例文件缺失');
     const blob = await r.blob();
@@ -1154,15 +1154,26 @@ function noteFreq(name) {
   return 440 * Math.pow(2, (semi - 69) / 12);
 }
 
+const SOUNDS = {
+  synth:  { name: '合成器' },
+  piano:  { name: '钢琴' },
+  epiano: { name: '电钢' },
+  guitar: { name: '吉他' },
+  strings:{ name: '弦乐' },
+  bell:   { name: 'FM 铃' },
+  bass:   { name: '贝斯' },
+  pad:    { name: '铺底' }
+};
+
 const TRACK_DEFS = [
   { id: 'kick', name: '底鼓', inst: 'kick', drum: true },
   { id: 'snare', name: '军鼓', inst: 'snare', drum: true },
   { id: 'hat', name: '踩镲', inst: 'hat', drum: true },
   { id: 'clap', name: '拍手', inst: 'clap', drum: true },
-  { id: 'bass', name: '贝斯', inst: 'bass', melodic: true, low: 36, high: 60 },
-  { id: 'chord', name: '和弦', inst: 'chord', melodic: true, low: 48, high: 72 },
-  { id: 'lead', name: '主旋', inst: 'lead', melodic: true, low: 60, high: 84 },
-  { id: 'pad', name: '铺底', inst: 'pad', melodic: true, low: 48, high: 72 }
+  { id: 'bass', name: '贝斯', inst: 'bass', melodic: true, low: 36, high: 60, sound: 'bass', sounds: ['bass', 'epiano', 'synth'] },
+  { id: 'chord', name: '和弦', inst: 'chord', melodic: true, low: 48, high: 72, sound: 'piano', sounds: ['piano', 'epiano', 'guitar', 'strings', 'synth'] },
+  { id: 'lead', name: '主旋', inst: 'lead', melodic: true, low: 60, high: 84, sound: 'bell', sounds: ['bell', 'piano', 'guitar', 'strings', 'synth'] },
+  { id: 'pad', name: '铺底', inst: 'pad', melodic: true, low: 48, high: 72, sound: 'pad', sounds: ['pad', 'strings', 'epiano'] }
 ];
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -1204,7 +1215,8 @@ function initSeq() {
     def,
     steps: new Array(256).fill(0),
     grid: Object.create(null),
-    vol: def.inst === 'hat' ? 0.5 : (def.melodic ? 0.7 : 0.85)
+    vol: def.inst === 'hat' ? 0.5 : (def.melodic ? 0.7 : 0.85),
+    sound: def.sound || null
   }));
   MK.tracks.forEach(t => {
     if (!t.def.drum) return;
@@ -1246,7 +1258,7 @@ function snapshotTracks() {
     for (const k in t.grid) grid[k] = Array.prototype.slice.call(t.grid[k]);
     out.push({
       id: t.def.id, steps: Array.prototype.slice.call(t.steps),
-      grid: grid, vol: t.vol, mute: !!t.mute, solo: !!t.solo
+      grid: grid, vol: t.vol, mute: !!t.mute, solo: !!t.solo, sound: t.sound || null
     });
   });
   return { bars: parseInt(el('mkBars').value, 10) || 2, tracks: out };
@@ -1268,6 +1280,7 @@ function restoreTracks(p) {
     }
     if (typeof src.vol === 'number') t.vol = src.vol;
     t.mute = !!src.mute; t.solo = !!src.solo;
+    if (src.sound) t.sound = src.sound;
   });
   if (p.bars) el('mkBars').value = String(p.bars);
 }
@@ -1534,7 +1547,7 @@ function previewTrans() {
   const spb = 60 / (+el('mkBpm').value || 100) / 4;
   TR.res.notes.slice(0, 200).forEach(n => {
     const t = ac.currentTime + 0.08 + n.startStep * spb;
-    triggerInst(ac, ac.destination, tr.def.inst, midiFreq(n.midi + TR.shift), t, 0.75, n.lenStep * spb * 0.92);
+    triggerInst(ac, ac.destination, tr.def.inst, midiFreq(n.midi + TR.shift), t, 0.75, n.lenStep * spb * 0.92, tr.sound);
   });
 }
 
@@ -1717,6 +1730,18 @@ function renderPianoRoll() {
     frag.appendChild(row);
   }
   box.appendChild(frag);
+  const selSound = el('mkSound');
+  if (selSound) {
+    selSound.innerHTML = '';
+    const list = tr.def.sounds || ['synth'];
+    list.forEach(k => {
+      const o = document.createElement('option');
+      o.value = k;
+      o.textContent = (SOUNDS[k] && SOUNDS[k].name) || k;
+      if ((tr.sound || tr.def.sound) === k) o.selected = true;
+      selSound.appendChild(o);
+    });
+  }
   const hint = el('prHint');
   if (hint) hint.textContent = tr.def.name + ' · ' + midiName(low) + ' – ' + midiName(high) + ' · 点格子画音符，同一行连着的格子会自动连成一个音';
 }
@@ -1735,7 +1760,7 @@ function previewMidi(tr, midi) {
   const g = ac.createGain();
   g.gain.value = 0.9;
   g.connect(ac.destination);
-  triggerInst(ac, g, tr.def.inst, midiFreq(midi), ac.currentTime + 0.01, 0.9, 0.3);
+  triggerInst(ac, g, tr.def.inst, midiFreq(midi), ac.currentTime + 0.01, 0.9, 0.3, tr.sound);
 }
 
 if (el('pianoRoll')) {
@@ -1753,6 +1778,14 @@ if (el('pianoRoll')) {
   });
 }
 if (el('mkTrack')) el('mkTrack').addEventListener('change', renderPianoRoll);
+if (el('mkSound')) el('mkSound').addEventListener('change', () => {
+  const tr = currentMelodicTrack();
+  if (!tr) return;
+  tr.sound = el('mkSound').value;
+  scheduleSave();
+  previewMidi(tr, (tr.def.low + tr.def.high) >> 1);
+  toast('音色：' + ((SOUNDS[tr.sound] && SOUNDS[tr.sound].name) || tr.sound));
+});
 if (el('btnTrackClear')) el('btnTrackClear').addEventListener('click', () => {
   const tr = currentMelodicTrack();
   if (tr) { tr.grid = Object.create(null); renderPianoRoll(); toast('已清空这一轨'); }
@@ -1840,7 +1873,105 @@ function envGain(ac, t, peak, attack, decay, sustain, dur) {
   return g;
 }
 
-function triggerInst(ac, dest, inst, freq, t, vol, durSec) {
+/* ---------------- 音色引擎 ---------------- */
+function voicePiano(ac, dest, freq, t, vol, dur) {
+  const partials = [1, 2, 3, 4, 5, 6];
+  const gains = [1.0, 0.42, 0.24, 0.14, 0.08, 0.05];
+  const decay = [1.0, 0.75, 0.55, 0.42, 0.32, 0.26];
+  const base = Math.min(Math.max(dur * 1.15, 0.4), 3.0);
+  for (let i = 0; i < partials.length; i++) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq * partials[i] * (1 + (i * 0.0004));
+    const d = base * decay[i];
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * gains[i]), t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.12, d));
+    o.connect(g).connect(dest);
+    o.start(t); o.stop(t + d + 0.08);
+  }
+}
+
+function voiceEpiano(ac, dest, freq, t, vol, dur) {
+  const base = Math.min(Math.max(dur * 1.1, 0.35), 2.2);
+  const car = ac.createOscillator(), mod = ac.createOscillator();
+  const mg = ac.createGain(), g = ac.createGain();
+  car.type = 'sine'; car.frequency.value = freq;
+  mod.type = 'sine'; mod.frequency.value = freq * 2;
+  mg.gain.setValueAtTime(freq * 1.8, t);
+  mg.gain.exponentialRampToValueAtTime(freq * 0.15, t + base * 0.5);
+  mod.connect(mg).connect(car.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol * 0.7, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + base);
+  car.connect(g).connect(dest);
+  car.start(t); mod.start(t);
+  car.stop(t + base + 0.05); mod.stop(t + base + 0.05);
+}
+
+function voiceGuitar(ac, dest, freq, t, vol, dur) {
+  const base = Math.min(Math.max(dur * 1.05, 0.3), 1.6);
+  [1, 2, 3, 4].forEach((p, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+    o.type = p === 1 ? 'triangle' : 'sawtooth';
+    o.frequency.value = freq * p * (1 + (Math.random() - 0.5) * 0.004);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(4200, t);
+    lp.frequency.exponentialRampToValueAtTime(900, t + base);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * (0.55 / p), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + base * (1 - i * 0.12));
+    o.connect(lp).connect(g).connect(dest);
+    o.start(t); o.stop(t + base + 0.05);
+  });
+  // 拨弦噪声
+  try {
+    const n = ac.createBufferSource(), nz = ac.createGain(), hp = ac.createBiquadFilter();
+    n.buffer = getNoise(ac); n.loop = true;
+    hp.type = 'highpass'; hp.frequency.value = 2200;
+    nz.gain.setValueAtTime(vol * 0.18, t);
+    nz.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    n.connect(hp).connect(nz).connect(dest);
+    n.start(t); n.stop(t + 0.06);
+  } catch (e) { }
+}
+
+function voiceStrings(ac, dest, freq, t, vol, dur) {
+  const base = Math.min(Math.max(dur * 1.05, 0.5), 4.0);
+  [0, 0.3, -0.3].forEach((det, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+    o.type = 'sawtooth';
+    o.frequency.value = freq;
+    o.detune.value = det * 20;
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1600 + i * 200, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * 0.28, t + Math.min(0.18, base * 0.4));
+    g.gain.setValueAtTime(vol * 0.28, t + base * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + base);
+    o.connect(lp).connect(g).connect(dest);
+    o.start(t); o.stop(t + base + 0.1);
+  });
+}
+
+function voiceBell(ac, dest, freq, t, vol, dur) {
+  const base = Math.min(Math.max(dur * 1.2, 0.5), 2.5);
+  const car = ac.createOscillator(), mod = ac.createOscillator();
+  const mg = ac.createGain(), g = ac.createGain();
+  car.type = 'sine'; car.frequency.value = freq;
+  mod.type = 'sine'; mod.frequency.value = freq * 3.01;
+  mg.gain.setValueAtTime(freq * 2.2, t);
+  mg.gain.exponentialRampToValueAtTime(freq * 0.05, t + base * 0.6);
+  mod.connect(mg).connect(car.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol * 0.6, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + base);
+  car.connect(g).connect(dest);
+  car.start(t); mod.start(t);
+  car.stop(t + base + 0.05); mod.stop(t + base + 0.05);
+}
+
+function triggerInst(ac, dest, inst, freq, t, vol, durSec, sound) {
   const spb = 60 / (+el('mkBpm').value || 100) / 4;
   const defDur = inst === 'chord' ? spb * 3.6 : inst === 'pad' ? spb * 8 : spb * 1.6;
   const noteDur = durSec || defDur;
@@ -1910,6 +2041,13 @@ function triggerInst(ac, dest, inst, freq, t, vol, durSec) {
   // 旋律类
   const f0 = typeof freq === 'number' ? freq : noteFreq(freq || 'A4');
   const dur = noteDur;
+
+  const snd = sound || 'synth';
+  if (snd === 'piano') { voicePiano(ac, dest, f0, t, vol, dur); return; }
+  if (snd === 'epiano') { voiceEpiano(ac, dest, f0, t, vol, dur); return; }
+  if (snd === 'guitar') { voiceGuitar(ac, dest, f0, t, vol, dur); return; }
+  if (snd === 'strings') { voiceStrings(ac, dest, f0, t, vol, dur); return; }
+  if (snd === 'bell') { voiceBell(ac, dest, f0, t, vol, dur); return; }
   if (inst === 'bass') {
     const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
     o.type = 'sawtooth'; o.frequency.value = f0;
@@ -1993,7 +2131,7 @@ function playStepAt(ac, dest, stepIdx, t, vol) {
       let e = s;
       while (e < total && row[e]) e++;
       const len = e - s;
-      triggerInst(ac, dest, tr.def.inst, midiFreq(+key), t, tr.vol * vol, spb * len * 0.96);
+      triggerInst(ac, dest, tr.def.inst, midiFreq(+key), t, tr.vol * vol, spb * len * 0.96, tr.sound);
     }
   });
 }

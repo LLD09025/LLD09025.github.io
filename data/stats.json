@@ -1,5 +1,5 @@
 {
-  "total": 132,
+  "total": 131,
   "assets": [
     {
       "name": "dsh-1.3.0.apk",
@@ -20,6 +20,12 @@
       "count": 9
     },
     {
+      "name": "folia-2.4.2-rear.apk",
+      "tag": "apk-folia-2.4.2-rear",
+      "size": 20414586,
+      "count": 6
+    },
+    {
       "name": "dsh-0.33.0.apk",
       "tag": "apk-dsh-0.33.0",
       "size": 82082973,
@@ -30,12 +36,6 @@
       "tag": "apk-dsh-0.12.0",
       "size": 81959724,
       "count": 6
-    },
-    {
-      "name": "folia-2.4.2-rear.apk",
-      "tag": "apk-folia-2.4.2-rear",
-      "size": 20414586,
-      "count": 5
     },
     {
       "name": "dsh-0.32.0.apk",
@@ -65,12 +65,6 @@
       "name": "dsh-0.10.1.apk",
       "tag": "apk-dsh-0.10.1",
       "size": 81942970,
-      "count": 5
-    },
-    {
-      "name": "caiji-2.5.apk",
-      "tag": "apk-caiji-2.5",
-      "size": 132490,
       "count": 5
     },
     {
@@ -108,6 +102,18 @@
       "tag": "apk-dsh-0.7.0",
       "size": 102021255,
       "count": 3
+    },
+    {
+      "name": "caiji-4.2.apk",
+      "tag": "apk-caiji-4.2",
+      "size": 843447,
+      "count": 2
+    },
+    {
+      "name": "caiji-4.1.apk",
+      "tag": "apk-caiji-4.1",
+      "size": 1073041,
+      "count": 2
     },
     {
       "name": "caiji-3.9.apk",
@@ -206,12 +212,6 @@
       "count": 1
     },
     {
-      "name": "caiji-2.4.apk",
-      "tag": "apk-caiji-2.4",
-      "size": 132490,
-      "count": 1
-    },
-    {
       "name": "AudioLab-1.0.apk",
       "tag": "local",
       "size": 18133845,
@@ -230,11 +230,17 @@
       "count": 0
     },
     {
-      "name": "shottext-2.2.apk",
+      "name": "picbox-0.1.47.apk",
       "tag": "local",
-      "size": 1376662,
+      "size": 21004398,
+      "count": 0
+    },
+    {
+      "name": "shottext-2.7.apk",
+      "tag": "local",
+      "size": 1380758,
       "count": 0
     }
   ],
-  "updated": "2026-12-12T02:02:17+00:00"
+  "updated": "2026-12-12T08:00:58+00:00"
 }

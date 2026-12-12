@@ -226,6 +226,15 @@ window.__nativeMedia = async function (info) {
       await appendMedia(info);
       return;
     }
+    if (info.mode === 'transcribe') {
+      $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'make'));
+      $$('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-make'));
+      showOverlay('正在准备…');
+      const ab = await (await fetch(info.preview)).arrayBuffer();
+      const buf = await AC().decodeAudioData(ab.slice(0));
+      await runTranscribe(buf, info.name);
+      return;
+    }
     if (info.mode === 'extract') {
       fillExtract(info);
       toast('已选：' + info.name);
@@ -271,7 +280,7 @@ el('btnPick').addEventListener('click', () => safePick('edit'));
 async function loadDemo() {
   showOverlay('正在准备示例…');
   try {
-    const demoUrl = (await probeMode()) ? 'demo.wav' : './demo.wav';
+    const demoUrl = (await probeMode()) ? 'demo.wav' : '/static/demo.wav';
     const r = await fetch(demoUrl);
     if (!r.ok) throw new Error('示例文件缺失');
     const blob = await r.blob();
@@ -305,6 +314,7 @@ el('fileInput').addEventListener('change', e => {
   e.target.value = '';
   if (!f) return;
   if (pickMode === 'append') appendFile(f);
+  else if (pickMode === 'transcribe') transcribeFile(f);
   else uploadAndDecode(f);
 });
 el('exPick').addEventListener('click', () => safePick('extract'));
@@ -1424,6 +1434,138 @@ function renderSeq() {
   });
   box.appendChild(frag);
 }
+
+/* ---------------- 扒谱 ---------------- */
+const TR = { res: null, shift: 0 };
+
+async function transcribeFile(file) {
+  if (!file) return;
+  showOverlay('正在解码 ' + file.name + ' …');
+  try {
+    if (await probeMode()) {
+      const buf = await AC().decodeAudioData(await file.arrayBuffer());
+      await runTranscribe(buf, file.name);
+      return;
+    }
+    const resp = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'X-Filename': encodeURIComponent(file.name || 'audio') },
+      body: file
+    });
+    const info = await resp.json();
+    if (!info.ok) throw new Error(info.error || '上传失败');
+    const ab = await (await fetch(info.preview)).arrayBuffer();
+    const buf = await AC().decodeAudioData(ab.slice(0));
+    await runTranscribe(buf, file.name);
+  } catch (e) {
+    hideOverlay();
+    toast('扒谱失败：' + (e.message || e), true);
+  }
+}
+
+async function runTranscribe(buf, name) {
+  el('overlayText').textContent = '正在扒谱…';
+  showOverlay('正在扒谱…');
+  await new Promise(r => setTimeout(r, 60));
+  const L = buf.getChannelData(0);
+  const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  let res;
+  try {
+    res = TA.analyze(L, R, buf.sampleRate, p => {
+      const t = '正在扒谱… ' + Math.round(p * 100) + '%';
+      const o = el('overlayText'); if (o) o.textContent = t;
+    });
+  } catch (e) {
+    hideOverlay();
+    return toast('分析出错：' + e.message, true);
+  }
+  hideOverlay();
+  if (!res.ok) return toast(res.error || '没识别出旋律', true);
+  if (!res.notes.length) return toast('没抓到音符，换一段更清楚的单声部录音试试', true);
+  TR.res = res; TR.shift = 0;
+  renderTrans(res, name);
+  toast('扒到 ' + res.notes.length + ' 个音符');
+}
+
+function renderTrans(res, name) {
+  el('transPanel').hidden = false;
+  el('transMeta').innerHTML =
+    '<b>' + res.notes.length + '</b> 音符 · <b>' + res.bpm + '</b> BPM · 调性 <b>' +
+    res.key.name + '</b> · 音色像 <b>' + res.inst.label + '</b>';
+  drawJianpu();
+  el('transHint').textContent = '单声部（哼唱、单音乐器）才准；和弦或合唱会糊在一起。移调后点「导入到段落」。';
+}
+
+function drawJianpu() {
+  const res = TR.res;
+  if (!res) return;
+  const box = el('jianpuBox');
+  box.innerHTML = '';
+  const jp = TA.toJianpu(res.notes, res.key, res.bpm);
+  const frag = document.createDocumentFragment();
+  jp.tokens.forEach(t => {
+    const span = document.createElement('span');
+    span.className = 'jp' + (t.oct === 0 ? ' mid' : '');
+    span.textContent = t.text;
+    if (t.oct !== 0) {
+      const dot = document.createElement('i');
+      dot.className = 'oct ' + (t.oct > 0 ? 'up' : 'dn');
+      dot.textContent = '·'.repeat(Math.min(2, Math.abs(t.oct)));
+      span.appendChild(dot);
+    }
+    if (t.steps <= 2) {
+      const u = document.createElement('i');
+      u.className = 'dur' + (t.steps === 1 ? ' d2' : '');
+      span.appendChild(u);
+    }
+    frag.appendChild(span);
+  });
+  box.appendChild(frag);
+}
+
+function previewTrans() {
+  if (!TR.res) return;
+  const ac = AC();
+  const tr = trackById(el('transTrack').value) || trackById('lead');
+  const spb = 60 / (+el('mkBpm').value || 100) / 4;
+  TR.res.notes.slice(0, 200).forEach(n => {
+    const t = ac.currentTime + 0.08 + n.startStep * spb;
+    triggerInst(ac, ac.destination, tr.def.inst, midiFreq(n.midi + TR.shift), t, 0.75, n.lenStep * spb * 0.92);
+  });
+}
+
+function importTrans() {
+  if (!TR.res) return;
+  const pid = el('transTrack').value;
+  const tr = trackById(pid);
+  if (!tr) return;
+  const total = totalSteps();
+  tr.grid = Object.create(null);
+  let n = 0;
+  TR.res.notes.forEach(x => {
+    if (x.startStep >= total) return;
+    const len = Math.min(x.lenStep, total - x.startStep);
+    setNote(tr, x.midi + TR.shift, x.startStep, len);
+    n++;
+  });
+  if (el('mkTrack')) el('mkTrack').value = pid;
+  renderPianoRoll();
+  if (el('mkBpm') && TR.res.bpm) el('mkBpm').value = TR.res.bpm;
+  scheduleSave();
+  toast('已把 ' + n + ' 个音符写进「' + tr.def.name + '」');
+}
+
+if (el('btnTrans')) el('btnTrans').addEventListener('click', () => safePick('transcribe'));
+if (el('transUp')) el('transUp').addEventListener('click', () => {
+  if (!TR.res) return;
+  TR.shift++; drawJianpu(); toast('整体升 ' + TR.shift + ' 个半音');
+});
+if (el('transDown')) el('transDown').addEventListener('click', () => {
+  if (!TR.res) return;
+  TR.shift--; drawJianpu(); toast('整体降 ' + (-TR.shift) + ' 个半音');
+});
+if (el('transPlay')) el('transPlay').addEventListener('click', previewTrans);
+if (el('transImport')) el('transImport').addEventListener('click', importTrans);
 
 /* ---------------- 钢琴卷帘 ---------------- */
 function currentMelodicTrack() {

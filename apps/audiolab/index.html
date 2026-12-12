@@ -210,6 +210,37 @@
 <!-- ==================== 创作 ==================== -->
 <section class="pane" id="tab-make">
   <div class="card">
+    <div class="row tight" style="justify-content:space-between">
+      <div>
+        <h3 style="margin:0 0 4px">从音频扒谱</h3>
+        <p class="hint" style="margin:0">选一段人声哼唱或单音乐器，自动识别成简谱，再导进来改</p>
+      </div>
+      <button class="btn primary sm" id="btnTrans">🎼 扒谱</button>
+    </div>
+    <div id="transPanel" hidden style="margin-top:12px">
+      <div class="transhead">
+        <span class="transmeta" id="transMeta"></span>
+      </div>
+      <div class="jianpu" id="jianpuBox"></div>
+      <div class="row tight" style="margin-top:10px">
+        <label>导入到
+          <select id="transTrack">
+            <option value="lead">主旋</option>
+            <option value="bass">贝斯</option>
+            <option value="chord">和弦</option>
+            <option value="pad">铺底</option>
+          </select>
+        </label>
+        <button class="btn ghost sm" id="transDown">降半音</button>
+        <button class="btn ghost sm" id="transUp">升半音</button>
+        <button class="btn ghost sm" id="transPlay">试听</button>
+        <button class="btn primary sm" id="transImport">导入到段落</button>
+      </div>
+      <p class="hint" id="transHint"></p>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="row tight">
       <label>BPM<input type="number" id="mkBpm" value="100" min="40" max="220"></label>
       <label>小节
@@ -390,6 +421,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="./transcribe.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

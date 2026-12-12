@@ -11,7 +11,7 @@
  * 开发环境不会启用，避免缓存干扰热更新。
  */
 
-const CACHE_VERSION = 'picbox-v46'
+const CACHE_VERSION = 'picbox-v47'
 
 // 缓存名前缀：GitHub Pages 的项目站点共用 <用户名>.github.io 这个源，
 // 清缓存时只清自己的，别把同源其它 PWA 的缓存一起删了

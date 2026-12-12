@@ -41,18 +41,17 @@
       <span class="eyebrow">软件 · Android · 个人修改版</span>
       <h1>Folia 背屏歌词版</h1>
       <div class="meta">
-        <span>v0.7.29-lite</span><span>需要 Shizuku</span><span>17 MB</span><span>2026-11-29 更新</span>
+        <span>v2.4.2-rear</span><span>内置背屏 · 需要 Shizuku</span><span>19.5 MB</span><span>2026-12-12 更新</span>
       </div>
     </div>
   </div>
 
   <div class="actions">
-    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-foliaLite-0.7.29-backscreen3/foliaLite-0.7.29-backscreen3.apk" download rel="noopener">
-      下载精简版（17 MB）
+    <a class="btn btn-primary" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-folia-2.4.2-rear/folia-2.4.2-rear.apk" download rel="noopener">
+      下载背屏版（19.5 MB）
       <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
     </a>
-    <a class="btn btn-ghost" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-folia-2.4.2-rear/folia-2.4.2-rear.apk" download rel="noopener">原版（不加速）</a>
-    <a class="btn btn-ghost" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-folia-2.4.2-rear/folia-2.4.2-rear.apk" download rel="noopener">原版（不加速）</a>
+    <a class="btn btn-ghost" href="https://github.com/LLD09025/LLD09025.github.io/releases/download/folia-backscreen-0.7.29/folia-0.7.29-backscreen3.apk" download rel="noopener">旧版 0.7.29（备用）</a>
     <a class="btn btn-ghost" href="#how">
       怎么用
       <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -87,9 +86,9 @@
       <li><i></i>背屏歌词：当前行加粗高亮，逐行上浮，像卡拉 OK</li>
       <li><i></i>封面模糊做底，颜色跟着专辑走，不刺眼</li>
       <li><i></i>底部一条细进度条，一眼知道还剩多久</li>
-      <li><i></i>息屏、亮屏都保持，不会一闪一闪</li>
+      <li><i></i><strong>搬窗口的能力内置在包里</strong>：不用再装 MiRearScreenSwitcher，包里自带 Shizuku 通道和 <code>activity_task</code> 调用</li>
+      <li><i></i>背屏是独立窗口（<code>index.html?rear=1</code>），主屏还能继续刷别的</li>
       <li><i></i>原版音乐功能一点没动，只是多了一块显示</li>
-      <li><i></i>唱歌的应用还是 Folia，数据、账号都不碰</li>
     </ul>
   </section>
 
@@ -110,18 +109,20 @@
   <section>
     <h2><span class="n">04</span>信息</h2>
     <dl class="kv">
-      <dt>包名</dt><dd>top.izuna.foliamajor</dd>
-      <dt>版本</dt><dd>0.7.29-backscreen3</dd>
-      <dt>依赖</dt><dd>Shizuku（提供背屏绘制权限）</dd>
+      <dt>包名</dt><dd>ti.folia.ming</dd>
+      <dt>版本</dt><dd>2.4.2-rear（基于官方安卓移植版 2.4.2）</dd>
+      <dt>依赖</dt><dd>Shizuku（提供搬窗口 / 特权命令通道）；包内已内置 SDK，只需系统里有 Shizuku 并授权</dd>
       <dt>适配</dt><dd>小米 17 Pro / Pro Max 背屏</dd>
+      <dt>签名</dt><dd>自签（CN=Folia Local Build）——装之前先卸载官方版，否则签名冲突</dd>
       <dt>性质</dt><dd>第三方应用的个人修改版，非官方、未获授权分发</dd>
-      <dt>更新</dt><dd>2026-11-28</dd>
+      <dt>更新</dt><dd>2026-12-12</dd>
     </dl>
   </section>
 
   <section>
     <h2><span class="n">05</span>更新记录</h2>
     <ul class="log">
+      <li><time>12-12</time><span>2.4.2-rear：上游升到官方安卓移植版 2.4.2，把 backscreen 那套背屏实现整套移植进来（93 个类 + Manifest 三件套），搬窗口能力内置，不再依赖外部 MRSS</span></li>
       <li><time>11-28</time><span>backscreen3 修掉亮屏瞬间歌词闪一下的问题</span></li>
       <li><time>11-25</time><span>backscreen2 加封面模糊底与进度条</span></li>
       <li><time>11-22</time><span>backscreen 第一版，能把歌词推上背屏了</span></li>

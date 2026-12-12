@@ -1985,56 +1985,89 @@ function triggerInst(ac, dest, inst, freq, t, vol, durSec, sound) {
   if (inst === 'kick') {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(46, t + 0.12);
-    o.frequency.exponentialRampToValueAtTime(30, t + 0.28);
+    o.frequency.setValueAtTime(180, t);
+    o.frequency.exponentialRampToValueAtTime(52, t + 0.045);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.16);
+    o.frequency.exponentialRampToValueAtTime(34, t + 0.42);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(1.0 * vol, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.34);
+    g.gain.exponentialRampToValueAtTime(1.05 * vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.42 * vol, t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.45);
     o.connect(g).connect(dest);
-    o.start(t); o.stop(t + 0.4);
+    o.start(t); o.stop(t + 0.5);
+    // 敲击瞬间的「噗」
+    try {
+      const n = ac.createBufferSource(), ng = ac.createGain(), lp = ac.createBiquadFilter();
+      n.buffer = getNoise(ac); n.loop = true;
+      lp.type = 'lowpass'; lp.frequency.value = 1400;
+      ng.gain.setValueAtTime(0.5 * vol, t);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      n.connect(lp).connect(ng).connect(dest);
+      n.start(t); n.stop(t + 0.03);
+    } catch (e) { }
     return;
   }
   if (inst === 'snare') {
-    const n = nz(), g = ac.createGain(), f = ac.createBiquadFilter(), hp = ac.createBiquadFilter();
-    f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
-    hp.type = 'highpass'; hp.frequency.value = 400;
+    // 噪声层：带通 + 高通，模拟响弦
+    const n = nz(), g = ac.createGain(), bp = ac.createBiquadFilter(), hp = ac.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.55;
+    hp.type = 'highpass'; hp.frequency.value = 800;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.7 * vol, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.19);
-    n.connect(f).connect(hp).connect(g).connect(dest);
-    n.start(t); n.stop(t + 0.25);
-    const o = ac.createOscillator(), og = ac.createGain();
-    o.type = 'triangle'; o.frequency.setValueAtTime(190, t);
-    og.gain.setValueAtTime(0.001, t);
-    og.gain.exponentialRampToValueAtTime(0.35 * vol, t + 0.004);
-    og.gain.exponentialRampToValueAtTime(0.0005, t + 0.11);
-    o.connect(og).connect(dest); o.start(t); o.stop(t + 0.15);
+    g.gain.exponentialRampToValueAtTime(0.62 * vol, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.30 * vol, t + 0.035);
+    g.gain.exponentialRampToValueAtTime(0.0007, t + 0.21);
+    n.connect(bp).connect(hp).connect(g).connect(dest);
+    n.start(t); n.stop(t + 0.26);
+    // 鼓体：两个音（180 / 330Hz），衰减快
+    [[182, 0.32], [331, 0.16]].forEach(function (pair) {
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(pair[0], t);
+      og.gain.setValueAtTime(0.0001, t);
+      og.gain.exponentialRampToValueAtTime(pair[1] * vol, t + 0.003);
+      og.gain.exponentialRampToValueAtTime(0.0004, t + 0.085);
+      o.connect(og).connect(dest);
+      o.start(t); o.stop(t + 0.12);
+    });
     return;
   }
   if (inst === 'hat') {
-    const n = nz(), g = ac.createGain(), hp = ac.createBiquadFilter(), bp = ac.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 7000;
-    bp.type = 'peaking'; bp.frequency.value = 10000; bp.gain.value = 6; bp.Q.value = 1;
+    // 噪声 + 金属方波叠加 → 更像真镲片
+    const n = nz(), g = ac.createGain(), hp = ac.createBiquadFilter(), pk = ac.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 8200;
+    pk.type = 'peaking'; pk.frequency.value = 11500; pk.gain.value = 7; pk.Q.value = 1.4;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.38 * vol, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.055);
-    n.connect(hp).connect(bp).connect(g).connect(dest);
-    n.start(t); n.stop(t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.30 * vol, t + 0.0015);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.048);
+    n.connect(hp).connect(pk).connect(g).connect(dest);
+    n.start(t); n.stop(t + 0.07);
+    // 金属味
+    [1.0, 1.34, 1.68].forEach(function (mul) {
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.type = 'square';
+      o.frequency.value = 6200 * mul;
+      og.gain.setValueAtTime(0.05 * vol, t);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      o.connect(og).connect(dest);
+      o.start(t); o.stop(t + 0.04);
+    });
     return;
   }
   if (inst === 'clap') {
-    const n = nz(), g = ac.createGain(), f = ac.createBiquadFilter();
-    f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.4;
+    const n = nz(), g = ac.createGain(), bp = ac.createBiquadFilter(), hp = ac.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 1250; bp.Q.value = 1.1;
+    hp.type = 'highpass'; hp.frequency.value = 700;
     g.gain.setValueAtTime(0.0001, t);
-    for (let k = 0; k < 3; k++) {
-      const tt = t + k * 0.011;
-      g.gain.exponentialRampToValueAtTime(0.55 * vol, tt + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.05, tt + 0.010);
-    }
-    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.22);
-    n.connect(f).connect(g).connect(dest);
-    n.start(t); n.stop(t + 0.26);
+    // 四次不规则的拍手
+    const offs = [0, 0.009, 0.019, 0.030];
+    offs.forEach(function (off, k) {
+      const tt = t + off;
+      const amp = (0.62 - k * 0.08) * vol;
+      g.gain.exponentialRampToValueAtTime(amp, tt + 0.0015);
+      g.gain.exponentialRampToValueAtTime(amp * 0.25, tt + 0.008);
+    });
+    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.26);
+    n.connect(bp).connect(hp).connect(g).connect(dest);
+    n.start(t); n.stop(t + 0.3);
     return;
   }
 
@@ -2113,27 +2146,88 @@ function previewStep(track) {
   triggerInst(ac, g, track.def.inst, track.note, ac.currentTime + 0.01, 0.9);
 }
 
-function playStepAt(ac, dest, stepIdx, t, vol) {
+function playTrackStep(ac, dest, tr, s, t, vol) {
   const total = totalSteps();
-  const s = stepIdx % total;
   const spb = 60 / (+el('mkBpm').value || 100) / 4;
+  if (tr.def.drum) {
+    if (tr.steps[s]) triggerInst(ac, dest, tr.def.inst, null, t, tr.vol * vol);
+    return;
+  }
+  for (const key in tr.grid) {
+    const row = tr.grid[key];
+    if (!row[s]) continue;
+    if (s > 0 && row[s - 1]) continue;
+    let e = s;
+    while (e < total && row[e]) e++;
+    triggerInst(ac, dest, tr.def.inst, midiFreq(+key), t, tr.vol * vol, spb * (e - s) * 0.96, tr.sound);
+  }
+}
+
+function playStepAt(ac, dest, stepIdx, t, vol) {
+  const s = stepIdx % totalSteps();
   MK.tracks.forEach(tr => {
     if (tr.mute) return;
-    if (tr.def.drum) {
-      if (tr.steps[s]) triggerInst(ac, dest, tr.def.inst, null, t, tr.vol * vol);
-      return;
-    }
-    // 旋律：只在该音符的起点触发，时值由连续格子长度决定
-    for (const key in tr.grid) {
-      const row = tr.grid[key];
-      if (!row[s]) continue;
-      if (s > 0 && row[s - 1]) continue;
-      let e = s;
-      while (e < total && row[e]) e++;
-      const len = e - s;
-      triggerInst(ac, dest, tr.def.inst, midiFreq(+key), t, tr.vol * vol, spb * len * 0.96, tr.sound);
-    }
+    playTrackStep(ac, dest, tr, s, t, vol);
   });
+}
+
+function trackHasContent(tr) {
+  if (tr.def.drum) {
+    for (let i = 0; i < 256; i++) if (tr.steps[i]) return true;
+    return false;
+  }
+  for (const k in tr.grid) {
+    const row = tr.grid[k];
+    for (let i = 0; i < 256; i++) if (row[i]) return true;
+  }
+  return false;
+}
+
+/* ---------------- 导出分轨 ---------------- */
+async function exportStems() {
+  const bpm = +el('mkBpm').value || 100;
+  const total = totalSteps();
+  const spb = 60 / bpm / 4;
+  const vocalLen = MK.vocal ? MK.vocal.buf.duration : 0;
+  const dur = Math.max(total * spb + 2.0, vocalLen + 0.5);
+  const sr = 44100;
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const base = (el('mkName').value || '我的作品').trim() || '我的作品';
+
+  const targets = MK.tracks.filter(tr => trackHasContent(tr) && !tr.mute);
+  if (MK.vocal) targets.push(null);  // null = 人声
+  if (!targets.length) throw new Error('没有任何轨有内容');
+
+  const files = [];
+  for (let i = 0; i < targets.length; i++) {
+    const tr = targets[i];
+    const oac = new OAC(2, Math.ceil(sr * dur), sr);
+    const bus = oac.createGain();
+    bus.gain.value = 1;
+    bus.connect(oac.destination);
+
+    if (tr === null) {
+      const vs = oac.createBufferSource();
+      vs.buffer = MK.vocal.buf;
+      const vg = oac.createGain();
+      vg.gain.value = MK.vocal.vol;
+      vs.connect(vg).connect(bus);
+      vs.start(0.05);
+    } else {
+      for (let st = 0; st < total; st++) playTrackStep(oac, bus, tr, st, st * spb + 0.05, 1);
+    }
+    const rendered = await oac.startRendering();
+    const L = rendered.getChannelData(0);
+    const R = rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : L;
+    const ab = encodeWav(L, R, sr, 16);
+    files.push({
+      name: base + '_' + (tr ? tr.def.name : '人声') + '.wav',
+      blob: new Blob([ab], { type: 'audio/wav' })
+    });
+    const p = el('overlayText');
+    if (p) p.textContent = '正在渲染分轨 ' + (i + 1) + '/' + targets.length + '…';
+  }
+  return files;
 }
 
 function clickAt(ac, t, accent) {
@@ -2319,6 +2413,25 @@ async function exportSong() {
 
   return { LL, RR, sr, dur };
 }
+
+if (el('btnStems')) el('btnStems').addEventListener('click', async () => {
+  showOverlay('准备导出分轨…');
+  try {
+    const files = await exportStems();
+    for (let i = 0; i < files.length; i++) {
+      setTimeout(() => downloadBlob(files[i].blob, files[i].name), i * 350);
+    }
+    el('mkResult').className = 'result';
+    el('mkResult').innerHTML = '<div class="fileline">已生成 ' + files.length + ' 个分轨</div>' +
+      '<div>' + files.map(f => f.name).join('<br>') + '</div>';
+    toast('分轨导出中（' + files.length + ' 个文件）');
+  } catch (e) {
+    el('mkResult').className = 'result error';
+    el('mkResult').textContent = '分轨导出失败：' + (e.message || e);
+  } finally {
+    hideOverlay();
+  }
+});
 
 el('btnMkExport').addEventListener('click', async () => {
   showOverlay('正在渲染你的曲子…');

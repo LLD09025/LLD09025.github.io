@@ -280,7 +280,7 @@ el('btnPick').addEventListener('click', () => safePick('edit'));
 async function loadDemo() {
   showOverlay('正在准备示例…');
   try {
-    const demoUrl = (await probeMode()) ? 'demo.wav' : '/static/demo.wav';
+    const demoUrl = (await probeMode()) ? 'demo.wav' : './demo.wav';
     const r = await fetch(demoUrl);
     if (!r.ok) throw new Error('示例文件缺失');
     const blob = await r.blob();
@@ -1489,9 +1489,13 @@ async function runTranscribe(buf, name) {
 
 function renderTrans(res, name) {
   el('transPanel').hidden = false;
+  const chordTxt = (res.chords && res.chords.length)
+    ? res.chords.slice(0, 12).map(c => c.name).join(' · ')
+    : '没听出明显和弦';
   el('transMeta').innerHTML =
     '<b>' + res.notes.length + '</b> 音符 · <b>' + res.bpm + '</b> BPM · 调性 <b>' +
-    res.key.name + '</b> · 音色像 <b>' + res.inst.label + '</b>';
+    res.key.name + '</b> · 音色像 <b>' + res.inst.label + '</b><br>' +
+    '<span style="opacity:.75">和弦走向：' + chordTxt + '</span>';
   drawJianpu();
   el('transHint').textContent = '单声部（哼唱、单音乐器）才准；和弦或合唱会糊在一起。移调后点「导入到段落」。';
 }
@@ -1550,9 +1554,19 @@ function importTrans() {
   });
   if (el('mkTrack')) el('mkTrack').value = pid;
   renderPianoRoll();
-  if (el('mkBpm') && TR.res.bpm) el('mkBpm').value = TR.res.bpm;
+
+  // 自动对上 BPM 和小节数
+  if (TR.res.bpm) el('mkBpm').value = TR.res.bpm;
+  let maxStep = 0;
+  TR.res.notes.forEach(x => { maxStep = Math.max(maxStep, x.startStep + x.lenStep); });
+  const needBars = Math.max(1, Math.ceil(maxStep / 16));
+  const presets = [1, 2, 4, 8];
+  const pick = presets.find(b => b >= needBars) || 8;
+  el('mkBars').value = String(pick);
+  renderSeq(); renderPianoRoll(); renderPatternBar();
+
   scheduleSave();
-  toast('已把 ' + n + ' 个音符写进「' + tr.def.name + '」');
+  toast('已把 ' + n + ' 个音符写进「' + tr.def.name + '」（BPM ' + TR.res.bpm + ' · ' + pick + ' 小节）');
 }
 
 if (el('btnTrans')) el('btnTrans').addEventListener('click', () => safePick('transcribe'));

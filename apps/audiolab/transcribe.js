@@ -256,8 +256,12 @@
     // 音色猜测
     const inst = guessInstrument(centroid, harmonic, energy, hopSec);
 
+    // 和弦
+    let chords = [];
+    try { chords = detectChords(x, srr, bpm, L.length / sr); } catch (e) { }
+
     return {
-      ok: true, bpm: bpm, key: key, notes: notes, inst: inst,
+      ok: true, bpm: bpm, key: key, notes: notes, inst: inst, chords: chords,
       duration: L.length / sr,
       avgCentroid: median(centroid), avgHarmonic: median(harmonic)
     };
@@ -337,6 +341,88 @@
     if (h > 0.5 && c >= 2200) return { label: '弦乐 / 钢琴类', conf: 0.45, centroid: c, harmonic: h };
     if (h < 0.4 && c > 1500) return { label: '合成器 / 电声', conf: 0.45, centroid: c, harmonic: h };
     return { label: '不太确定（混合或含噪）', conf: 0.3, centroid: c, harmonic: h };
+  }
+
+  /* ---------------- 和弦识别（chroma + 模板匹配） ---------------- */
+  const CHORD_TPL = [
+    { suf: '', notes: [0, 4, 7], w: 1.00 },
+    { suf: 'm', notes: [0, 3, 7], w: 1.00 },
+    { suf: '7', notes: [0, 4, 7, 10], w: 0.86 },
+    { suf: 'm7', notes: [0, 3, 7, 10], w: 0.86 },
+    { suf: 'maj7', notes: [0, 4, 7, 11], w: 0.86 }
+  ];
+
+  function chromaOf(x, srr, offset, size) {
+    const n = 1 << Math.floor(Math.log2(size));
+    const frame = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      frame[i] = (x[offset + i] || 0) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+    }
+    const mag = fftMag(frame);
+    const ch = new Float32Array(12);
+    const binHz = srr / (mag.length * 2);
+    for (let i = 2; i < mag.length; i++) {
+      const f = i * binHz;
+      if (f < 65 || f > 2500) continue;
+      const midi = Math.round(69 + 12 * Math.log2(f / 440));
+      const pc = ((midi % 12) + 12) % 12;
+      ch[pc] += mag[i] * mag[i];
+    }
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += ch[i];
+    if (sum > 0) for (let i = 0; i < 12; i++) ch[i] /= sum;
+    return ch;
+  }
+
+  function matchChord(chroma) {
+    let best = { score: -1, name: '', root: 0, suf: '' };
+    for (let root = 0; root < 12; root++) {
+      for (const tpl of CHORD_TPL) {
+        let inSum = 0, outSum = 0;
+        for (let pc = 0; pc < 12; pc++) {
+          const rel = (pc - root + 12) % 12;
+          if (tpl.notes.indexOf(rel) >= 0) inSum += chroma[pc];
+          else outSum += chroma[pc];
+        }
+        const sc = (inSum - outSum * 0.65 + chroma[root] * 0.25) * (tpl.w || 1);
+        if (sc > best.score) {
+          best = { score: sc, name: NOTE_NAMES[root] + tpl.suf, root: root, suf: tpl.suf };
+        }
+      }
+    }
+    return best.score > 0.05 ? best : null;
+  }
+
+  function detectChords(x, srr, bpm, durSec) {
+    const beat = 60 / (bpm || 90);
+    const winSec = Math.min(0.35, beat * 0.6);
+    const chords = [];
+    let prev = null;
+    for (let t = 0; t < durSec - 0.1; t += beat) {
+      const off = Math.floor(t * srr);
+      const size = Math.floor(winSec * srr);
+      if (off + size >= x.length) break;
+      const ch = chromaOf(x, srr, off, size);
+      const m = matchChord(ch);
+      if (!m) { prev = null; continue; }
+      if (prev && prev.name === m.name) {
+        prev.dur += beat;
+      } else {
+        const item = { name: m.name, root: m.root, suf: m.suf, start: t, dur: beat };
+        chords.push(item);
+        prev = item;
+      }
+    }
+    // 合并太短的和弦（<1 拍）
+    const out = [];
+    chords.forEach(c => {
+      if (out.length && (c.dur < beat * 0.9 || out[out.length - 1].name === c.name)) {
+        out[out.length - 1].dur += c.dur;
+      } else {
+        out.push(c);
+      }
+    });
+    return out;
   }
 
   /* ---------------- 简谱 ---------------- */

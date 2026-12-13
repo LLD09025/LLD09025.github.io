@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>终端 · 爱偷懒的端</title>
+<meta name="robots" content="noindex" />
+<style>
+:root{--g:#4dffc3;--g2:#17b978;--bg:#01060a;--amb:#ffbe5a}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--g);overflow:hidden;
+  font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace}
+canvas{display:block;position:fixed;inset:0}
+#stage{position:fixed;inset:0;z-index:2}
+/* CRT 扫描线 + 暗角 */
+#crt{position:fixed;inset:0;z-index:9;pointer-events:none;
+  background:
+    repeating-linear-gradient(180deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);
+  mix-blend-mode:multiply;opacity:.85}
+#crt.off{display:none}
+/* 顶栏 */
+#bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:14px;align-items:center;
+  padding:8px 14px;font-size:11.5px;color:rgba(77,255,195,.55);
+  border-bottom:1px solid rgba(77,255,195,.14);background:linear-gradient(180deg,rgba(1,6,10,.95),rgba(1,6,10,.4))}
+#bar b{color:var(--g);font-weight:600}
+#bar .sp{flex:1}
+#bar .hint{opacity:.6}
+/* 终端 */
+#term{position:absolute;left:0;right:0;bottom:0;top:38px;z-index:3;padding:14px 18px 60px;
+  overflow:hidden;white-space:pre-wrap;word-break:break-all;font-size:13px;line-height:1.55}
+#term .dim{color:rgba(77,255,195,.45)}
+#term .warn{color:var(--amb)}
+#term .ok{color:#7dffb0}
+#term .cur{display:inline-block;width:8px;height:15px;background:var(--g);
+  vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}
+/* 大标题（各模式） */
+.big{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:18px;text-align:center;pointer-events:none}
+.big h1{font-size:clamp(28px,6vw,64px);margin:0;letter-spacing:.2em;color:var(--g);
+  text-shadow:0 0 22px rgba(77,255,195,.55),0 0 60px rgba(77,255,195,.25)}
+.big p{margin:0;font-size:13px;color:rgba(77,255,195,.6);letter-spacing:.3em}
+/* 雷达 */
+#radar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(78vh,78vw);aspect-ratio:1;border-radius:50%;display:none;
+  border:1px solid rgba(77,255,195,.3);
+  background:radial-gradient(circle,rgba(77,255,195,.05) 0 1px,transparent 1px) 0 0/26px 26px}
+#radar::before,#radar::after{content:"";position:absolute;inset:0;border-radius:50%;
+  border:1px solid rgba(77,255,195,.18)}
+#radar::before{inset:22%}
+#radar::after{inset:44%}
+#sweep{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(77,255,195,.45),rgba(77,255,195,0) 22%,transparent 100%);
+  animation:spin 4s linear infinite;mask:radial-gradient(circle,#000 60%,transparent 72%);
+  -webkit-mask:radial-gradient(circle,#000 60%,transparent 72%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* 进度条 */
+#prog{position:fixed;left:0;right:0;bottom:0;z-index:11;padding:10px 18px 14px;
+  background:linear-gradient(0deg,rgba(1,6,10,.98),rgba(1,6,10,0))}
+#prog .row{display:flex;justify-content:space-between;font-size:11px;
+  color:rgba(77,255,195,.6);margin-bottom:6px}
+#prog .track{height:4px;background:rgba(77,255,195,.14);border-radius:99px;overflow:hidden}
+#prog .fill{height:100%;width:0;background:linear-gradient(90deg,var(--g2),var(--g));
+  box-shadow:0 0 14px rgba(77,255,195,.7);transition:width .25s linear}
+/* 菜单 */
+#menu{position:fixed;right:14px;top:46px;z-index:12;display:flex;flex-direction:column;gap:6px;
+  opacity:0;transition:opacity .3s}
+#menu.on{opacity:1}
+#menu button{font:inherit;font-size:11px;padding:6px 11px;border-radius:8px;cursor:pointer;
+  background:rgba(77,255,195,.08);color:rgba(77,255,195,.8);border:1px solid rgba(77,255,195,.2)}
+#menu button:hover{background:rgba(77,255,195,.18);color:#dffef4}
+#menu button.act{background:rgba(77,255,195,.22);color:#eafff8}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="stage"><div id="radar"><div id="sweep"></div></div></div>
+<div id="term"></div>
+<div id="crt"></div>
+
+<div id="bar">
+  <b>LLD//TERM</b>
+  <span class="hint" id="modeName">BOOT</span>
+  <span class="sp"></span>
+  <span class="hint">1-6 切换 · F 全屏 · M 菜单 · C 扫描线 · S 声音</span>
+</div>
+
+<div id="menu">
+  <button data-m="boot" class="act">1 入侵终端</button>
+  <button data-m="matrix">2 代码雨</button>
+  <button data-m="donut">3 甜甜圈</button>
+  <button data-m="life">4 生命游戏</button>
+  <button data-m="radar">5 雷达扫描</button>
+  <button data-m="boot">6 重新启动</button>
+</div>
+
+<div id="prog">
+  <div class="row"><span id="task">初始化…</span><span id="pct">0%</span></div>
+  <div class="track"><div class="fill" id="fill"></div></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var term = document.getElementById('term');
+  var radar = document.getElementById('radar');
+  var bg = document.getElementById('bg');
+  var ctx = bg.getContext('2d');
+  var modeName = document.getElementById('modeName');
+  var fill = document.getElementById('fill');
+  var pctEl = document.getElementById('pct');
+  var taskEl = document.getElementById('task');
+  var menu = document.getElementById('menu');
+  var crt = document.getElementById('crt');
+
+  /* 打字音效：合成方波，不加载任何音频文件 */
+  var AC = null, soundOn = true;
+  function blip(freq) {
+    if (!soundOn) return;
+    try {
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      var o = AC.createOscillator(), g = AC.createGain();
+      o.type = 'square';
+      o.frequency.value = freq || (1400 + Math.random() * 500);
+      g.gain.value = 0.012;
+      o.connect(g); g.connect(AC.destination);
+      var t = AC.currentTime;
+      g.gain.setValueAtTime(0.012, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      o.start(t); o.stop(t + 0.035);
+    } catch (e) {}
+  }
+
+  var dpr = Math.min(devicePixelRatio || 1, 2);
+  var W = 0, H = 0;
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    bg.width = W * dpr; bg.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  addEventListener('resize', resize, { passive: true });
+
+  var mode = 'boot', raf = null, timers = [];
+  function clearTimers() { timers.forEach(function (t) { clearTimeout(t); clearInterval(t); }); timers = []; }
+  function stopRaf() { if (raf) { cancelAnimationFrame(raf); raf = null; } }
+
+  function setProgress(p, task) {
+    fill.style.width = Math.max(0, Math.min(100, p)) + '%';
+    pctEl.textContent = Math.round(p) + '%';
+    if (task) taskEl.textContent = task;
+  }
+
+  /* ---------- 1. 入侵终端（纯演出） ---------- */
+  var BOOT = [
+    ['dim', 'LLD-OS 4.2.1 (build 20261213) · 单人维护 · 无后端'],
+    ['', ''],
+    ['', '> sudo system.boot --force'],
+    ['dim', '[ ok ] 内核加载完成 · 0 个补丁 · 0 个依赖'],
+    ['dim', '[ ok ] 挂载 /dev/creativity'],
+    ['dim', '[ ok ] 探测网络接口 · eth0 未连接（反正也不需要）'],
+    ['', ''],
+    ['', '> scan --target=classroom --intensity=high'],
+    ['warn', '[ ! ] 正在扫描 192.168.1.0/24 …… 发现 37 台设备'],
+    ['', '    ├─ 192.168.1.12   教师机      open ports: 445 3389'],
+    ['', '    ├─ 192.168.1.18   投影仪      vendor: Epson'],
+    ['', '    └─ 192.168.1.24   未知设备    (可能是后排手机)'],
+    ['', ''],
+    ['', '> exploit --module=homework --payload=silent'],
+    ['dim', '    [1/4] 编译载荷 …… 完成 (2.4 KB)'],
+    ['dim', '    [2/4] 注入进程 …… 完成'],
+    ['dim', '    [3/4] 绕过检测 …… 完成（本来也没有检测）'],
+    ['dim', '    [4/4] 挂起作业队列 …… 完成'],
+    ['ok', '[ ok ] 作业已挂起 · 到期日 +∞'],
+    ['', ''],
+    ['', '> whoami'],
+    ['', '不想写作业的高一学生'],
+    ['', ''],
+    ['', '> exit'],
+    ['dim', '（以上全是假的，一行都没执行。）'],
+  ];
+
+  function runBoot() {
+    clearTimers(); stopRaf();
+    term.style.display = 'block'; radar.style.display = 'none';
+    term.innerHTML = '';
+    modeName.textContent = 'BOOT';
+    var li = 0, base = 0;
+    setProgress(0, '启动中…');
+
+    function nextLine() {
+      if (li >= BOOT.length) {
+        setProgress(100, '完成（其实什么都没做）');
+        var cur = document.createElement('span');
+        cur.className = 'cur';
+        term.appendChild(cur);
+        return;
+      }
+      var kind = BOOT[li][0], text = BOOT[li][1];
+      var line = document.createElement('div');
+      if (kind) line.className = kind;
+      term.appendChild(line);
+
+      var ci = 0;
+      (function typeChar() {
+        if (mode !== 'boot') return;
+        line.textContent = text.slice(0, ++ci);
+        if (ci % 2 === 0) blip();
+        term.scrollTop = term.scrollHeight;
+        if (ci < text.length) {
+          timers.push(setTimeout(typeChar, 12 + Math.random() * 26));
+        } else {
+          li++;
+          base = Math.min(96, base + 96 / BOOT.length);
+          setProgress(base, li < 8 ? '内核初始化…' : li < 14 ? '扫描中…' : '注入中…');
+          timers.push(setTimeout(nextLine, text === '' ? 120 : 240 + Math.random() * 380));
+        }
+      })();
+    }
+    nextLine();
+  }
+
+  /* ---------- 2. 代码雨 ---------- */
+  var drops = [], glyphs = 'アカサタナハマヤラワｱｲｳｴｵ0123456789ABCDEF<>{}[]/\\|*#$%&';
+  function runMatrix() {
+    clearTimers(); stopRaf();
+    term.style.display = 'none'; radar.style.display = 'none';
+    modeName.textContent = 'MATRIX';
+    setProgress(100, '实时渲染 · 只是好看');
+    var fs = 16;
+    var cols = Math.ceil(W / fs);
+    drops = new Array(cols).fill(0).map(function () { return Math.random() * -50; });
+    ctx.clearRect(0, 0, W, H);
+    function frame() {
+      if (mode !== 'matrix') return;
+      ctx.fillStyle = 'rgba(1,6,10,.09)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.font = fs + 'px ui-monospace,monospace';
+      for (var i = 0; i < cols; i++) {
+        var ch = glyphs[(Math.random() * glyphs.length) | 0];
+        var x = i * fs, y = drops[i] * fs;
+        ctx.fillStyle = Math.random() < .06 ? '#d8fff0' : 'rgba(77,255,195,.85)';
+        ctx.fillText(ch, x, y);
+        if (y > H && Math.random() > .975) drops[i] = 0;
+        drops[i] += .5 + Math.random() * .6;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    frame();
+  }
+
+  /* ---------- 3. 甜甜圈（donut.c 移植） ---------- */
+  function runDonut() {
+    clearTimers(); stopRaf();
+    term.style.display = 'none'; radar.style.display = 'none';
+    modeName.textContent = 'DONUT';
+    setProgress(100, 'ASCII 旋转环 · 1996 年的浪漫');
+    var A = 0, B = 0;
+    var chars = '.,-~:;=!*#$@';
+    var cols = 84, rows = 42;
+    function frame() {
+      if (mode !== 'donut') return;
+      var out = [];
+      var z = new Array(cols * rows).fill(0);
+      var b = new Array(cols * rows).fill(' ');
+      var sA = Math.sin(A), cA = Math.cos(A), sB = Math.sin(B), cB = Math.cos(B);
+      for (var j = 0; j < 6.28; j += 0.07) {
+        var ct = Math.cos(j), st = Math.sin(j);
+        for (var i = 0; i < 6.28; i += 0.02) {
+          var sp = Math.sin(i), cp = Math.cos(i);
+          var h = ct + 2;
+          var D = 1 / (sp * h * sA + st * cA + 5);
+          var t = sp * h * cA - st * sA;
+          var x = (cols / 2 + 30 * D * (cp * h * cB - t * sB)) | 0;
+          var y = (rows / 2 + 15 * D * (cp * h * sB + t * cB)) | 0;
+          var o = x + cols * y;
+          var N = (8 * ((st * sA - sp * ct * cA) * cB - sp * ct * sA - st * cA - cp * ct * sB)) | 0;
+          if (rows > y && y > 0 && x > 0 && cols > x && D > z[o]) {
+            z[o] = D;
+            b[o] = chars[Math.max(0, Math.min(chars.length - 1, N > 0 ? N : 1))];
+          }
+        }
+      }
+      for (var r = 0; r < rows; r++) out.push(b.slice(r * cols, (r + 1) * cols).join(''));
+      ctx.fillStyle = '#01060a';
+      ctx.fillRect(0, 0, W, H);
+      var fs = Math.max(7, Math.min(W / (cols * 0.6), H / rows));
+      ctx.font = fs + 'px ui-monospace,monospace';
+      ctx.fillStyle = 'rgba(77,255,195,.92)';
+      ctx.textBaseline = 'top';
+      var cw = ctx.measureText('M').width || fs * 0.6;
+      var ox = Math.max(0, (W - cw * cols) / 2);
+      var oy = Math.max(0, (H - fs * rows) / 2);
+      for (var rr = 0; rr < rows; rr++) {
+        ctx.fillText(out[rr], ox, oy + rr * fs);
+      }
+      A += .04; B += .02;
+      raf = requestAnimationFrame(frame);
+    }
+    setProgress(100, 'ASCII 旋转环 · 滚轮无效，纯看');
+    frame();
+  }
+
+  /* ---------- 4. 生命游戏 ---------- */
+  function runLife() {
+    clearTimers(); stopRaf();
+    term.style.display = 'none'; radar.style.display = 'none';
+    modeName.textContent = 'LIFE';
+    setProgress(100, '康威生命游戏 · 第 0 代');
+    var cell = 8;
+    var cols = Math.floor(W / cell), rows = Math.floor(H / cell);
+    var g = new Uint8Array(cols * rows);
+    for (var i = 0; i < g.length; i++) g[i] = Math.random() < .22 ? 1 : 0;
+    var gen = 0, acc = 0, last = performance.now();
+
+    function step() {
+      var n = new Uint8Array(g.length);
+      for (var y = 0; y < rows; y++) {
+        for (var x = 0; x < cols; x++) {
+          var c = 0;
+          for (var dy = -1; dy <= 1; dy++) {
+            for (var dx = -1; dx <= 1; dx++) {
+              if (!dx && !dy) continue;
+              c += g[((y + dy + rows) % rows) * cols + ((x + dx + cols) % cols)];
+            }
+          }
+          var v = g[y * cols + x];
+          n[y * cols + x] = (v ? (c === 2 || c === 3) : c === 3) ? 1 : 0;
+        }
+      }
+      g = n; gen++;
+    }
+
+    function frame(now) {
+      if (mode !== 'life') return;
+      if (now - last > 90) { step(); last = now; }
+      ctx.fillStyle = '#01060a';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(77,255,195,.82)';
+      for (var y = 0; y < rows; y++) {
+        for (var x = 0; x < cols; x++) {
+          if (g[y * cols + x]) ctx.fillRect(x * cell, y * cell, cell - 1, cell - 1);
+        }
+      }
+      ctx.fillStyle = 'rgba(77,255,195,.5)';
+      ctx.font = '11px ui-monospace,monospace';
+      ctx.fillText('GEN ' + gen, 16, 30);
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  /* ---------- 5. 雷达 ---------- */
+  function runRadar() {
+    clearTimers(); stopRaf();
+    term.style.display = 'none';
+    radar.style.display = 'block';
+    modeName.textContent = 'RADAR';
+    setProgress(100, '扫描范围 2 km · 目标：无');
+    // 随机出现几个"目标"
+    var hits = [];
+    setInterval(function () {
+      if (mode !== 'radar') return;
+      hits = hits.filter(function (h) { return Date.now() - h.t < 3200; });
+      if (Math.random() < .35) hits.push({ a: Math.random() * 6.28, r: .25 + Math.random() * .6, t: Date.now() });
+      draw();
+    }, 400);
+    function draw() {
+      if (mode !== 'radar') return;
+      ctx.fillStyle = '#01060a';
+      ctx.fillRect(0, 0, W, H);
+      var cx = W / 2, cy = H / 2, R = Math.min(W, H) * .39;
+      ctx.strokeStyle = 'rgba(77,255,195,.25)';
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.stroke();
+      hits.forEach(function (h) {
+        var age = (Date.now() - h.t) / 3200;
+        ctx.fillStyle = 'rgba(77,255,195,' + (1 - age).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(h.a) * R * h.r, cy + Math.sin(h.a) * R * h.r, 3.4, 0, 6.283);
+        ctx.fill();
+      });
+      raf = requestAnimationFrame(draw);
+    }
+    draw();
+  }
+
+  /* ---------- 切换 ---------- */
+  function go(m) {
+    mode = m;
+    document.querySelectorAll('#menu button').forEach(function (b) {
+      b.classList.toggle('act', b.dataset.m === m);
+    });
+    if (m === 'boot') runBoot();
+    else if (m === 'matrix') runMatrix();
+    else if (m === 'donut') runDonut();
+    else if (m === 'life') runLife();
+    else if (m === 'radar') runRadar();
+  }
+
+  addEventListener('keydown', function (e) {
+    blip(900);
+    var k = e.key.toLowerCase();
+    if (k === '1' || k === '6') go('boot');
+    else if (k === '2') go('matrix');
+    else if (k === '3') go('donut');
+    else if (k === '4') go('life');
+    else if (k === '5') go('radar');
+    else if (k === 'f') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){});
+      else document.exitFullscreen();
+    } else if (k === 'm') menu.classList.toggle('on');
+    else if (k === 'c') crt.classList.toggle('off');
+    else if (k === 's') { soundOn = !soundOn; setProgress(100, soundOn ? '声音：开' : '声音：关'); }
+    else if (k === 'escape') menu.classList.remove('on');
+  });
+
+  // 鼠标移入右上角才显示菜单
+  addEventListener('pointermove', function (e) {
+    menu.classList.toggle('on', e.clientX > innerWidth - 180 && e.clientY < 220);
+  }, { passive: true });
+  document.querySelectorAll('#menu button').forEach(function (b) {
+    b.addEventListener('click', function () { go(b.dataset.m); });
+  });
+
+  // 开场
+  go('boot');
+  // 随便按一下就全屏（大屏更帅），只在点击时触发
+  addEventListener('click', function once() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){});
+    removeEventListener('click', once);
+  }, { once: true });
+})();
+</script>
+</body>
+</html>

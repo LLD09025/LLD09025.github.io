@@ -209,3 +209,108 @@
 }
 .sgs-judge-fx{animation:sgsJudge .5s cubic-bezier(.2,1.1,.35,1) both;
   transform-style:preserve-3d;perspective:800px}
+
+/* ============ 牌桌美化 ============ */
+#card-ui{
+  background-image:url(../art/table-bg.jpg);
+  background-size:cover;background-position:center top;
+  background-color:#221a13;
+}
+/* 中央战场区（出牌落点） */
+#card-ui .sgs-center{position:relative}
+#card-ui .sgs-center::before{content:'';position:absolute;left:50%;top:50%;
+  width:min(78vw,320px);height:min(42vh,300px);transform:translate(-50%,-50%);
+  border:1px solid rgba(217,180,94,.18);border-radius:50%;
+  box-shadow:inset 0 0 60px -20px rgba(217,180,94,.14);pointer-events:none}
+/* 牌堆 / 弃牌堆 用牌背实体 */
+.sgs-piles{display:flex;gap:26px;justify-content:center;margin:6px 0 2px}
+.sgs-pile{display:flex;flex-direction:column;align-items:center;gap:3px}
+.sgs-pile .pl-stack{width:44px;height:59px;border-radius:6px;
+  background:url(../art/card-back.jpg) center/cover;
+  box-shadow:2px 3px 0 -1px #1a1208, 4px 6px 0 -2px #150e06, 0 8px 18px -8px #000;
+  border:1.5px solid #8a5a3a}
+.sgs-pile .pl-stack.discard{background:#2a1e14;border-style:dashed;
+  display:grid;place-items:center;color:#6d5a44;font-size:15px}
+.sgs-pile .pl-num{font-family:var(--serif);font-size:15px;color:var(--gold);
+  font-variant-numeric:tabular-nums}
+.sgs-pile .pl-lbl{font-size:9px;color:var(--dim2)}
+
+/* ============ 卡牌动画优化 v2 ============ */
+
+/* --- 血量点：掉血时那一点「炸开」 --- */
+.hp-dots i{transition:background .2s, box-shadow .2s, transform .2s}
+.hp-dots i.pop{animation:hpPop .42s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes hpPop{
+  0%{transform:scale(1);background:#ff6a52;box-shadow:0 0 14px #ff6a52}
+  35%{transform:scale(2.1);background:#fff0d0;box-shadow:0 0 22px #ffb060}
+  100%{transform:scale(1);background:rgba(255,255,255,.13);box-shadow:none}
+}
+.hp-dots i.gain{animation:hpGain .5s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes hpGain{
+  0%{transform:scale(.4);background:#8fe0a0;box-shadow:0 0 16px #8fe0a0}
+  55%{transform:scale(1.7)}
+  100%{transform:scale(1);background:#e0402e;box-shadow:0 0 8px #e0402e88}
+}
+
+/* --- 伤害/治疗飘字 --- */
+.fx-num{position:absolute;z-index:40;pointer-events:none;font-family:var(--serif);
+  font-weight:900;font-size:30px;line-height:1;
+  animation:fxNum 1.05s cubic-bezier(.2,.9,.3,1) both;will-change:transform,opacity}
+.fx-num.dmg{color:#ff5a44;text-shadow:0 0 14px #ff3a2099,0 2px 0 #3a0e06,0 4px 12px #000}
+.fx-num.heal{color:#7fe0a0;text-shadow:0 0 14px #4fd08099,0 2px 0 #06331a,0 4px 12px #000}
+.fx-num.armor{color:#8fc8ff;text-shadow:0 0 14px #5aa0e099,0 2px 0 #06203a,0 4px 12px #000}
+.fx-num.big{font-size:42px}
+@keyframes fxNum{
+  0%{transform:translate(-50%,6px) scale(.5);opacity:0}
+  22%{transform:translate(-50%,-14px) scale(1.35);opacity:1}
+  42%{transform:translate(-50%,-20px) scale(1)}
+  100%{transform:translate(-50%,-64px) scale(.9);opacity:0}
+}
+.fx-num::after{content:'';position:absolute;left:50%;top:50%;width:70px;height:70px;
+  margin:-35px 0 0 -35px;border-radius:50%;border:2px solid currentColor;opacity:0;
+  animation:fxRing .5s ease-out both}
+@keyframes fxRing{0%{transform:scale(.3);opacity:.85}100%{transform:scale(1.5);opacity:0}}
+
+/* --- 出牌落点：砸击冲击环 --- */
+.slam{position:absolute;z-index:35;pointer-events:none;width:26px;height:26px;
+  margin:-13px 0 0 -13px;border-radius:50%;animation:slamRing .62s ease-out both}
+@keyframes slamRing{
+  0%{transform:scale(.5);opacity:.95;box-shadow:0 0 0 3px #ffd9a0, 0 0 24px #ffb060}
+  100%{transform:scale(5.4);opacity:0;box-shadow:0 0 0 1px #ffd9a0, 0 0 8px transparent}
+}
+
+/* --- 回合横幅：从侧面滑入 --- */
+@keyframes bannerIn{
+  0%{transform:translateX(-58%) skewX(-14deg);opacity:0}
+  22%{transform:translateX(0) skewX(-8deg);opacity:1}
+  78%{transform:translateX(0) skewX(-8deg);opacity:1}
+  100%{transform:translateX(58%) skewX(-14deg);opacity:0}
+}
+.sgs-banner.anim{animation:bannerIn 1.5s cubic-bezier(.2,.9,.25,1) both}
+
+/* --- 技能按钮按下 --- */
+.sgs-skill:active:not(.dis){transform:scale(.88)}
+.sgs-skill{transition:transform .12s cubic-bezier(.2,1.4,.4,1), box-shadow .15s}
+.sgs-skill.used{animation:skUsed .45s ease-out both}
+@keyframes skUsed{
+  0%{box-shadow:0 0 0 0 #ffd9a0aa, 0 0 26px #ffcf7a}
+  100%{box-shadow:0 0 0 16px #ffd9a000, 0 0 0 transparent}
+}
+
+/* --- 面板：轮到谁谁「呼吸」 --- */
+.sgs-row.mine-turn{box-shadow:0 0 0 1px var(--gold), 0 0 26px -8px var(--gold);
+  animation:turnBreath 2.4s ease-in-out infinite}
+.sgs-row.foe-turn{box-shadow:0 0 0 1px rgba(200,68,46,.6), 0 0 24px -10px rgba(200,68,46,.7);
+  animation:turnBreathF 2.4s ease-in-out infinite}
+@keyframes turnBreath{0%,100%{box-shadow:0 0 0 1px var(--gold),0 0 22px -10px var(--gold)}
+  50%{box-shadow:0 0 0 1px var(--gold),0 0 34px -4px var(--gold)}}
+@keyframes turnBreathF{0%,100%{box-shadow:0 0 0 1px rgba(200,68,46,.6),0 0 20px -10px rgba(200,68,46,.7)}
+  50%{box-shadow:0 0 0 1px rgba(200,68,46,.6),0 0 32px -4px rgba(200,68,46,.7)}}
+
+/* --- 手牌入场：依次发牌 --- */
+.sgs-hand .card3d.deal{animation:sgsDeal .34s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes sgsDeal{
+  0%{transform:translateY(56px) rotate(-9deg) scale(.86);opacity:0}
+  100%{transform:none;opacity:1}
+}
+.sgs-hand .card3d.hover-up{transform:translateY(-8px)}

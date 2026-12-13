@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.6';
+const VERSION = 'v7.7';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -1734,7 +1734,31 @@ function bindTouch() {
 const CARD_TYPE_LABEL = { basic: '基本', trick: '锦囊', equip: '装备' };
 const CARD_COLOR_DOT = { red: '♥', black: '♠' };
 
+// 把飘字挂在某个面板上（优先面板，没有就挂全局层）
+function avoidFloat(row, text, kind) {
+  const host = row || $('#sgs-fx');
+  floatNum(host, (kind === 'dmg' ? '-' : '+') + text, kind, text >= 3);
+}
+
+// 记录上一帧血量，用于判断哪些点掉/回
+const _hpPrev = new Map();
+
 function hpDots(p) {
+  const prev = _hpPrev.get(p.id);
+  _hpPrev.set(p.id, p.hp);
+  let out = '';
+  for (let i = 0; i < p.maxHp; i++) {
+    const wasOn = prev == null ? i < p.hp : i < prev;
+    const isOn = i < p.hp;
+    let cls = isOn ? 'on' : '';
+    if (wasOn && !isOn) cls += ' pop';       // 刚掉的血
+    else if (!wasOn && isOn) cls += ' gain'; // 刚回的血
+    out += `<i class="${cls}"></i>`;
+  }
+  return `<div class="hp-dots">${out}</div>`;
+}
+
+function hpDotsOld(p) {
   let out = '';
   for (let i = 0; i < p.maxHp; i++) out += `<i class="${i < p.hp ? 'on' : ''}"></i>`;
   return `<div class="hp-dots">${out}</div>`;
@@ -1784,7 +1808,8 @@ function renderCard(snap) {
   const foeReacting = snap.phase === 'react' && snap.pending?.target === foe.id ? snap.pending : null;
 
   const panel = (p, mine) => `
-    <div class="sgs-row ${mine ? 'mine' : 'foe'}">
+    <div class="sgs-row ${mine ? 'mine' : 'foe'}${snap.active === p.id && snap.phase !== 'over'
+      ? (mine ? ' mine-turn' : ' foe-turn') : ''}">
       <div class="sgs-portrait">${portraitHTML(p, mine)}</div>
       <div class="sgs-info">
         <div class="sgs-head">
@@ -1858,8 +1883,16 @@ function renderCard(snap) {
       <div class="sgs-center">
         <div class="sgs-log">${(snap.log || []).slice(-3).map(l => `<div>${l}</div>`).join('')}</div>
         <div class="sgs-piles">
-          <div class="sgs-pile"><span>牌堆</span><b>${snap.deckCount ?? '?'}</b></div>
-          <div class="sgs-pile"><span>弃牌</span><b>${snap.discardCount ?? '?'}</b></div>
+          <div class="sgs-pile">
+            <div class="pl-stack"></div>
+            <div class="pl-num">${snap.deckCount ?? '?'}</div>
+            <div class="pl-lbl">牌堆</div>
+          </div>
+          <div class="sgs-pile">
+            <div class="pl-stack discard">${snap.discardCount ? '' : '空'}</div>
+            <div class="pl-num">${snap.discardCount ?? '?'}</div>
+            <div class="pl-lbl">弃牌</div>
+          </div>
         </div>
       </div>
     </div>
@@ -1906,7 +1939,12 @@ function renderCard(snap) {
     };
   });
   $$('.sgs-skill', $('#card-ui')).forEach(b => {
-    b.onclick = () => { if (!b.classList.contains('dis')) { sfx.cast(me.element); cardInput({ type: 'skill', idx: Number(b.dataset.sk) }); } };
+    b.onclick = () => {
+      if (b.classList.contains('dis')) return;
+      sfx.cast(me.element);
+      b.classList.remove('used'); void b.offsetWidth; b.classList.add('used');
+      cardInput({ type: 'skill', idx: Number(b.dataset.sk) });
+    };
   });
   const end = $('#card-end');
   if (end) end.onclick = () => { sfx.ui(); cardInput({ type: 'end' }); };
@@ -1932,6 +1970,8 @@ function cardFxFromEvents(snap) {
       sfx.drawCard();
     } else if (ev.type === 'turn') {
       banner(ev.player === myId() ? '你的回合' : '对方回合');
+      const bn = document.querySelector('.sgs-banner');
+      if (bn) { bn.classList.remove('anim'); void bn.offsetWidth; bn.classList.add('anim'); }
       sfx.turn();
     } else if (ev.type === 'hit') {
       sfx.hit(ev.crit);
@@ -1942,6 +1982,7 @@ function cardFxFromEvents(snap) {
         row.classList.add('hit');
         setTimeout(() => row.classList.remove('hit'), 380);
         if (ev.target === myId()) haptic('hit');
+        avoidFloat(row, ev.amount ?? 1, 'dmg');
       }
       if (row) { row.classList.add('shake'); setTimeout(() => row.classList.remove('shake'), 320); }
       floatNumber(ev.amount, ev.target === myId() ? 'mine' : 'foe', ev.crit);
@@ -1965,6 +2006,33 @@ function cardFxFromEvents(snap) {
 }
 
 const ATK_CARDS = new Set(['sha', 'juedou', 'nanman', 'wanjian', 'shenniu', 'shuanggou', 'maling', 'xiayu']);
+
+// 飘字：伤害 / 治疗 / 护甲
+function floatNum(el, text, kind = 'dmg', big = false) {
+  const host = el || $('#sgs-fx') || $('#card-ui');
+  if (!host) return;
+  const r = host.getBoundingClientRect();
+  const n = document.createElement('div');
+  n.className = `fx-num ${kind}${big ? ' big' : ''}`;
+  n.textContent = text;
+  n.style.left = (r.width * (0.28 + Math.random() * 0.44)) + 'px';
+  n.style.top = (r.height * 0.42) + 'px';
+  host.appendChild(n);
+  setTimeout(() => n.remove(), 1150);
+}
+
+// 出牌落点冲击环
+function slamAt(el) {
+  const host = el || $('#sgs-fx');
+  if (!host) return;
+  const r = host.getBoundingClientRect();
+  const s2 = document.createElement('div');
+  s2.className = 'slam';
+  s2.style.left = (r.width / 2) + 'px';
+  s2.style.top = (r.height * 0.42) + 'px';
+  host.appendChild(s2);
+  setTimeout(() => s2.remove(), 700);
+}
 
 // 判定翻牌：从背面翻到正面
 function showJudgeCard(ev) {
@@ -2039,6 +2107,7 @@ function showPlayedCard(card, mine) {
   el.style.setProperty('--oy', mine ? '-46px' : '46px');
   layer.appendChild(el);
   if (atk) haptic('hit');
+  setTimeout(() => slamAt(layer), 430);        // 落定时砸一圈冲击波
   setTimeout(() => el.remove(), 1250);
 }
 

@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>终端 · 爱偷懒的端</title>
 <meta name="robots" content="noindex" />
+<meta name="theme-color" content="#01060a" />
+<meta name="description" content="教室大屏用的终端演出：入侵模拟、代码雨、ASCII 甜甜圈、生命游戏、雷达扫描。纯前端，一行真事都没干。" />
 <style>
 :root{--g:#4dffc3;--g2:#17b978;--bg:#01060a;--amb:#ffbe5a}
 *{box-sizing:border-box}
@@ -386,6 +388,16 @@ canvas{display:block;position:fixed;inset:0}
     draw();
   }
 
+  /* 鼠标闲置 2 秒自动隐藏，动一下再出现 */
+  var idleT = null;
+  function hideCursor() { document.body.style.cursor = 'none'; }
+  function showCursor() { document.body.style.cursor = ''; }
+  addEventListener('pointermove', function () {
+    showCursor();
+    clearTimeout(idleT);
+    idleT = setTimeout(hideCursor, 2000);
+  }, { passive: true });
+
   /* ---------- 切换 ---------- */
   function go(m) {
     mode = m;
@@ -424,8 +436,10 @@ canvas{display:block;position:fixed;inset:0}
     b.addEventListener('click', function () { go(b.dataset.m); });
   });
 
-  // 开场
-  go('boot');
+  // 开场：支持 geek.html#matrix 这样直接进某个模式
+  var startMode = (location.hash || '').replace('#', '');
+  var VALID = ['boot', 'matrix', 'donut', 'life', 'radar'];
+  go(VALID.indexOf(startMode) >= 0 ? startMode : 'boot');
   // 随便按一下就全屏（大屏更帅），只在点击时触发
   addEventListener('click', function once() {
     if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){});

@@ -3417,5 +3417,69 @@ if ('serviceWorker' in navigator) {
   });
 })();
 </script>
+
+<!-- 第五批：小到几乎没人注意，但没有就不一样 -->
+<style>
+/* 自绘滚动条 */
+html{scrollbar-width:thin;scrollbar-color:rgba(139,124,255,.45) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(139,124,255,.55),rgba(79,209,197,.45));
+  border-radius:99px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(139,124,255,.85),rgba(79,209,197,.7));
+  background-clip:content-box}
+/* 选中文字 */
+::selection{background:rgba(139,124,255,.35);color:inherit}
+html[data-theme="light"] ::selection{background:rgba(139,124,255,.25)}
+</style>
+<script>
+(function () {
+  var top0 = document.title;
+
+  /* 1) 标签页标题循环：几秒换一句 */
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    var PUMP = ['爱偷懒的端', '16 岁 · 高一在读', '全部免费 · 没有广告', '把复杂留给自己'];
+    var pi = 0;
+    setInterval(function () {
+      if (document.hidden) return;          // 切走了就别动，交给下面那条逻辑
+      pi = (pi + 1) % PUMP.length;
+      document.title = PUMP[pi] + ' · 爱偷懒的端';
+    }, 5200);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) document.title = top0;
+    });
+  }
+
+  /* 2) Ctrl/Cmd + Z：人生不能撤销 */
+  addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/input|textarea/i.test(e.target.tagName)) {
+      var el = document.getElementById('toast');
+      if (el) {
+        el.textContent = '人生不能撤销，但代码可以 git reset';
+        el.classList.add('show');
+        clearTimeout(window.__zt);
+        window.__zt = setTimeout(function () { el.classList.remove('show'); }, 2000);
+      }
+    }
+  });
+
+  /* 3) 第几次来：第 3 / 10 / 30 次打个招呼 */
+  try {
+    var n = Number(localStorage.getItem('lld-visits') || '0') + 1;
+    localStorage.setItem('lld-visits', String(n));
+    var MILESTONE = { 3: '第 3 次来了，你比大多数人执着。', 10: '第 10 次。要不……加个群？', 30: '第 30 次了，你算常客了。' };
+    if (MILESTONE[n]) {
+      setTimeout(function () {
+        var el = document.getElementById('toast');
+        if (el) {
+          el.textContent = MILESTONE[n];
+          el.classList.add('show');
+          setTimeout(function () { el.classList.remove('show'); }, 3200);
+        }
+      }, 2600);
+    }
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

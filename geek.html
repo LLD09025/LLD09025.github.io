@@ -20,7 +20,7 @@ canvas{display:block;position:fixed;inset:0}
   background:
     repeating-linear-gradient(180deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),
     radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);
-  mix-blend-mode:multiply;opacity:.85}
+  opacity:.9}
 #crt.off{display:none}
 /* 顶栏 */
 #bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:14px;align-items:center;
@@ -86,7 +86,7 @@ canvas{display:block;position:fixed;inset:0}
   <b>LLD//TERM</b>
   <span class="hint" id="modeName">BOOT</span>
   <span class="sp"></span>
-  <span class="hint">1-6 切换 · F 全屏 · M 菜单 · C 扫描线 · S 声音</span>
+  <span class="hint">1-6 切换 · F 全屏 · C 扫描线 · S 声音 · P 性能模式</span>
 </div>
 
 <div id="menu">
@@ -135,7 +135,8 @@ canvas{display:block;position:fixed;inset:0}
     } catch (e) {}
   }
 
-  var dpr = Math.min(devicePixelRatio || 1, 2);
+  // 大屏/4K 上 dpr 2 会让画布像素翻四倍，这里一律按 1 算，够用且不卡
+  var dpr = 1;
   var W = 0, H = 0;
   function resize() {
     W = innerWidth; H = innerHeight;
@@ -235,11 +236,15 @@ canvas{display:block;position:fixed;inset:0}
     var cols = Math.ceil(W / fs);
     drops = new Array(cols).fill(0).map(function () { return Math.random() * -50; });
     ctx.clearRect(0, 0, W, H);
-    function frame() {
+    var lastT = 0;
+    ctx.font = fs + 'px ui-monospace,monospace';
+    function frame(now) {
       if (mode !== 'matrix') return;
+      raf = requestAnimationFrame(frame);
+      if (now - lastT < 33) return;      // 锁 30fps
+      lastT = now;
       ctx.fillStyle = 'rgba(1,6,10,.09)';
       ctx.fillRect(0, 0, W, H);
-      ctx.font = fs + 'px ui-monospace,monospace';
       for (var i = 0; i < cols; i++) {
         var ch = glyphs[(Math.random() * glyphs.length) | 0];
         var x = i * fs, y = drops[i] * fs;
@@ -248,7 +253,6 @@ canvas{display:block;position:fixed;inset:0}
         if (y > H && Math.random() > .975) drops[i] = 0;
         drops[i] += .5 + Math.random() * .6;
       }
-      raf = requestAnimationFrame(frame);
     }
     frame();
   }
@@ -261,16 +265,20 @@ canvas{display:block;position:fixed;inset:0}
     setProgress(100, 'ASCII 旋转环 · 1996 年的浪漫');
     var A = 0, B = 0;
     var chars = '.,-~:;=!*#$@';
-    var cols = 84, rows = 42;
-    function frame() {
+    var cols = 70, rows = 34;
+    var lastT = 0;
+    function frame(now) {
       if (mode !== 'donut') return;
+      raf = requestAnimationFrame(frame);
+      if (now - lastT < 42) return;
+      lastT = now;
       var out = [];
       var z = new Array(cols * rows).fill(0);
       var b = new Array(cols * rows).fill(' ');
       var sA = Math.sin(A), cA = Math.cos(A), sB = Math.sin(B), cB = Math.cos(B);
-      for (var j = 0; j < 6.28; j += 0.07) {
+      for (var j = 0; j < 6.28; j += 0.14) {
         var ct = Math.cos(j), st = Math.sin(j);
-        for (var i = 0; i < 6.28; i += 0.02) {
+        for (var i = 0; i < 6.28; i += 0.045) {
           var sp = Math.sin(i), cp = Math.cos(i);
           var h = ct + 2;
           var D = 1 / (sp * h * sA + st * cA + 5);
@@ -298,8 +306,7 @@ canvas{display:block;position:fixed;inset:0}
       for (var rr = 0; rr < rows; rr++) {
         ctx.fillText(out[rr], ox, oy + rr * fs);
       }
-      A += .04; B += .02;
-      raf = requestAnimationFrame(frame);
+      A += .05; B += .025;
     }
     setProgress(100, 'ASCII 旋转环 · 滚轮无效，纯看');
     frame();
@@ -311,7 +318,7 @@ canvas{display:block;position:fixed;inset:0}
     term.style.display = 'none'; radar.style.display = 'none';
     modeName.textContent = 'LIFE';
     setProgress(100, '康威生命游戏 · 第 0 代');
-    var cell = 8;
+    var cell = 14;
     var cols = Math.floor(W / cell), rows = Math.floor(H / cell);
     var g = new Uint8Array(cols * rows);
     for (var i = 0; i < g.length; i++) g[i] = Math.random() < .22 ? 1 : 0;
@@ -337,7 +344,7 @@ canvas{display:block;position:fixed;inset:0}
 
     function frame(now) {
       if (mode !== 'life') return;
-      if (now - last > 90) { step(); last = now; }
+      if (now - last > 160) { step(); last = now; }
       ctx.fillStyle = '#01060a';
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(77,255,195,.82)';
@@ -369,8 +376,13 @@ canvas{display:block;position:fixed;inset:0}
       if (Math.random() < .35) hits.push({ a: Math.random() * 6.28, r: .25 + Math.random() * .6, t: Date.now() });
       draw();
     }, 400);
-    function draw() {
+    var lastT = 0;
+    function draw(now) {
       if (mode !== 'radar') return;
+      raf = requestAnimationFrame(draw);
+      now = now || performance.now();
+      if (now - lastT < 33) return;
+      lastT = now;
       ctx.fillStyle = '#01060a';
       ctx.fillRect(0, 0, W, H);
       var cx = W / 2, cy = H / 2, R = Math.min(W, H) * .39;
@@ -383,9 +395,8 @@ canvas{display:block;position:fixed;inset:0}
         ctx.arc(cx + Math.cos(h.a) * R * h.r, cy + Math.sin(h.a) * R * h.r, 3.4, 0, 6.283);
         ctx.fill();
       });
-      raf = requestAnimationFrame(draw);
     }
-    draw();
+    draw(performance.now());
   }
 
   /* 鼠标闲置 2 秒自动隐藏，动一下再出现 */
@@ -425,6 +436,12 @@ canvas{display:block;position:fixed;inset:0}
     } else if (k === 'm') menu.classList.toggle('on');
     else if (k === 'c') crt.classList.toggle('off');
     else if (k === 's') { soundOn = !soundOn; setProgress(100, soundOn ? '声音：开' : '声音：关'); }
+    else if (k === 'p') {
+      // 性能模式：关扫描线、关音效
+      crt.classList.toggle('off');
+      if (!crt.classList.contains('off')) { soundOn = true; }
+      setProgress(100, '性能模式：' + (crt.classList.contains('off') ? '开（扫描线已关）' : '关'));
+    }
     else if (k === 'escape') menu.classList.remove('on');
   });
 

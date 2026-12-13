@@ -1293,7 +1293,67 @@ const CARD_DEFS = [
   { id: 'renwang', name: '犀甲', type: 'equip', slot: 'armor', color: 'black', n: 1, text: '黑色的【伐】对你无效' },
   { id: 'dilu', name: '驷马', type: 'equip', slot: 'horse', color: 'black', n: 1, text: '千乘之国：别人算你的距离 +1' },
   { id: 'chitu', name: '追风', type: 'equip', slot: 'horse', color: 'red', n: 1, text: '快马轻骑：你算别人的距离 -1' },
+  // ---------- 扩展包：13 张新牌面（机制互不重复，全部用战国典故命名）---------
+  { id: 'zhizi', name: '质子之约', type: 'trick', color: 'red', n: 2, text: '各取对方一张手牌互换（长安君质于齐）' },
+  { id: 'maling', name: '马陵伏兵', type: 'trick', color: 'black', n: 2, dmg: 2, text: '置于对方阵前：其回合开始时先受 2 点伤害（不可避、非判定）' },
+  { id: 'bianfa', name: '商鞅变法', type: 'trick', color: 'black', n: 2, text: '本回合你的攻击范围 +2（距离规则随你变）' },
+  { id: 'menghui', name: '渑池之会', type: 'trick', color: 'red', n: 2, text: '你得 1 张、对方得 2 张（换先手的博弈牌）' },
+  { id: 'hezongm', name: '合纵之盟', type: 'trick', color: 'red', n: 2, text: '若对方手牌比你多，你摸牌追平（最多 3 张）' },
+  { id: 'lianhz', name: '连横之约', type: 'trick', color: 'black', n: 2, text: '双方各弃一张手牌（对方先弃）' },
+  { id: 'changcheng', name: '长城壁垒', type: 'trick', color: 'black', n: 1, text: '获得 2 点护甲' },
+  { id: 'tuibis', name: '退避三舍', type: 'trick', color: 'red', n: 2, text: '本回合你免疫一次（来自对方的）伤害' },
+  { id: 'jungong', name: '军功爵制', type: 'trick', color: 'black', n: 2, text: '本回合你每次造成的伤害 +1' },
+  { id: 'huanbing', name: '缓兵之计', type: 'trick', color: 'red', n: 2, text: '弃掉对方判定区一张牌；成功则你摸 1 张' },
+  { id: 'xiayu', name: '狭路相逢', type: 'trick', color: 'black', n: 2, text: '手牌少的一方受 1 点伤害（赵奢：狭路相逢勇者胜）' },
+  { id: 'weiwuzu', name: '魏武卒', type: 'equip', slot: 'armor', color: 'black', n: 1, text: '每回合第一次受到的伤害 -2（吴起练魏武卒）' },
+  { id: 'chidao', name: '驰道', type: 'equip', slot: 'horse', color: 'red', n: 1, text: '双方之间的距离 -1（秦驰道，双向）' },
 ];
+
+// 卡牌模式的技能成长：按回合数自动升级（第 3/6/9 回合各升 1 级，上限 3 级）。
+// 字段与 moba 完全同名同结构（skillLv / skillCd / skillMul），客户端一套 UI 通吃两种模式。
+// 卡牌里没有"秒"这个概念，所以两个字段在卡牌里的含义是：
+//   skillCd  = 本回合该技能还能用几次（0 = 本回合已用完）
+//   skillMul = 效果倍率（每级 +0.5 → 1.0 / 1.5 / 2.0 / 2.5）
+//   "冷却降低" 在卡牌里体现为「每回合可用次数」提升：lv2 可 2 次、lv3 可 3 次
+export const CARD_SKILL_GROWTH = { atRounds: [3, 6, 9], max: 3, mulPerLv: 0.5 };
+
+function cardSkillLv(p, sk) {
+  return Math.min(CARD_SKILL_GROWTH.max, (p.skillLv && p.skillLv[sk.id]) || 0);
+}
+function cardSkillMaxUses(lv) {
+  return lv >= 3 ? 3 : lv === 2 ? 2 : 1;
+}
+function cardSkillMul(lv) {
+  return 1 + CARD_SKILL_GROWTH.mulPerLv * lv;
+}
+// 卡牌快照用：按技能 id 给出「本回合剩余可用次数 / 效果倍率」
+function cardSkillSheet(p, c, which) {
+  const out = {};
+  for (const sk of (p.skills || [])) {
+    const lv = cardSkillLv(p, sk);
+    if (which === 'cd') {
+      const used = ((c.skillsUsed || {})[p.id] || []).filter(id => id === sk.id).length;
+      out[sk.id] = Math.max(0, cardSkillMaxUses(lv) - used);
+    } else {
+      out[sk.id] = +cardSkillMul(lv).toFixed(2);
+    }
+  }
+  return out;
+}
+// 回合开始时按回合数补级，并广播 skillUp（客户端复用 moba 的音效/飘字）
+function growCardSkills(state, p) {
+  const c = state.card;
+  const targetLv = Math.min(CARD_SKILL_GROWTH.max, CARD_SKILL_GROWTH.atRounds.filter(r => c.round >= r).length);
+  if (!p.skillLv) p.skillLv = {};
+  for (const sk of (p.skills || [])) {
+    const lv = cardSkillLv(p, sk);
+    if (targetLv <= lv) continue;
+    p.skillLv[sk.id] = targetLv;
+    // 升级发生在 beginTurn（由 setInput 触发、在两次 tick 之间），直接 push 会被下一帧 tick 清掉，
+    // 所以走 pushQueue：这一帧 tick 收尾时并入事件流，随快照发到客户端
+    pushQueue(state, { type: 'skillUp', owner: p.id, id: sk.id, lv: targetLv, name: sk.name, mode: 'card', round: c.round });
+  }
+}
 
 function shuffleArr(a, rng) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -1307,7 +1367,7 @@ function buildDeck(rng) {
       deck.push({
         uid: def.id + '_' + i,
         id: def.id, name: def.name, type: def.type, color: def.color,
-        slot: def.slot, range: def.range || 1, text: def.text,
+        slot: def.slot, range: def.range || 1, text: def.text, dmg: def.dmg,
       });
     }
   }
@@ -1343,6 +1403,9 @@ function initCard(state, rng) {
     p.skipDraw = false;
     p.dead = false;
     p.team = i;
+    p.skillLv = {};                               // 技能成长等级（0~3）
+    p.traps = [];                                 // 伏兵：对方回合开始时结算
+    p.rangeBonus = 0; p.dmgBonus = 0; p.guardNext = 0; p.heavyGuard = 0;   // 回合内临时状态
     p.skills = [];
     for (const sk of p.char.skills.filter(s => s.type !== 'passive')) p.skills.push({ ...sk, kind: 'skill' });
     for (let k = 0; k < 4; k++) cardDraw(state, p, 1);
@@ -1370,10 +1433,12 @@ function cardDistance(state, from, to) {
   if (toh && toh.id === 'jueying') d += 1;
   if (froh && froh.id === 'chitu') d -= 1;
   if (froh && froh.id === 'baili') d -= 1;
+  if (toh && toh.id === 'chidao') d -= 1;      // 驰道：双向拉近
+  if (froh && froh.id === 'chidao') d -= 1;
   return Math.max(1, d);
 }
 function attackRange(p) {
-  return Math.max(1, p.equip.weapon?.range || 1);
+  return Math.max(1, p.equip.weapon?.range || 1) + (p.rangeBonus || 0);
 }
 
 function beginTurn(state, p) {
@@ -1384,8 +1449,12 @@ function beginTurn(state, p) {
   c.jiuBuff = false;
   c.unlimitedSha = false;
   p.armorGuard = 0;
+  p.heavyGuard = 0;      // 魏武卒：每回合首次受伤 -2 的重置
   c.active = p.id;
+  growCardSkills(state, p);          // 技能随回合数成长（第 3/6/9 回合）
   cardLog(c, `${p.name} 的回合`);
+  resolveTraps(state, p);            // 伏兵先结算
+  if (state.card.phase === 'over') return;
   judgePhase(state, p);
   if (state.card.phase === 'over') return;
   if (p.skipPlay) {
@@ -1400,6 +1469,7 @@ function beginTurn(state, p) {
   }
   if (!p.skipDraw) cardDraw(state, p, 2 + (p.lock?.swiftcard ? 1 : 0));
   p.skipDraw = false;
+  p.rangeBonus = 0; p.dmgBonus = 0; p.guardNext = 0;   // 上回合的临时效果不延续
   if (p.lock?.regen && p.hp < p.maxHp) { p.hp += 1; cardLog(c, `${p.name} 回春：回复 1 点体力`); }
   c.phase = 'play';
   c.failCount = 0;
@@ -1407,6 +1477,22 @@ function beginTurn(state, p) {
   c.skillsUsed[p.id] = [];
   p.guardUsed = false;
   state.events.push({ type: 'turn', player: p.id });
+}
+
+// 伏兵（马陵伏兵）：置于对方阵前，对方回合开始先结算（不可避、不触发判定）
+function resolveTraps(state, p) {
+  const c = state.card;
+  if (!p.traps || !p.traps.length) return;
+  for (const card of [...p.traps]) {
+    p.traps.splice(p.traps.indexOf(card), 1);
+    c.discard.push(card);
+    const dmg = card.dmg || 2;
+    cardLog(c, `${p.name} 中了【${card.name}】，受 ${dmg} 点伤害`);
+    if (p.stat) p.stat.trapsHit = (p.stat.trapsHit || 0) + 1;
+    if (c.stats) c.stats.trapHits = (c.stats.trapHits || 0) + 1;
+    damageCard(state, p, dmg, null);
+    if (c.phase === 'over') return;
+  }
 }
 
 function judgePhase(state, p) {
@@ -1449,6 +1535,20 @@ function judgeDraw(state, p) {
 
 function damageCard(state, target, amount, src) {
   const c = state.card;
+  // 退避三舍：本回合免疫一次「来自对方」的伤害（自己造成的自伤不受影响）
+  if (target.guardNext && src && src !== target) {
+    target.guardNext = 0;
+    cardLog(c, `${target.name} 退避三舍：免掉了这次伤害`);
+    state.events.push({ type: 'guard', player: target.id, card: 'tuibis' });
+    return;
+  }
+  // 魏武卒：每回合第一次受到的伤害 -2
+  if (target.equip?.armor?.id === 'weiwuzu' && !target.heavyGuard) {
+    target.heavyGuard = 1;
+    amount = Math.max(0, amount - 2);
+    cardLog(c, `${target.name} 魏武卒：本次伤害 -2`);
+    if (amount === 0) return;
+  }
   if (target.lock?.guard && !target.guardUsed) {
     target.guardUsed = true;
     amount = Math.max(0, amount - 1);
@@ -1532,16 +1632,23 @@ function cardInput(state, p, input) {
     const sk = (p.skills || [])[input.idx];
     if (!sk || c.phase !== 'play' || active.id !== p.id) return;
     const used = c.skillsUsed?.[p.id] || [];
+    const lv = cardSkillLv(p, sk);
+    const maxUses = cardSkillMaxUses(lv);
+    const usedCount = used.filter(id => id === sk.id).length;
+    // lv0/1 每回合 1 次（和改动前完全一样）；lv2 每回合 2 次、lv3 每回合 3 次 = 卡牌里的"冷却降低"
+    if (usedCount >= maxUses) return fail(state, maxUses > 1 ? '这个技能本回合用完了' : '这个技能本回合用过了');
     if (p.stat) p.stat.casts++;
-    if (used.includes(sk.id)) return fail(state, '这个技能本回合用过了');
     const foe = state.players.find(x => x.id !== p.id);
     used.push(sk.id);
     c.skillsUsed[p.id] = used;
     const kind = sk.kind;
-    if (kind === 'heal') { p.hp = Math.min(p.maxHp, p.hp + 1); cardLog(c, `${p.name} 发动【${sk.name}】，回复 1 点体力`); }
-    else if (kind === 'shield' || kind === 'buff') { p.armorTemp = (p.armorTemp || 0) + 1; cardLog(c, `${p.name} 发动【${sk.name}】，获得 1 点护甲`); }
-    else if (kind === 'dash') { cardDraw(state, p, 1); cardLog(c, `${p.name} 发动【${sk.name}】，摸 1 张牌`); }
-    else { damageCard(state, foe, 1, p); cardLog(c, `${p.name} 发动【${sk.name}】，造成 1 点伤害`); }
+    const amt = Math.max(1, Math.round(cardSkillMul(lv)));   // 1 → lv1:2 lv2:2 lv3:3
+    const tag = lv > 0 ? `（${lv} 级）` : '';
+    if (kind === 'heal') { p.hp = Math.min(p.maxHp, p.hp + amt); if (p.stat) p.stat.heals += amt; cardLog(c, `${p.name} 发动【${sk.name}】${tag}，回复 ${amt} 点体力`); }
+    else if (kind === 'shield' || kind === 'buff') { p.armorTemp = (p.armorTemp || 0) + amt; cardLog(c, `${p.name} 发动【${sk.name}】${tag}，获得 ${amt} 点护甲`); }
+    else if (kind === 'dash') { cardDraw(state, p, amt); cardLog(c, `${p.name} 发动【${sk.name}】${tag}，摸 ${amt} 张牌`); }
+    else { damageCard(state, foe, amt, p); cardLog(c, `${p.name} 发动【${sk.name}】${tag}，造成 ${amt} 点伤害`); }
+    if (c.stats) c.stats.skillUses = (c.stats.skillUses || 0) + 1;
     return;
   }
   if (input.type !== 'play') return;
@@ -1578,7 +1685,7 @@ function cardInput(state, p, input) {
     p.hand.splice(input.idx, 1); c.discard.push(card);
     state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
     c.shaUsed++;
-    let dmg = 1 + (c.jiuBuff ? 1 : 0);
+    let dmg = 1 + (c.jiuBuff ? 1 : 0) + (p.dmgBonus || 0);   // 誓师酒 / 军功爵制
     if (p.char.state && foe.char.state && COUNTERS[p.char.state] === foe.char.state) {
       dmg += 1;
       cardLog(c, `${p.name} 势力克制 ${foe.name}，伤害 +1`);
@@ -1738,6 +1845,78 @@ function cardInput(state, p, input) {
       case 'lebu': case 'bingliang': {
         foe.judge.push(card);
         cardLog(c, `${p.name} 对 ${foe.name} 使用【${card.name}】`);
+        break;
+      }
+      case 'zhizi': {                    // 质子之约：双方各取对方一张手牌互换
+        if (!foe.hand.length || !p.hand.length) { cardLog(c, '双方都要有手牌，质子之约无效'); break; }
+        const fi = Math.floor(state.rng() * foe.hand.length);
+        const mi = Math.floor(state.rng() * p.hand.length);
+        const give = p.hand.splice(mi, 1)[0];
+        const take = foe.hand.splice(fi, 1)[0];
+        p.hand.push(take); foe.hand.push(give);
+        state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+        cardLog(c, `${p.name} 与 ${foe.name} 互换人质：交换了一张手牌`);
+        break;
+      }
+      case 'maling': {                   // 马陵伏兵：埋进对方伏兵区，其回合开始先挨 2 点
+        foe.traps = foe.traps || [];
+        foe.traps.push({ id: card.id, name: card.name, text: card.text, color: card.color, dmg: card.dmg || 2, slot: undefined, range: undefined });
+        cardLog(c, `${p.name} 在 ${foe.name} 阵前埋下【马陵伏兵】`);
+        break;
+      }
+      case 'bianfa': {                   // 商鞅变法：本回合攻击范围 +2
+        p.rangeBonus = (p.rangeBonus || 0) + 2;
+        cardLog(c, `${p.name} 商鞅变法：本回合攻击范围 +2（现为 ${attackRange(p)}）`);
+        break;
+      }
+      case 'menghui': {                  // 渑池之会：我得 1、对方得 2
+        cardDraw(state, p, 1); cardDraw(state, foe, 2);
+        cardLog(c, `${p.name} 渑池之会：你摸 1 张，${foe.name} 摸 2 张`);
+        break;
+      }
+      case 'hezongm': {                  // 合纵之盟：手牌追平对方（最多 3）
+        const need = Math.min(3, Math.max(0, foe.hand.length - p.hand.length));
+        if (need > 0) { cardDraw(state, p, need); cardLog(c, `${p.name} 合纵之盟：摸 ${need} 张追平 ${foe.name}`); }
+        else cardLog(c, `${p.name} 合纵之盟：手牌不落后，无牌可补`);
+        break;
+      }
+      case 'lianhz': {                   // 连横之约：双方各弃一张（对方先弃）
+        for (const who of [foe, p]) {
+          if (!who.hand.length) continue;
+          const i2 = Math.floor(state.rng() * who.hand.length);
+          c.discard.push(who.hand.splice(i2, 1)[0]);
+          cardLog(c, `${who.name} 弃一张（连横之约）`);
+        }
+        break;
+      }
+      case 'changcheng': {               // 长城壁垒：+2 护甲
+        p.armorTemp = (p.armorTemp || 0) + 2;
+        cardLog(c, `${p.name} 长城壁垒：获得 2 点护甲`);
+        break;
+      }
+      case 'tuibis': {                   // 退避三舍：本回合免疫一次伤害
+        p.guardNext = 1;
+        cardLog(c, `${p.name} 退避三舍：本回合免一次伤害`);
+        break;
+      }
+      case 'jungong': {                  // 军功爵制：本回合伤害 +1
+        p.dmgBonus = (p.dmgBonus || 0) + 1;
+        cardLog(c, `${p.name} 军功爵制：本回合每次伤害 +1`);
+        break;
+      }
+      case 'huanbing': {                 // 缓兵之计：拆对方判定区一张，摸 1
+        if (!foe.judge.length) { cardLog(c, `${foe.name} 判定区没有牌，缓兵之计无效`); break; }
+        const ji = Math.floor(state.rng() * foe.judge.length);
+        c.discard.push(foe.judge.splice(ji, 1)[0]);
+        cardDraw(state, p, 1);
+        cardLog(c, `${p.name} 缓兵之计：解掉 ${foe.name} 判定区一张，摸 1 张`);
+        break;
+      }
+      case 'xiayu': {                    // 狭路相逢：手牌少的一方受 1 点
+        const victim = p.hand.length <= foe.hand.length ? p : foe;
+        const from = victim === p ? foe : p;
+        cardLog(c, `狭路相逢：手牌少的 ${victim.name} 受 1 点伤害`);
+        damageCard(state, victim, 1, from);
         break;
       }
       case 'shandian': {
@@ -2082,6 +2261,12 @@ export function snapshot(state, viewerId = null) {
         locks: p.char.skills.filter(s => s.type === 'passive').map(s => s.name),
         hand: p.id === viewerId ? p.hand : null,
         range: attackRange(p), dist: state.players.length > 1 ? cardDistance(state, p, state.players.find(x => x.id !== p.id)) : 1,
+        // 技能成长（与 moba 同名同结构）：卡牌里 skillCd = 本回合还能用几次，skillMul = 效果倍率
+        skillLv: p.skillLv || {},
+        skillCd: cardSkillSheet(p, c, 'cd'),
+        skillMul: cardSkillSheet(p, c, 'mul'),
+        traps: (p.traps || []).map(x => ({ id: x.id, name: x.name, text: x.text, color: x.color, dmg: x.dmg || 2 })),
+        turnBuffs: { range: p.rangeBonus || 0, dmg: p.dmgBonus || 0, guard: p.guardNext || 0, armor: p.armorTemp || 0 },
       })),
       deckCount: c.deck?.length || 0,
       discardCount: c.discard?.length || 0,
@@ -2109,7 +2294,7 @@ export function snapshot(state, viewerId = null) {
         text: p.teamBuff.text, color: p.teamBuff.color, until: p.teamBuff.until,
         left: Math.max(0, p.teamBuff.until - state.t),
       } : null,
-      combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)), hurtT: p.hurtT || -9,
+      combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)), hurtT: p.hurtT || -9, dashT: p.dodgeAt || -9, castT: p.lastCastAt || -9,
       lightChain: p.lightStreak || 0, perfectDodges: p.perfectDodges || 0,
       dodgeCd: Math.max(0, (p.cds.dash || 0) - state.t),
       stun: state.t < p.stunUntil || p.cc === 'stun',

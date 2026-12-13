@@ -5,7 +5,7 @@ import {
   validateBuild, skillCost, statCost, suggestElement, compileCharacter,
 } from '../shared/data.js';
 import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver, botInput } from '../shared/sim.js';
-import { processPhoto, makeSprites, simpleSprite } from './photo.js';
+import { processPhoto, makeSprites, simpleSprite, makeCharacterArt } from './photo.js';
 import { BattleRenderer } from './render.js';
 import { Renderer3D } from './render3d.js';
 import { sfx, unlockAudio, startBgm, stopBgm, bgmPlaying } from './sfx.js';
@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v5.2';
+const VERSION = 'v7.1';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -422,6 +422,7 @@ function applyCrop() {
   const sp = makeSprites(out, S.build.chaos / 100);
   S.photo.sprite = sp.sprite;
   S.photo.avatar = sp.avatar;
+  try { const art = makeCharacterArt(out); S.photo.face = art.face; S.photo.art = art; } catch {}
   S.hero = null;
   $('#crop').classList.remove('on');
   renderCreator();
@@ -559,6 +560,7 @@ function closeRetouch(apply) {
     const sp = makeSprites(out, S.build.chaos / 100);
     S.photo.sprite = sp.sprite;
     S.photo.avatar = sp.avatar;
+    try { const art = makeCharacterArt(out); S.photo.face = art.face; S.photo.art = art; } catch {}
   }
   $('#retouch').classList.remove('on');
   renderCreator();
@@ -1225,7 +1227,13 @@ function startGame(m) {
     if (use3d) {
       try {
         S.renderer = new Renderer3D($('#cv3'));
-        S.renderer.faceSource = (p) => (p.id === S.localId && S.photo?.avatar) ? S.photo.avatar : (p.avatar || null);
+        S.renderer.faceSource = (p) => {
+          if (p.id === S.localId) {
+            // 优先用「脸部裁剪」，没有才退回整张头像（否则脸会被压成糊块）
+            return S.photo?.face || S.photo?.avatar || null;
+          }
+          return p.face || p.avatar || null;
+        };
       } catch (e) {
         console.warn('3D 初始化失败，回退 2D', e);
         S.gfx = '2d'; $('#cv').hidden = false; $('#cv3').hidden = true;

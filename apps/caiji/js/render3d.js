@@ -1,5 +1,6 @@
 // ============ 3D 渲染器（Three.js 程序化建模） ============
 import * as THREE from '../vendor/three.min.js';
+import { GLTFLoader, skeletonClone } from '../vendor/three.min.js';
 import { lookOf } from '../shared/archetype.js';
 
 const STATE_COLORS = {
@@ -87,6 +88,10 @@ export class Renderer3D {
       ? { setClearColor() {}, setSize() {}, setPixelRatio() {}, render() {}, domElement: canvas }
       : new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x14100c, 1);
+    // 阴影必须在「首次渲染前」打开，之后再改会要求所有材质重编译
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.shadowsOn = true;
     // 用线性光照（不启用色调映射），强度好预测
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
@@ -143,6 +148,8 @@ export class Renderer3D {
     this.lowQ = false;
     this.t = 0;
     this.resize();
+    this.loadKK('knight');      // 后台预热最常用的职业
+    this.loadKK('rogue_hooded');
   }
 
   // 与 2D 渲染器保持接口兼容（这些是普通可写数组，main.js 会清空它们）
@@ -209,11 +216,33 @@ export class Renderer3D {
     }
   }
 
-  setQuality(low) {
-    this.lowQ = low;
-    this.renderer.setPixelRatio(Math.min(low ? 1 : 1.5, devicePixelRatio || 1));
+  // 3D 画质：0 全效 / 1 中 / 2 低 / 3 极简
+  setQuality(v) {
+    const lv = typeof v === 'number' ? Math.max(0, Math.min(3, v)) : (v ? 2 : 0);
+    if (this.q === lv) return;
+    this.q = lv;
+    this.lowQ = lv >= 2;
+    const dpr = [1.5, 1.35, 1.1, 0.9][lv];
+    this.renderer.setPixelRatio(Math.min(dpr, devicePixelRatio || 1));
     this.resize();
+    // 阴影只在 0/1 档开（低画质关掉省一大截）
+    const wantShadow = lv <= 1;
+    if (this.shadowsOn !== wantShadow) {
+      this.shadowsOn = wantShadow;
+      this.sun.castShadow = wantShadow;
+      this.scene.traverse((o) => {
+        if (o.isMesh || o.isSkinnedMesh) {
+          const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+          mats.forEach((m) => { m.needsUpdate = true; });
+        }
+      });
+    }
+    // 极简档：粒子砍到最少
+    if (lv >= 3 && this.pts3d) this.pts3d.visible = false;
+    else if (this.pts3d) this.pts3d.visible = true;
   }
+
+  get quality() { return this.q || 0; }
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
@@ -831,7 +860,582 @@ export class Renderer3D {
     }
   }
 
-  // ---------- 骨骼人形 ----------
+  // ========== KayKit 角色（CC0，41 骨 + 76 动画 + 贴图） ==========
+  // 原型 → 职业
+  kkClassOf(look) {
+    const a = look.arch;
+    const bulk = (look.build && look.build.bulk != null) ? look.build.bulk : (look.bulk || 0.6);
+    if (a === 'warrior') return bulk > 0.85 ? 'barbarian' : 'knight';
+    if (a === 'assassin') return 'rogue_hooded';
+    if (a === 'strategist') return 'mage';
+    if (a === 'king') return 'knight';
+    return 'rogue';                      // 文士
+  }
+
+  // 游戏武器 → KayKit 武器文件
+  kkWeaponFile(w) {
+    return ({
+      greatsword: 'sword_2handed', halberd: 'axe_2handed', spear: 'staff',
+      axe: 'axe_1handed', dagger: 'dagger', staff: 'staff',
+      scroll: 'spellbook_closed', fan: 'spellbook_closed', sword: 'sword_1handed',
+    })[w] || 'sword_1handed';
+  }
+
+  // 攻击动画：按武器是单手还是双手
+  kkAttackClip(weapon, heavy) {
+    const twoH = ['greatsword', 'halberd'].includes(weapon);
+    if (heavy) return twoH ? '2H_Melee_Attack_Spin' : '1H_Melee_Attack_Chop';
+    return twoH ? '2H_Melee_Attack_Slice' : '1H_Melee_Attack_Slice_Horizontal';
+  }
+
+  // 类名（小写）→ 实际文件名（KayKit 用大写）
+  KK_FILE = {
+    knight: 'Knight', barbarian: 'Barbarian', mage: 'Mage',
+    rogue: 'Rogue', rogue_hooded: 'Rogue_Hooded',
+  };
+
+  async loadKK(key) {
+    const name = this.KK_FILE[key] || key;
+    if (!this._kk) this._kk = {};
+    if (this._kkP) this._kkP[name] = this._kkP[name] || {};
+    if (!this._kkProm) this._kkProm = {};
+    if (this._kk[key]) return this._kk[key];
+    if (this._kkProm[key]) return this._kkProm[key];
+    this._kkProm[key] = (async () => {
+      const loader = new GLTFLoader();
+      const g = await new Promise((res) => loader.load(`models/kk/${name}.glb`, res, undefined, () => res(null)));
+      if (!g) { this._kk[key] = null; return null; }
+      const tpl = { scene: g.scene, clips: {}, skinned: [] };
+      for (const c of g.animations || []) tpl.clips[c.name] = c;
+      g.scene.traverse((o) => { if (o.isSkinnedMesh) tpl.skinned.push(o); });
+      this._kk[key] = tpl;
+      console.log(`[3D] KayKit ${name} 就绪：动画 ${Object.keys(tpl.clips).length} 个，蒙皮网格 ${tpl.skinned.length}`);
+      // 之前用占位模型建过角色了 —— 清掉让它们换成真模型
+      if (this.chars && this.chars.size) {
+        for (const [id, old] of this.chars) {
+          if (old.isKK) continue;
+          this.scene.remove(old.root);
+          old.root.traverse?.((o) => { if (o.geometry) o.geometry.dispose?.(); });
+          this.chars.delete(id);
+        }
+      }
+      return tpl;
+    })();
+    return this._kkProm[key];
+  }
+
+  // 用 KayKit 模型建角色
+  makeKKRig(p, faceSrc, tpl) {
+    const look = lookOf(p);
+    const root = new THREE.Group();
+    const model = skeletonClone(tpl.scene);
+    // KayKit 是「米」单位，游戏世界是像素级（角色 170 高）→ 按实测身高算缩放
+    const bindBox = new THREE.Box3().setFromObject(model);
+    const bindH = Math.max(0.1, bindBox.max.y - bindBox.min.y);
+    const KK_SCALE = 170 / bindH;
+    model.scale.setScalar(KK_SCALE);
+    root.add(model);
+
+    const teamCol = p.team === 0 ? 0x4a7ec8 : p.team === 1 ? 0xc8442e : 0x8a6a48;
+    const elCol = look.accent != null ? look.accent : (ELEMENT_COLORS[p.element] || 0xd9b45e);
+
+    // KayKit 的 GLB 自带一整套武器/盾牌（都可见）——必须先全部隐藏，
+    // 否则会出现「一只手同时插 3 把剑 + 4 面盾」的穿模。
+    const PROP_RE = /(sword|shield|axe|dagger|staff|wand|spellbook|bow|crossbow|arrow|quiver|mug|smokebomb)/i;
+    model.traverse((o) => {
+      if ((o.isMesh || o.isSkinnedMesh) && PROP_RE.test(o.name || '')) {
+        o.visible = false;
+        o.userData.isBuiltinProp = true;
+      }
+    });
+    // 手槽下挂着自带道具的父节点也隐掉（骨骼本身别动）
+    for (const bn of ['handslotr', 'handslotl', 'hand.r', 'hand.l', 'handr', 'handl']) {
+      const b = model.getObjectByName(bn);
+      if (!b) continue;
+      for (const c of b.children) {
+        if (c.isMesh || c.isSkinnedMesh) { c.visible = false; c.userData.isBuiltinProp = true; }
+      }
+    }
+
+    // 队伍染色：保留贴图细节，只做色调偏移（不能直接刷纯色，会丢掉画好的细节）
+    const tint = new THREE.Color(teamCol);
+    model.traverse((o) => {
+      if (!o.isMesh && !o.isSkinnedMesh) return;
+      if (o.userData.isBuiltinProp) return;          // 隐藏的道具不用管
+      // 只让「身体/头」这类主网格投阴影：KayKit 每角色有 6 个蒙皮网格，
+      // 全部投射 = 6 倍骨骼矩阵计算，手机上太贵
+      const n = (o.name || '');
+      o.castShadow = /body|head|torso/i.test(n);
+      o.frustumCulled = false;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      o.material = mats.map((m) => {
+        const c = m.clone();
+        if (c.color) c.color.lerp(tint, 0.55);        // 往队伍色偏 55%
+        if (c.map) c.map.colorSpace = THREE.SRGBColorSpace;
+        return c;
+      });
+      if (o.material.length === 1) o.material = o.material[0];
+    });
+
+    // 骨骼：GLTFLoader 会把名字里的「.」去掉（handslot.r → handslotr），两种写法都建索引
+    const bones = {};
+    model.traverse((o) => {
+      if (!o.isBone) return;
+      bones[o.name] = o;
+      bones[o.name.replace(/\./g, '')] = o;
+      const plain = o.name.replace(/\./g, '');
+      const m = plain.match(/^(.+?)([lr])$/);
+      if (m) bones[`${m[1]}.${m[2]}`] = o;      // 再补一个带点的别名
+    });
+
+    // 武器 → handslot.r（游戏标准武器挂点）
+    const slotR = bones['handslot.r'] || bones['handslotr'] || bones['hand.r'] || bones['handr'];
+    const slotL = bones['handslot.l'] || bones['handslotl'] || bones['hand.l'] || bones['handl'];
+    this.loadKKWeapon(this.kkWeaponFile(look.weapon)).then((wTpl) => {
+      if (!wTpl || !slotR) return;
+      const w = wTpl.clone(true);
+      w.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      slotR.add(w);
+    });
+    // 盾 → 左手
+    if (look.shield && slotL) {
+      this.loadKKWeapon('shield_round').then((sTpl) => {
+        if (!sTpl || !slotL) return;
+        const sh = sTpl.clone(true);
+        slotL.add(sh);
+      });
+    }
+
+    // 照片脸：贴在 head 骨骼前方
+    const headB = bones.head;
+    if (headB) {
+      const faceTex = makeFaceTexture(faceSrc, '#' + new THREE.Color(elCol).getHexString());
+      // 尺寸按头部骨骼缩放折算：模型内部是「米」，头约 0.28 宽 → 脸占 0.20
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.22),
+        new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.92, transparent: true,
+          depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      face.position.set(0, 0.055, 0.135);
+      face.renderOrder = 3;
+      headB.add(face);
+    }
+
+    // 动画状态机
+    const mixer = new THREE.AnimationMixer(model);
+    const acts = {};
+    for (const [n, c] of Object.entries(tpl.clips)) acts[n] = mixer.clipAction(c);
+    const play = (name, { once = false, fade = 0.18, speed = 1 } = {}) => {
+      const a = acts[name];
+      if (!a) return null;
+      if (rig.curAct === a && !once) return a;
+      a.reset();
+      a.setEffectiveTimeScale(speed);
+      a.setEffectiveWeight(1);
+      if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      else a.setLoop(THREE.LoopRepeat, Infinity);
+      const prev = rig.curAct;
+      a.play();
+      if (prev && prev !== a) a.crossFadeFrom(prev, fade, false);
+      rig.curAct = a;
+      rig.curName = name;
+      return a;
+    };
+
+    const ring = new THREE.Mesh(new THREE.RingGeometry(38, 48, 32),
+      new THREE.MeshBasicMaterial({ color: elCol, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 2;
+    root.add(ring);
+
+    const bc = document.createElement('canvas'); bc.width = 128; bc.height = 28;
+    const bt = new THREE.CanvasTexture(bc);
+    const bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: bt, transparent: true, depthTest: false }));
+    bar.scale.set(70, 15, 1);
+    bar.position.y = 200;
+    root.add(bar);
+
+    const rig = { root, model, mixer, acts, play, bones, ring, barCanvas: bc, barTex: bt, barSprite: bar,
+      isKK: true, isModel: true, hp: -1, elCol, look, curName: null, curAct: null };
+    return rig;
+  }
+
+  async loadKKWeapon(name) {
+    if (!this._kkW) this._kkW = {};
+    if (!this._kkWProm) this._kkWProm = {};
+    if (this._kkW[name] !== undefined) return this._kkW[name];
+    if (this._kkWProm[name]) return this._kkWProm[name];
+    this._kkWProm[name] = (async () => {
+      const loader = new GLTFLoader();
+      const g = await new Promise((res) => loader.load(`models/kk/${name}.gltf`, res, undefined, () => res(null)));
+      this._kkW[name] = g ? g.scene : null;
+      return this._kkW[name];
+    })();
+    return this._kkWProm[name];
+  }
+
+  // KayKit 角色的每帧更新：动画状态机 + 位移朝向 + 受击/死亡
+  updateKKRig(rig, p, dt, moving, speed) {
+    const look = rig.look || {};
+    const now = this.snapT;
+    // 一次性动画播完就回 idle
+    if (rig.oneShotUntil && now > rig.oneShotUntil) {
+      rig.oneShotUntil = 0;
+      rig.play('Idle', { fade: 0.2 });
+    }
+    const oneShot = (name, dur, opts = {}) => {
+      rig.oneShotUntil = now + (dur || 0.6);
+      rig.play(name, { once: true, fade: opts.fade ?? 0.06, ...opts });
+    };
+
+    // 死亡
+    if (p.dead) {
+      if (rig.curName !== 'Death_A' && !rig._died) { rig._died = true; oneShot('Death_A', 99, { fade: 0.05 }); }
+      if (rig.mixer) rig.mixer.update(dt);
+      rig.root.visible = !(p.dead && p.respawnT == null);
+      return;
+    }
+    rig._died = false;
+
+    // 闪避（位移时优先播翻滚）
+    if (p.dashT != null && (now - p.dashT) < 0.22 && !rig.oneShotUntil) {
+      oneShot('Dodge_Forward', 0.4, { fade: 0.04, speed: 1.4 });
+    }
+    // 受击（优先级高于移动）
+    const hurt = p.hurtT != null && (now - p.hurtT) < 0.18;
+    if (hurt && !rig.oneShotUntil) oneShot('Hit_A', 0.34);
+
+    // 技能施法
+    if (p.castT != null && (now - p.castT) < 0.3 && !rig.oneShotUntil) {
+      oneShot('Spellcast_Shoot', 0.55, { fade: 0.05, speed: 1.3 });
+    }
+    // 攻击（挥砍动画）
+    const atk = Math.max(0, p.swing || 0);
+    if (atk > 0.02 && !rig.oneShotUntil) {
+      oneShot(this.kkAttackClip(look.weapon, p.swing > 0.25), 0.55, { fade: 0.05, speed: 1.35 });
+    }
+
+    // 未在播一次性动画 → 按移动切 idle/walk/run
+    if (!rig.oneShotUntil) {
+      const want = !moving || speed < 0.12 ? 'Idle' : (speed > 0.72 ? 'Running_A' : 'Walking_A');
+      const spd = want === 'Running_A' ? 1.05 : want === 'Walking_A' ? 0.95 : 1;
+      if (rig.curName !== want) rig.play(want, { fade: 0.22, speed: spd });
+    }
+
+    if (rig.mixer) rig.mixer.update(dt);
+    if (rig.ring) {
+      rig.ring.rotation.z += dt * 0.8;
+      rig.ring.material.opacity = 0.28 + Math.sin(this.t * 2 + p.x) * 0.1;
+    }
+    rig.root.visible = true;
+  }
+
+  // ---------- 基础模型（Mixamo 绑定人体，从 GLB 加载一次、按角色克隆） ----------
+  async loadBaseModels() {
+    if (this.baseLoading || this.baseTpl) return;
+    this.baseLoading = true;
+    const loader = new GLTFLoader();
+    const load = (url) => new Promise((res) => loader.load(url, (g) => res(g), undefined, () => res(null)));
+    const [xbot, soldier] = await Promise.all([
+      load('models/base-xbot.glb'),
+      load('models/base-soldier.glb'),
+    ]);
+    const pick = (g) => {
+      if (!g) return null;
+      const clips = {};
+      for (const c of g.animations || []) clips[c.name.toLowerCase()] = c;
+      let skinned = null;
+      g.scene.traverse((o) => { if (o.isSkinnedMesh && !skinned) skinned = o; });
+      if (!skinned) return null;
+      return { scene: g.scene, clips, skinned };
+    };
+    this.baseTpl = pick(xbot) || pick(soldier);
+    this.baseLoading = false;
+    if (this.baseTpl) {
+      // 内置动画改名成标准键
+      const c = this.baseTpl.clips;
+      this.clips = {
+        idle: c.idle || c.Idle || Object.values(c)[0],
+        walk: c.walk || c.Walk,
+        run: c.run || c.Run,
+      };
+      console.log('[3D] 基础模型已加载，动画:', Object.keys(c).join(', '));
+      // 模型是异步来的，之前已经用程序化人形建过角色了 —— 清掉让它们用基础模型重建
+      if (this.chars && this.chars.size) {
+        for (const [, old] of this.chars) {
+          this.scene.remove(old.root);
+          old.root.traverse?.((o) => { if (o.geometry) o.geometry.dispose?.(); });
+        }
+        this.chars.clear();
+      }
+    } else {
+      console.warn('[3D] 基础模型加载失败，回退程序化人形');
+    }
+  }
+
+  // 用基础模型做角色：克隆骨架 + 按角色改色 + 挂装备
+  makeModelRig(p, faceSrc) {
+    const tpl = this.baseTpl;
+    const root = new THREE.Group();
+    const model = skeletonClone(tpl.scene);
+    // 基础模型是「米」单位（约 1.8 高），游戏世界是像素级（角色约 170 高）→ 必须缩放
+    const SCALE = 170 / 1.8;
+    model.scale.setScalar(SCALE);
+    root.add(model);
+
+    const look = lookOf(p);
+    const teamCol = p.team === 0 ? 0x4a7ec8 : p.team === 1 ? 0xc8442e : 0x8a6a48;
+    const elCol = look.accent != null ? look.accent : (ELEMENT_COLORS[p.element] || 0xd9b45e);
+
+    // 按原型改材质颜色（Xbot 无贴图，正好纯色重上）
+    const A = look.armor || 'cloth';
+    const clothCol = A === 'robe' ? new THREE.Color(elCol).multiplyScalar(0.5)
+      : A === 'royal' ? new THREE.Color(elCol).multiplyScalar(0.42)
+        : new THREE.Color(teamCol);
+    const armorCol = new THREE.Color(teamCol).multiplyScalar(0.55);
+    const mCloth = new THREE.MeshStandardMaterial({ color: clothCol, roughness: A === 'robe' ? 0.92 : 0.76 });
+    const mArmor = new THREE.MeshStandardMaterial({ color: armorCol,
+      roughness: A === 'plate' ? 0.34 : 0.5, metalness: A === 'plate' ? 0.6 : 0.3 });
+    const mTrim = new THREE.MeshStandardMaterial({ color: elCol, roughness: 0.35, metalness: 0.5,
+      emissive: new THREE.Color(elCol).multiplyScalar(0.22).getHex() });
+    this._rigMats = { mCloth, mArmor, mTrim, teamCol, elCol };
+
+    // 角色配色（供着色器用）
+    const toArr = (c) => [c.r, c.g, c.b];
+    const skinCol = new THREE.Color(0xd8ab84);
+    const bootCol = new THREE.Color(0x3a2a1e);
+    const pantsCol = new THREE.Color(clothCol).multiplyScalar(0.72);
+    const beltCol = new THREE.Color(0x6a4a2a);
+    const metalCol = new THREE.Color(0xb8b0a0);
+    const trimCol = new THREE.Color(elCol);
+    const uni = {
+      uSkin: { value: toArr(skinCol) },
+      uBoot: { value: toArr(bootCol) },
+      uPants: { value: toArr(pantsCol) },
+      uCloth: { value: toArr(new THREE.Color(clothCol)) },
+      uArmor: { value: toArr(new THREE.Color(armorCol)) },
+      uBelt: { value: toArr(beltCol) },
+      uMetal: { value: toArr(metalCol) },
+      uTrim: { value: toArr(trimCol) },
+      uScale: { value: SCALE },
+      uTime: { value: 0 },
+      uArmorStyle: { value: A === 'plate' ? 1 : A === 'robe' ? 2 : A === 'royal' ? 3 : 0 },
+    };
+    this._uni = uni;
+
+    // 用 onBeforeCompile 往标准材质里注入「按身高分区的程序化贴图」
+    const patch = (mat) => {
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uni);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', `#include <common>
+            varying vec3 vLocal;
+            uniform vec3 uSkin,uBoot,uPants,uCloth,uArmor,uBelt,uMetal,uTrim;
+            uniform float uScale,uTime,uArmorStyle;
+            float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+            float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+              return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }`)
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            // 归一化身高（模型局部 y / 1.8 米）
+            float H = clamp(vLocal.y / 1.72, 0.0, 1.0);
+            // 手：离身体中轴远、且在腰部以上偏下
+            float armD = abs(vLocal.x);
+            float isHand = step(0.52, armD) * step(0.35, H) * step(H, 0.62);
+            vec3 base = uCloth;
+            if (H < 0.075) base = uBoot;                    // 靴
+            else if (H < 0.44) base = uPants;               // 裤腿
+            else if (H < 0.50) base = uBelt;                // 腰带
+            else if (H < 0.72) base = uArmor;               // 甲裙/胸甲
+            else if (H < 0.865) base = uCloth;              // 护肩/上胸
+            else base = uSkin;                              // 头颈
+            base = mix(base, uSkin, isHand);                // 手改成肤色
+            // 布料颗粒 / 甲片反光
+            vec2 uv2 = vLocal.xz * 26.0 + vLocal.y * 14.0;
+            float grain = vnoise(uv2) * 0.5 + vnoise(uv2 * 3.1) * 0.3;
+            base *= 0.86 + grain * 0.28;
+            // 甲片：横向条纹（只在甲区）
+            float plate = smoothstep(0.48, 0.52, H) * (1.0 - smoothstep(0.70, 0.74, H));
+            base *= 1.0 - plate * step(0.5, fract(H * 46.0)) * 0.22 * step(0.5, uArmorStyle);
+            // 回纹边饰：腰带上下各一条
+            float band = smoothstep(0.495,0.505,H)*(1.0-smoothstep(0.515,0.525,H))
+                       + smoothstep(0.845,0.855,H)*(1.0-smoothstep(0.860,0.870,H));
+            base = mix(base, uTrim, band * 0.85);
+            // 金属件提亮（腰扣、护腕）
+            float metal = smoothstep(0.50,0.505,H)*(1.0-smoothstep(0.505,0.51,H));
+            base = mix(base, uMetal, metal * 0.6);
+            diffuseColor.rgb *= (base / max(uCloth, vec3(0.001)));`)
+          .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive;');
+      };
+      mat.needsUpdate = true;
+    };
+    patch(mCloth); patch(mArmor);
+    let mi = 0;
+    model.traverse((o) => {
+      if (!o.isMesh && !o.isSkinnedMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = false;
+      o.frustumCulled = false;
+      o.material = (mi++ % 2 === 0) ? mCloth : mArmor;
+    });
+
+    // 找骨骼（Mixamo 命名）
+    const bones = {};
+    model.traverse((o) => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o; });
+
+    // ⚠️ 关键：GLB 里 Armature 节点带 scale=0.01，骨骼是它的子节点。
+    // 蒙皮身体走 bind matrix 不受影响，但「刚性挂在骨骼上的网格」只继承 0.01，
+    // 导致武器/头饰/披风/照片脸全部小 100 倍（世界尺寸不到身高 0.3%，屏幕上等于不存在）。
+    // 这里算出补偿系数，所有挂件乘回去。
+    let armScale = 0.01;
+    model.traverse((o) => { if (/armature/i.test(o.name) && o.scale && o.scale.x) armScale = o.scale.x; });
+    const ATTACH_FIX = 1 / armScale;
+
+    // 包一层补偿节点：位置也按骨骼局部单位（已含 0.01）换算，尺寸再乘回去
+    const attach = (bone, obj, pos, rot, scale) => {
+      if (!bone) return;
+      const wrap = new THREE.Group();
+      wrap.scale.setScalar(ATTACH_FIX);          // 抵消 Armature 的 0.01
+      if (pos) obj.position.set(...pos);
+      if (rot) obj.rotation.set(...rot);
+      if (scale) obj.scale.setScalar(scale);
+      wrap.add(obj);
+      bone.add(wrap);
+    };
+
+    const handR = bones.RightHand, handL = bones.LeftHand, headB = bones.Head, spine = bones.Spine2 || bones.Spine1 || bones.Spine;
+
+    // 脸：照片贴到头部前方（走 attach 拿补偿）
+    if (headB) {
+      const faceTex = makeFaceTexture(faceSrc, '#' + new THREE.Color(elCol).getHexString());
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.15),
+        new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.9, transparent: true }));
+      attach(headB, face, [0, 0.06, 0.1]);
+    }
+
+    // 装备：按原型往骨骼上挂
+    // 武器 → 右手
+    attach(handR, this.makeWeapon(look.weapon, mArmor, mTrim), [0, 0.04, 0.02], [-0.3, 0, 0], 1);
+    // 盾 → 左手
+    if (look.shield) {
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 16), mArmor);
+      attach(handL, sh, [0.02, 0.05, 0], [0, 0, Math.PI / 2]);
+    }
+    // 披风 → 脊柱
+    if (look.cape && spine) {
+      const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.7, 5, 8),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(elCol).multiplyScalar(0.45).getHex(),
+          side: THREE.DoubleSide, roughness: 0.9 }));
+      cape.userData.isCape = true;
+      attach(spine, cape, [0, -0.22, -0.1]);
+    }
+    // 头饰 → 头骨
+    if (headB) {
+      const HD = look.head || 'cap';
+      if (HD === 'helm') {
+        attach(headB, new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mArmor), [0, 0.035, 0]);
+        attach(headB, new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.13, 8), mTrim), [0, 0.16, -0.01]);
+      } else if (HD === 'hood') {
+        attach(headB, new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.72), mCloth), [0, 0.03, 0]);
+      } else if (HD === 'crown') {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 6, 20), mTrim);
+        attach(headB, band, [0, 0.1, 0], [Math.PI / 2, 0, 0]);
+        attach(headB, new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), mTrim), [0, 0.14, -0.02]);
+      } else {
+        attach(headB, new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.088, 0.05, 12), mArmor), [0, 0.115, 0]);
+      }
+      if (look.horns) {
+        for (const sx of [-1, 1]) {
+          attach(headB, new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.13, 7), mTrim),
+            [sx * 0.08, 0.11, 0], [0, 0, sx * 0.5]);
+        }
+      }
+    }
+
+    // 动画：用内置的 idle/walk/run
+    const mixer = new THREE.AnimationMixer(model);
+    const acts = {};
+    for (const [k, clip] of Object.entries(this.clips || {})) {
+      if (clip) acts[k] = mixer.clipAction(clip);
+    }
+    if (acts.idle) acts.idle.play();
+    let cur = 'idle';
+
+    // 脚下光环
+    const ring = new THREE.Mesh(new THREE.RingGeometry(38, 48, 32),
+      new THREE.MeshBasicMaterial({ color: elCol, transparent: true, opacity: 0.5,
+        side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 2;
+    root.add(ring);
+
+    // 血条
+    const bc = document.createElement('canvas'); bc.width = 128; bc.height = 28;
+    const bt = new THREE.CanvasTexture(bc);
+    const bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: bt, transparent: true, depthTest: false }));
+    bar.scale.set(70, 15, 1);
+    bar.position.y = 196;
+    root.add(bar);
+
+    let capeRef = null;
+    model.traverse((o) => { if (o.userData?.isCape) capeRef = o; });
+    return { root, model, mixer, acts, cur, bones, ring, barCanvas: bc, barTex: bt, barSprite: bar,
+      cape: capeRef, isModel: true, hp: -1, elCol, attachFix: ATTACH_FIX };
+  }
+
+  // 武器工厂（按名字造，返回到手骨上）
+  makeWeapon(kind, mArmor, mTrim) {
+    const g = new THREE.Group();
+    const add = (geo, m, x, y, z, rx, ry, rz) => {
+      const o = new THREE.Mesh(geo, m);
+      o.position.set(x || 0, y || 0, z || 0);
+      if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0);
+      g.add(o);
+      return o;
+    };
+    switch (kind) {
+      case 'greatsword':
+        add(new THREE.BoxGeometry(0.05, 0.62, 0.016), mTrim, 0, 0.36);
+        add(new THREE.BoxGeometry(0.15, 0.035, 0.035), mArmor, 0, 0.05);
+        break;
+      case 'halberd':
+        add(new THREE.CylinderGeometry(0.014, 0.014, 0.95, 8), mArmor, 0, 0.3);
+        add(new THREE.ConeGeometry(0.038, 0.16, 6), mTrim, 0, 0.83);
+        add(new THREE.BoxGeometry(0.016, 0.14, 0.09), mArmor, 0.05, 0.66);
+        break;
+      case 'spear':
+        add(new THREE.CylinderGeometry(0.013, 0.013, 1.15, 8), mArmor, 0, 0.36);
+        add(new THREE.ConeGeometry(0.034, 0.16, 6), mTrim, 0, 1.0);
+        break;
+      case 'axe':
+        add(new THREE.CylinderGeometry(0.016, 0.016, 0.52, 8), mArmor, 0, 0.16);
+        add(new THREE.BoxGeometry(0.16, 0.13, 0.022), mTrim, 0.08, 0.42);
+        add(new THREE.BoxGeometry(0.12, 0.1, 0.022), mTrim, -0.07, 0.42);
+        break;
+      case 'dagger':
+        add(new THREE.BoxGeometry(0.022, 0.2, 0.01), mTrim, 0, 0.1);
+        add(new THREE.BoxGeometry(0.05, 0.022, 0.022), mArmor, 0, -0.01);
+        break;
+      case 'staff':
+        add(new THREE.CylinderGeometry(0.015, 0.015, 1.05, 8), mArmor, 0, 0.3);
+        add(new THREE.TorusGeometry(0.05, 0.013, 6, 16), mTrim, 0, 0.85);
+        break;
+      case 'scroll':
+        add(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 10), mArmor, 0, 0.06, 0, 0, 0, Math.PI / 2);
+        break;
+      case 'fan':
+        add(new THREE.CylinderGeometry(0.011, 0.011, 0.16, 6), mArmor, 0, 0.02);
+        for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(0.028, 0.16, 0.008), mTrim, i * 0.028, 0.16, 0, 0, 0, i * 0.13);
+        break;
+      default:
+        add(new THREE.BoxGeometry(0.03, 0.44, 0.012), mTrim, 0, 0.19);
+        add(new THREE.BoxGeometry(0.11, 0.025, 0.025), mArmor, 0, 0.02);
+        break;
+    }
+    return g;
+  }
+
+  // ---------- 骨骼人形（程序化回退） ----------
   // 用 Bone 搭一套骨架：髋 → 脊柱 → 胸 → 颈/头 + 双臂 + 双腿
   // 肢体网格挂在骨骼上，动画直接转骨头（真正的骨骼驱动）
   makeRig(p, faceSrc) {
@@ -1131,8 +1735,66 @@ export class Renderer3D {
       barCanvas, barTex, barSprite, height: H, teamCol, elCol, look, phase: 0, hp: -1 };
   }
 
+  // 基础模型动画：用内置 idle/walk/run 交叉淡化 + 攻击叠加
+  animateModelRig(rig, p, dt, moving, speed) {
+    const acts = rig.acts;
+    const want = !moving || speed < 0.15 ? 'idle' : (speed > 0.7 ? 'run' : 'walk');
+    if (want !== rig.cur && acts[want]) {
+      const from = acts[rig.cur], to = acts[want];
+      to.reset();
+      to.setEffectiveWeight(1);
+      if (from) to.crossFadeFrom(from, 0.18, false);
+      to.play();
+      rig.cur = want;
+    } else if (!acts[want] && acts.idle && rig.cur !== 'idle') {
+      if (acts[rig.cur]) acts[rig.cur].fadeOut(0.18);
+      acts.idle.reset().fadeIn(0.18).play();
+      rig.cur = 'idle';
+    }
+    if (rig.mixer) rig.mixer.update(dt);
+
+    // 攻击：上半身快速前倾 + 挥臂（叠加在动画之上）
+    const atk = Math.max(0, p.swing || 0);
+    const b = rig.bones || {};
+    if (b.RightArm) {
+      const k = Math.min(1, atk * 5);
+      b.RightArm.rotation.x = (b.RightArm.userData.bx ?? (b.RightArm.userData.bx = b.RightArm.rotation.x));
+      b.RightArm.rotation.x = b.RightArm.userData.bx - 1.9 * k;
+    }
+    if (b.Spine1 || b.Spine2) {
+      const sp = b.Spine2 || b.Spine1;
+      if (sp.userData.bx == null) sp.userData.bx = sp.rotation.x;
+      sp.rotation.x = sp.userData.bx + (atk > 0 ? -0.22 * Math.min(1, atk * 5) : 0);
+    }
+    // 死亡：整体侧倒
+    if (p.dead) {
+      rig.root.rotation.z = Math.PI / 2 * 0.92;
+      rig.root.position.y = -14;
+    } else {
+      rig.root.rotation.z *= 0.7;
+      rig.root.position.y = 0;
+    }
+    rig.root.visible = !(p.dead && p.respawnT == null);
+
+    // 光环
+    if (rig.ring) {
+      rig.ring.rotation.z += dt * 0.8;
+      rig.ring.material.opacity = 0.3 + Math.sin(this.t * 2 + p.x) * 0.12;
+    }
+    // 披风飘动
+    if (rig.cape) {
+      const pos = rig.cape.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        pos.setZ(i, Math.sin(this.t * 3.4 + y * 3) * 0.03 - (y + 0.35) * 0.05);
+      }
+      pos.needsUpdate = true;
+    }
+  }
+
   // 骨骼动画：走路 / 攻击 / 受伤 / 死亡 / 待机呼吸
   animateRig(rig, p, dt, moving, speed) {
+    if (!rig.arms || !rig.legs) return;      // 只服务程序化人形
     const t = this.t;
     const walking = moving ? Math.min(1, speed) : 0;
     rig.phase += dt * (6 + walking * 9);
@@ -1437,10 +2099,21 @@ export class Renderer3D {
       let rig = this.chars.get(p.id);
       if (!rig) {
         const faceSrc = this.faceSource?.(p) || null;
-        rig = this.makeRig({ ...p, stats: p.char?.stats || p.stats }, faceSrc);
-        this.scene.add(rig.root);
-        this.chars.set(p.id, rig);
+        const pd = { ...p, stats: p.char?.stats || p.stats };
+        const look0 = lookOf(pd);
+        const cls = this.kkClassOf(look0);
+        const tpl = this._kk?.[cls];
+        if (tpl) {
+          try { rig = this.makeKKRig(pd, faceSrc, tpl); } catch (e) { console.warn('KayKit 建角色失败', e); }
+        }
+        if (!rig) {
+          // 模型还没加载好：先用程序化占位，加载完会重建
+          this.loadKK(cls);
+          try { rig = this.makeRig(pd, faceSrc); } catch { rig = null; }
+        }
+        if (rig) { this.scene.add(rig.root); this.chars.set(p.id, rig); }
       }
+      if (!rig) continue;
 
       // 位置（sim 的 x,y → 3D 的 x,z）
       const px = p.x, pz = p.y;
@@ -1456,20 +2129,26 @@ export class Renderer3D {
       const diff = ((wantY - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       rig.root.rotation.y = cur + diff * Math.min(1, dt * 12);
 
-      // 骨骼动画
+      // 动画
       const speed = moving ? Math.min(1, dist / (dt * 260 + 1)) : 0;
       this.snapT = snap.t;
-      this.animateRig(rig, p, dt, moving, speed);
+      if (rig.isKK) this.updateKKRig(rig, p, dt, moving, speed);
+      else if (rig.isModel) this.animateModelRig(rig, p, dt, moving, speed);
+      else this.animateRig(rig, p, dt, moving, speed);
 
       // 攻击拖尾：挥砍时记录武器尖端，画成光带
       const atkAmt = Math.max(0, p.swing || 0);
       if (!rig.trail) { rig.trail = []; }
       if (atkAmt > 0.02 && (this.q || 0) <= 1) {
-        const hand = rig.arms[1].hand;
-        const tip = new THREE.Vector3(0, 70, 0);
-        hand.localToWorld(tip);
-        rig.trail.push({ p: tip.clone(), age: 0 });
-        if (rig.trail.length > 10) rig.trail.shift();
+        // 基础模型用右手骨，程序化人形用 arms[1].hand
+        const hand = rig.isKK ? (rig.bones?.['handslot.r'] || rig.bones?.['hand.r'])
+          : rig.isModel ? rig.bones?.RightHand : rig.arms?.[1]?.hand;
+        if (hand) {
+          const tip = new THREE.Vector3(0, rig.isKK ? 0.9 : rig.isModel ? 0.85 : 70, 0);
+          hand.localToWorld(tip);
+          rig.trail.push({ p: tip.clone(), age: 0 });
+          if (rig.trail.length > 10) rig.trail.shift();
+        }
       }
       for (let i = rig.trail.length - 1; i >= 0; i--) {
         rig.trail[i].age += dt;
@@ -1481,15 +2160,32 @@ export class Renderer3D {
       const hurt = p.hurtT != null && (snap.t - p.hurtT) < 0.2;
       if (rig._hurt !== hurt) {
         rig._hurt = hurt;
-        rig.torso.material = hurt
-          ? new THREE.MeshStandardMaterial({ color: 0xff4444, roughness: 0.6, emissive: 0x882222 })
-          : this._rigMats.mCloth;
+        if (rig.isKK) {
+          rig.model.traverse((o) => {
+            if (o.material && o.material.emissive) {
+              o.material.emissive.setHex(hurt ? 0x881810 : 0x000000);
+              o.material.emissiveIntensity = hurt ? 1.4 : 1;
+            }
+          });
+        } else if (rig.isModel) {
+          // 基础模型：整体加自发光（不改材质实例，避免影响别人）
+          rig.model.traverse((o) => {
+            if (o.material && o.material.emissive) {
+              o.material.emissive.setHex(hurt ? 0x992222 : 0x000000);
+              o.material.emissiveIntensity = hurt ? 1.3 : 1;
+            }
+          });
+        } else if (rig.torso) {
+          rig.torso.material = hurt
+            ? new THREE.MeshStandardMaterial({ color: 0xff4444, roughness: 0.6, emissive: 0x882222 })
+            : this._rigMats.mCloth;
+        }
       }
 
       // 血条
       const pct = Math.round((p.hp / p.maxHp) * 40) / 40;
       if (pct !== rig.hp) { rig.hp = pct; rig.hpPct = p.hp / p.maxHp; this.drawHpBar(rig); }
-      rig.barSprite.visible = !p.dead && p.id !== myId;
+      if (rig.barSprite) rig.barSprite.visible = !p.dead && p.id !== myId;
 
       // 披风飘动
       if (rig.cape) {
@@ -1508,19 +2204,19 @@ export class Renderer3D {
           0x9a8464, 0.5, 8);
       }
 
-      // 元素光环
-      rig.ring.rotation.z += dt * 0.8;
-      rig.ring.material.opacity = 0.3 + Math.sin(this.t * 2 + px) * 0.12;
+      // 元素光环（animateModelRig / animateRig 里已分别处理，这里不再重复）
 
       // 死亡躺平
       rig.root.visible = !(p.dead && p.respawnT == null);
       if (p.dead && rig.trailMesh) { rig.trailMesh.visible = false; rig.trail.length = 0; }
+      // KayKit 靠 Death_A 动画，不做整体旋转
+      if (rig.isKK) { rig.root.rotation.z = 0; rig.root.position.y = 0; }
     }
 
     // 移除离场的角色
     for (const [id, ch] of this.chars) {
       if (!alive.has(id)) {
-        this.scene.remove(ch.group);
+        this.scene.remove(ch.root);
         if (ch.trailMesh) { this.scene.remove(ch.trailMesh); ch.trailMesh.geometry.dispose(); }
         this.chars.delete(id);
       }

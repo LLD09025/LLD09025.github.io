@@ -319,18 +319,52 @@ export function makeCharacterArt(src) {
   const b = bbox();
   const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
 
-  // 头部：包围盒顶部 30%，宽度取中部
-  const headH = Math.max(24, Math.round(bh * 0.30));
-  const headW = Math.max(24, Math.round(Math.min(bw, headH * 1.25)));
-  const hx = Math.round(b.x0 + bw / 2 - headW / 2);
-  const hy = b.y0;
+  // 头部：逐行算宽度，从头顶往下扫 —— 行宽第一次收窄到峰值 55% 以下就是「脖子」，在那里切断。
+  // 这样比"取顶部 N%"准：不会被肩膀和背景带进来。
+  const rowSpan = (y) => {
+    let x0 = -1, x1 = -1;
+    for (let x = b.x0; x <= b.x1; x++) {
+      if (d[(y * w + x) * 4 + 3] > 60) { if (x0 < 0) x0 = x; x1 = x; }
+    }
+    return x0 < 0 ? null : { x0, x1, wdt: x1 - x0 + 1 };
+  };
+  // 头顶区（包围盒顶部 25%）的最大宽度 = 头宽
+  const headBandEnd = Math.min(h - 1, b.y0 + Math.round(bh * 0.25));
+  let headWmax = 0;
+  for (let y = b.y0; y <= headBandEnd; y++) {
+    const r = rowSpan(y);
+    if (r && r.wdt > headWmax) headWmax = r.wdt;
+  }
+  // 往下扫，第一次宽度掉到「头宽 60%」以下 → 那就是脖子
+  const searchMax = Math.min(h - 1, b.y0 + Math.round(bh * 0.6));
+  let neckY = headBandEnd;
+  for (let y = headBandEnd; y <= searchMax; y++) {
+    const r = rowSpan(y);
+    if (!r || r.wdt < headWmax * 0.6) { neckY = y; break; }
+    neckY = y;
+  }
+  // 头部整体包围盒（顶 → 脖子）
+  let hx0 = w, hx1 = 0, hy0 = h, hy1 = 0;
+  for (let y = b.y0; y <= neckY; y++) {
+    const r = rowSpan(y);
+    if (!r) continue;
+    if (r.x0 < hx0) hx0 = r.x0;
+    if (r.x1 > hx1) hx1 = r.x1;
+    if (y < hy0) hy0 = y;
+    if (y > hy1) hy1 = y;
+  }
+  if (hx1 <= hx0 + 4 || hy1 <= hy0 + 4) { hx0 = b.x0; hx1 = b.x1; hy0 = b.y0; hy1 = Math.round(b.y0 + bh * 0.3); }
+  const cw = hx1 - hx0 + 1, chh = hy1 - hy0 + 1;
+  const side = Math.round(Math.max(cw, chh) * 1.06);          // 方形裁切，尽量贴合
+  const cx = Math.round(hx0 + cw / 2 - side / 2);
+  const cy = Math.round(hy0 + chh / 2 - side / 2);
   const face = canvasOf(192, 192);
   const fctx = face.getContext('2d');
   fctx.fillStyle = '#0a0c14';
   fctx.fillRect(0, 0, 192, 192);
   fctx.imageSmoothingQuality = 'high';
-  const sx = Math.max(0, hx), sy = Math.max(0, hy);
-  const sw = Math.min(headW, w - sx), sh = Math.min(headH, h - sy);
+  const sx = Math.max(0, cx), sy = Math.max(0, cy);
+  const sw = Math.min(side, w - sx), sh = Math.min(side, h - sy);
   fctx.drawImage(src, sx, sy, sw, sh, 0, 0, 192, 192);
 
   const avg = (x0, y0, x1, y1) => {

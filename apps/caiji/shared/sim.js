@@ -1698,12 +1698,14 @@ function cardInput(state, p, input) {
     const need = c.pending.need;
     if (need === 'shan' && card.id === 'shan') {
       p.hand.splice(input.idx, 1); c.discard.push(card);
+      cardPlayed(state, p, card);            // 响应牌也算"打出的牌"（统计/出场次数要准）
       cardLog(c, `${p.name} 打出【避】`);
       resolvePending(state, true);
       return;
     }
     if (need === 'sha' && card.id === 'sha') {
       p.hand.splice(input.idx, 1); c.discard.push(card);
+      cardPlayed(state, p, card);
       cardLog(c, `${p.name} 打出【伐】`);
       resolvePending(state, true);
       return;
@@ -2280,6 +2282,116 @@ export function botInput(state, pid, opts = {}) {
     mem.goal = botGoal(state, p, cfg);
   }
   return botAct(state, p, mem.goal, cfg, rng);
+}
+
+
+// ---------------- 卡牌模式 AI ----------------
+// 纯函数：给定权威状态与某个玩家 id，产出这一帧该喂给 setInput 的输入（卡牌模式）。
+// 放在 sim.js 的原因：① 无浏览器可测（test/cards.mjs / test/card-balance.mjs 直接跑 200 局）
+// ② 以后服务端也能给卡牌对局补机器人 ③ 新旧牌策略只实现一处。
+// 决策随机走 state.aiRng（独立随机流），不消耗战斗/发牌用的 state.rng。
+export const CARD_BOT_DIFF = {
+  easy:   { gap: 0.12, mindHp: 2, killHp: 1, equipChance: 0.60, trickChance: 0.30 },
+  normal: { gap: 0.06, mindHp: 2, killHp: 2, equipChance: 0.85, trickChance: 0.55 },
+  hard:   { gap: 0.03, mindHp: 3, killHp: 2, equipChance: 1.00, trickChance: 0.80 },
+};
+
+const cardIdx = (p, id) => p.hand.findIndex(x => x.id === id);
+
+export function cardBotMove(state, pid, opts = {}) {
+  const c = state.card;
+  const p = state.players.find(x => x.id === pid);
+  if (!p || !c || p.dead || c.phase === 'over') return {};
+  const cfg = CARD_BOT_DIFF[opts.difficulty] || CARD_BOT_DIFF.normal;
+  const rng = state.aiRng || state.rng;
+  const foe = state.players.find(x => x.id !== p.id);
+  if (!foe) return {};
+
+  // 响应阶段：需要【避】/【伐】就出，没有就放弃
+  if (c.phase === 'react') {
+    if (c.pending?.target !== p.id) return {};
+    const need = c.pending.need;
+    const idx = cardIdx(p, need);
+    return idx >= 0 ? { type: 'play', idx } : { type: 'end' };
+  }
+  if (c.phase !== 'play' || c.active !== p.id) return {};
+
+  // 节奏：同一局面短时间内不重复决策（避免每帧刷一张牌）
+  const sig = `${c.turn}|${c.round}|${c.shaUsed}|${c.unlimitedSha ? 1 : 0}|${p.hand.length}|${p.hp}|${foe.hp}|${p.equip.weapon?.id || ''}|${p.equip.armor?.id || ''}`;
+  const mem = p.cardAi || (p.cardAi = { sig: '', at: -99 });
+  const gap = opts.gap !== undefined ? opts.gap : cfg.gap;
+  if (mem.sig === sig && state.t - mem.at < gap) return {};
+  mem.sig = sig; mem.at = state.t;
+
+  const play = (idx) => ({ type: 'play', idx });
+  const skill = (i) => ({ type: 'skill', idx: i });
+  const item = (id) => ({ type: 'item', item: id });
+  const lowHp = p.hp <= cfg.mindHp;
+  const canSha = () => cardIdx(p, 'sha') >= 0 && cardDistance(state, p, foe) <= attackRange(p)
+    && ((c.shaUsed || 0) < 1 || p.equip.weapon?.id === 'crossbow' || c.unlimitedSha);
+  const skillAvail = (i) => !((c.skillsUsed?.[p.id] || []).includes((p.skills || [])[i]?.id));
+
+  // 1) 残血：药 / 回血丹 / 治疗技能 / 退避三舍（保命优先）
+  if (lowHp) {
+    const tao = cardIdx(p, 'tao');
+    if (tao >= 0 && p.hp < p.maxHp && p.cardItems?.pill) return item('pill');
+    if (tao >= 0 && p.hp < p.maxHp) return play(tao);
+    const heal = (p.skills || []).findIndex((sk, i) => sk.kind === 'heal' && skillAvail(i));
+    if (heal >= 0) return skill(heal);
+    // 退避三舍：自己残血、对方手里还有牌 → 留一手（只免一次，但够扛一刀）
+    const tb = cardIdx(p, 'tuibis');
+    if (tb >= 0 && !p.guardNext && foe.hand.length > 0) return play(tb);
+  }
+  // 2) 补刀：对方残血，优先不可避伤害 → 伏兵 → 【伐】
+  if (foe.hp <= cfg.killHp && foe.hp > 0) {
+    const sn = cardIdx(p, 'shenniu');
+    if (sn >= 0 && foe.hp <= 2) return play(sn);
+    // 马陵伏兵：对手 ≤2 血且他阵前还没埋过 → 埋下去，他回合开始必吃 2 点（不可避）直接补刀
+    const ml = cardIdx(p, 'maling');
+    if (ml >= 0 && (foe.traps || []).length === 0 && foe.hp <= 2) return play(ml);
+    if (canSha()) return play(cardIdx(p, 'sha'));
+  }
+  // 3) 加伤铺垫：军功爵制（本回合每次 +1）/ 誓师酒（下一张【伐】+1）——能出【伐】时先用
+  if (cardIdx(p, 'jungong') >= 0 && (p.dmgBonus || 0) === 0 && canSha()) return play(cardIdx(p, 'jungong'));
+  if (cardIdx(p, 'jiu') >= 0 && !c.jiuBuff && canSha()) return play(cardIdx(p, 'jiu'));
+  // 4) 手牌劣势：质子之约（换一张）/ 合纵之盟（追平）
+  if (p.hand.length <= 2 || foe.hand.length - p.hand.length >= 2) {
+    const zz = cardIdx(p, 'zhizi');
+    if (zz >= 0 && p.hand.length > 1 && foe.hand.length > 0) return play(zz);
+    const hz = cardIdx(p, 'hezongm');
+    if (hz >= 0 && foe.hand.length > p.hand.length) return play(hz);
+  }
+  // 5) 保命类锦囊（长城壁垒 / 连横之约）——只在自己不占优时用
+  if (p.hp <= p.maxHp * 0.6) {
+    const cc = cardIdx(p, 'changcheng');
+    if (cc >= 0 && (p.armorTemp || 0) < 2) return play(cc);
+  }
+  // 6) 装备：有空槽就装（武器 > 防具 > 马）
+  // 注意：findIndex 返回 -1 表示"没有"；别写成 `a >= 0 && b`（false >= 0 在 JS 里是真，会返回 idx=false）
+  const wIdx = p.hand.findIndex(x => x.type === 'equip' && x.slot === 'weapon' && !p.equip.weapon);
+  const aIdx = p.hand.findIndex(x => x.type === 'equip' && x.slot === 'armor' && !p.equip.armor);
+  const hIdx = p.hand.findIndex(x => x.type === 'equip' && x.slot === 'horse' && !p.equip.horse);
+  const eqIdx = wIdx >= 0 ? wIdx : (aIdx >= 0 ? aIdx : hIdx);
+  if (eqIdx >= 0 && rng() < cfg.equipChance) return play(eqIdx);
+  // 7) 攻击：【伐】
+  if (canSha()) return play(cardIdx(p, 'sha'));
+  // 8) 技能：伤害类
+  const dmgSkill = (p.skills || []).findIndex((sk, i) => !['heal', 'shield', 'buff', 'dash'].includes(sk.kind) && skillAvail(i));
+  if (dmgSkill >= 0 && rng() < 0.7) return skill(dmgSkill);
+  const anySkill = (p.skills || []).findIndex((sk, i) => skillAvail(i));
+  if (anySkill >= 0 && rng() < 0.5) return skill(anySkill);
+  // 9) 狭路相逢：只有「自己手牌多、对方手牌少」才用，否则是自己吃亏
+  const xy = cardIdx(p, 'xiayu');
+  if (xy >= 0 && p.hand.length > foe.hand.length) return play(xy);
+  // 10) 拆判定区（缓兵之计）：对方判定区有牌才用
+  const hb = cardIdx(p, 'huanbing');
+  if (hb >= 0 && foe.judge.length > 0) return play(hb);
+  // 11) 其它锦囊：挑一张"条件满足"的用（随机门限，避免每局一模一样）
+  const trickIdx = p.hand.findIndex(x => x.type === 'trick' && x.id !== 'shandian' && x.id !== 'xiayu' && x.id !== 'huanbing');
+  if (trickIdx >= 0 && rng() < cfg.trickChance) return play(trickIdx);
+  // 12) 还有装备没穿（前面概率没过）
+  if (eqIdx >= 0) return play(eqIdx);
+  return { type: 'end' };
 }
 
 // ---------------- 快照 ----------------

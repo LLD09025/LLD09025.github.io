@@ -4,7 +4,7 @@ import {
   HEROES, STATES, heroToChar, COUNTERS, countersOf,
   validateBuild, skillCost, statCost, suggestElement, compileCharacter,
 } from '../shared/data.js';
-import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver, botInput } from '../shared/sim.js';
+import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver, botInput, cardBotMove } from '../shared/sim.js';
 import { processPhoto, makeSprites, simpleSprite, makeCharacterArt } from './photo.js';
 import { BattleRenderer } from './render.js';
 import { Renderer3D } from './render3d.js';
@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.2';
+const VERSION = 'v7.3';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -665,6 +665,48 @@ function renderStats() {
 }
 
 // 一局结束记一条
+// 卡牌结算演出（带本局统计和关键牌）
+function showCardGameOver(ev, snap) {
+  const win = ev.winner === (S.local ? S.localId : S.id);
+  const box = $('#result');
+  haptic(win ? 'win' : 'die');
+  const stats = ev.stats || {};
+  const rows = [
+    ['回合数', ev.rounds],
+    ['打出牌数', stats.cardPlays],
+    ['造成伤害', stats.damage],
+    ['触发判定', stats.judges],
+    ['摸牌', stats.draws],
+    ['技能释放', stats.skillUses],
+  ].filter(([, v]) => v != null);
+  const mvp = ev.mvpCard;
+  box.classList.add('on');
+  $('#screen-game').classList.add('result-on');
+  box.innerHTML = `<div class="res ${win ? 'win' : 'lose'}">
+    <h2>${win ? '胜利！' : '失败…'}</h2>
+    <p>战国杀 · ${ev.rounds} 回合 · ${ev.hpLeft}/${ev.maxHp} 体力</p>
+    ${mvp ? `<div class="cg-mvp"><b>关键牌</b>
+      <span class="cg-card" style="background-image:url(art/cards/${mvp.id}.jpg)">
+        <i>${mvp.name}</i><em>×${mvp.count}</em></span></div>` : ''}
+    <div class="cg-stats">${rows.map(([k, v]) =>
+      `<div class="cg-cell"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    ${ev.equip?.length ? `<div class="cg-equip">装备：${ev.equip.join(' · ')}</div>` : ''}
+    <div class="res-btns">
+      <button id="res-again">再来一局</button>
+      <button id="res-home">回首页</button>
+    </div></div>`;
+  $('#res-again').onclick = () => {
+    box.classList.remove('on'); $('#screen-game').classList.remove('result-on');
+    S.local = null; S.localDone = false; S.inGame = false; S.loopOn = false;
+    openSelect();
+  };
+  $('#res-home').onclick = () => {
+    box.classList.remove('on'); $('#screen-game').classList.remove('result-on');
+    S.local = null; S.localDone = false; S.inGame = false; S.loopOn = false;
+    showScreen('home');
+  };
+}
+
 function recordMatch(m) {
   const myId = S.local ? S.localId : S.id;
   const snap = S.snapLocal || S.snap;
@@ -1064,51 +1106,14 @@ function _unusedStartSoloCard() {
 
 let aiCardAt = 0;
 function aiCardAct() {
+  // 卡牌 AI 策略在 sim.js 的 cardBotMove（纯函数、走 state.aiRng、能在 Node 里跑 200 局平衡测试）
   const sim = S.local;
-  const c = sim?.card;
-  if (!c || sim.t < aiCardAt) return;
-  const ai = sim.players.find(p => p.id === 'ai');
-  const me = sim.players.find(p => p.id === 'me');
-  if (!ai || !me) return;
-
-  if (c.phase === 'react' && c.pending?.target === 'ai') {
-    const need = c.pending.need;
-    const idx = ai.hand.findIndex(x => x.id === need);
-    simSetInput(sim, 'ai', idx >= 0 ? { type: 'play', idx } : { type: 'end' });
-    aiCardAt = sim.t + 0.7;
-    return;
+  if (!sim?.card || sim.t < aiCardAt) return;
+  for (const p of sim.players) {
+    if (p.id === S.localId) continue;
+    simSetInput(sim, p.id, cardBotMove(sim, p.id, { difficulty: S.diff }));
   }
-  if (c.phase === 'play' && c.active === 'ai') {
-    const foe = me;
-    // 先看能不能杀人
-    const shaIdx = ai.hand.findIndex(x => x.id === 'sha');
-    const hpLow = ai.hp <= 2;
-    const taoIdx = ai.hand.findIndex(x => x.id === 'tao');
-    // 装备优先
-    const eqIdx = ai.hand.findIndex(x => x.type === 'equip' && !ai.equip[x.slot]);
-    const trickIdx = ai.hand.findIndex(x => x.type === 'trick');
-    const skillAvailable = (i) => !(c.skillsUsed?.['ai'] || []).includes(ai.skills?.[i]?.id);
-
-    const tryPlay = (idx) => { simSetInput(sim, 'ai', { type: 'play', idx }); aiCardAt = sim.t + 0.8; };
-    const trySkill = (i) => { simSetInput(sim, 'ai', { type: 'skill', idx: i }); aiCardAt = sim.t + 0.8; };
-
-    if (hpLow && taoIdx >= 0) return tryPlay(taoIdx);
-    if (eqIdx >= 0 && Math.random() < 0.7) return tryPlay(eqIdx);
-    // 技能：低血用治疗，否则用伤害类
-    const healSkill = (ai.skills || []).findIndex((sk, i) => sk.kind === 'heal' && skillAvailable(i));
-    if (hpLow && healSkill >= 0) return trySkill(healSkill);
-    const dmgSkill = (ai.skills || []).findIndex((sk, i) => !['heal', 'shield', 'buff', 'dash'].includes(sk.kind) && skillAvailable(i));
-    if (dmgSkill >= 0 && Math.random() < 0.6) return trySkill(dmgSkill);
-    const range = ai.range ?? 1;
-    const dist = ai.dist ?? 1;
-    const canSha = shaIdx >= 0 && dist <= range && (c.shaUsed < 1 || ai.equip.weapon?.id === 'crossbow' || c.unlimitedSha);
-    if (canSha) return tryPlay(shaIdx);
-    if (trickIdx >= 0 && Math.random() < 0.5) return tryPlay(trickIdx);
-    // 还有装备没穿
-    if (eqIdx >= 0) return tryPlay(eqIdx);
-    simSetInput(sim, 'ai', { type: 'end' });
-    aiCardAt = sim.t + 0.8;
-  }
+  aiCardAt = sim.t + 0.8;
 }
 
 function stepCardLocal(dt) {
@@ -1128,7 +1133,16 @@ function stepCardLocal(dt) {
   S.snapLocal = snap;
   if (snap.phase === 'over') {
     S.localDone = true;
-    showResult({ winner: snap.winner === 'me' ? 'me' : (snap.winner ? 'ai' : null) });
+    const over = fx.find((e) => e.type === 'cardGameOver') || S.cardOver;
+    const win = snap.winner === 'me';
+    if (over) {
+      // 先砸胜负印章，再出卡牌专属结算（统计 + 关键牌）
+      (win ? sfx.win : sfx.lose)();
+      sealResult(win);
+      setTimeout(() => showCardGameOver(over, snap), 1150);
+    } else {
+      showResult({ winner: win ? 'me' : (snap.winner ? 'ai' : null) });
+    }
     return;
   }
   renderCard(snap);
@@ -1756,7 +1770,10 @@ function renderCard(snap) {
   const sig = JSON.stringify([
     snap.phase, snap.turn, snap.pending?.kind, snap.pending?.target, snap.log?.length,
     snap.players.map(p => [p.hp, p.handCount, p.armor, p.skipPlay, (p.judge || []).length,
-      p.equip?.weapon?.id, p.equip?.armor?.id, p.equip?.horse?.id, (p.locks || []).join(',')]),
+      p.equip?.weapon?.id, p.equip?.armor?.id, p.equip?.horse?.id, (p.locks || []).join(','),
+      (p.traps || []).map(t => t.id).join(','),
+      JSON.stringify(p.turnBuffs || {}),
+      Object.values(p.skillLv || {}).join(','), Object.values(p.skillCd || {}).join(',')]),
     me.hand?.map(c => c.uid).join(','),
   ]);
   if (sig === S.cardSig) return;
@@ -1783,6 +1800,18 @@ function renderCard(snap) {
         ${hpDots(p)}
         ${equipRow(p)}
         ${judgeRow(p)}
+        ${(p.traps || []).length ? `<div class="trap-row">${p.traps.map(t =>
+          `<span class="trap-chip" style="--c:${t.color || '#b9a7ff'}" title="${t.text || ''}">伏 · ${t.name}${t.dmg ? ` ${t.dmg}` : ''}</span>`).join('')}</div>` : ''}
+        ${(() => {
+          const tb = p.turnBuffs;
+          if (!tb) return '';
+          const chips = [];
+          if (tb.range) chips.push(`<span class="buff-chip" title="本回合攻击范围 +${tb.range}">范围 +${tb.range}</span>`);
+          if (tb.dmg) chips.push(`<span class="buff-chip" title="本回合每次伤害 +${tb.dmg}">伤害 +${tb.dmg}</span>`);
+          if (tb.guard) chips.push(`<span class="buff-chip" title="本回合免疫一次伤害">免伤×${tb.guard}</span>`);
+          if (tb.armor) chips.push(`<span class="buff-chip" title="本回合额外护甲 +${tb.armor}">护甲 +${tb.armor}</span>`);
+          return chips.length ? `<div class="buff-row">${chips.join('')}</div>` : '';
+        })()}
         ${(p.locks || []).length ? `<div class="lock-row">${p.locks.map(n => `<span class="lock-chip">${n}</span>`).join('')}</div>` : ''}
       </div>
     </div>`;
@@ -1833,8 +1862,18 @@ function renderCard(snap) {
     </div>
     <div class="sgs-bottom">
       ${panel(me, true)}
-      ${(me.skills || []).length ? `<div class="sgs-skills">${me.skills.map((sk, i) =>
-        `<button class="sgs-skill ${myTurn ? '' : 'dis'}" data-sk="${i}" style="background-image:url(art/skills/${sk.id}.jpg)"><b>${sk.name}</b></button>`).join('')}</div>` : ''}
+      ${(me.skills || []).length ? `<div class="sgs-skills">${me.skills.map((sk, i) => {
+        const lv = (me.skillLv || {})[sk.id] || 0;
+        const uses = (me.skillCd || {})[sk.id];
+        const mul = (me.skillMul || {})[sk.id] || 1;
+        const noUse = uses != null && uses <= 0;
+        return `<button class="sgs-skill ${myTurn && !noUse ? '' : 'dis'}" data-sk="${i}"
+          style="background-image:url(art/skills/${sk.id}.jpg)"
+          title="${sk.name}${lv ? ` ${lv}级` : ''}${uses != null ? ` · 本回合剩 ${uses} 次` : ''}${mul > 1 ? ` · 效果 ×${mul}` : ''}">
+          <b>${sk.name}</b>
+          ${lv ? `<span class="sk-lv">${lv}</span>` : ''}
+          ${uses != null && uses <= 0 ? '<span class="sk-out">用完</span>' : ''}
+        </button>`; }).join('')}</div>` : ''}
       ${(me.cardItems && (me.cardItems.pill || me.cardItems.ward)) ? `<div class="sgs-items">
         ${me.cardItems.pill ? `<button class="sgs-item ${myTurn && me.hp < me.maxHp ? '' : 'dis'}" data-item="pill"
           style="--c:#7dffb0"><b>丹</b><small>回血</small></button>` : ''}
@@ -1900,6 +1939,8 @@ function cardFxFromEvents(snap) {
       sfx.death();
     } else if (ev.type === 'fail') {
       toast(ev.text);
+    } else if (ev.type === 'cardGameOver') {
+      S.cardOver = ev;
     } else if (ev.type === 'item' && ev.text) {
       toast(ev.text); sfx.item();
     } else if (ev.type === 'judge') {

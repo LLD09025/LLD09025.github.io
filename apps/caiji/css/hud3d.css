@@ -95,3 +95,30 @@
 @media (orientation: landscape) and (max-height: 560px) {
   .drops{top:calc(env(safe-area-inset-top) + 150px);bottom:auto;left:10px}
 }
+
+/* 卡牌：伏兵区 / 临时状态 / 技能等级 / 结算演出 */
+.trap-row,.buff-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.trap-chip{font-size:9px;padding:2px 7px;border-radius:8px;font-family:var(--serif);
+  background:rgba(60,20,80,.4);border:1px dashed var(--c,#b9a7ff);color:var(--c,#b9a7ff)}
+.buff-chip{font-size:9px;padding:2px 7px;border-radius:8px;font-family:var(--serif);
+  background:rgba(217,180,94,.16);border:1px solid rgba(217,180,94,.5);color:var(--gold)}
+.sgs-skill{position:relative}
+.sk-lv{position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(180deg,#ffe9b0,#d9b45e);color:#2a1a08;font-size:10px;
+  font-weight:900;display:grid;place-items:center;box-shadow:0 2px 6px #000a}
+.sk-out{position:absolute;left:0;right:0;bottom:0;font-size:8px;text-align:center;
+  background:rgba(20,10,6,.9);color:#e08a7a;padding:1px}
+.cg-mvp{display:flex;align-items:center;gap:10px;justify-content:center;margin:10px 0}
+.cg-mvp b{font-family:var(--serif);font-size:11px;color:var(--gold);letter-spacing:2px}
+.cg-card{position:relative;width:54px;height:72px;border-radius:7px;border:2px solid #c9a452;
+  background-size:cover;background-position:center;box-shadow:0 6px 16px -8px #000}
+.cg-card i{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-style:normal;
+  font-size:8.5px;color:#f3e7cd;background:rgba(26,14,8,.9);padding:1px}
+.cg-card em{position:absolute;right:2px;top:2px;font-style:normal;font-size:9px;font-weight:900;
+  color:#2a1a08;background:var(--gold);border-radius:6px;padding:0 4px}
+.cg-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.cg-cell{display:flex;flex-direction:column;align-items:center;gap:1px;
+  background:rgba(10,7,4,.55);border:1px solid var(--line);border-radius:9px;padding:6px 2px}
+.cg-cell b{font-size:15px;color:var(--gold);font-variant-numeric:tabular-nums;font-family:var(--serif)}
+.cg-cell span{font-size:9px;color:var(--dim2)}
+.cg-equip{font-size:10px;color:var(--dim);margin-bottom:8px}

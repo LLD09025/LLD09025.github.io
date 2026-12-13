@@ -1006,17 +1006,23 @@ export class Renderer3D {
       });
     }
 
-    // 照片脸：贴在 head 骨骼前方
+    // 照片：KayKit 角色**不贴脸**。电脑实测「平面照片 96% 被模型自带的头盔挡住」
+    // （切换可见性整帧只变 0.84% 像素），而且侧面必然是纸片，还会盖掉专业模型最值钱的头部。
+    // 改成「头顶小徽章」—— 不破坏头部轮廓，正面/侧面都能看见。
     const headB = bones.head;
-    if (headB) {
+    if (headB && faceSrc) {
       const faceTex = makeFaceTexture(faceSrc, '#' + new THREE.Color(elCol).getHexString());
-      // 尺寸按头部骨骼缩放折算：模型内部是「米」，头约 0.28 宽 → 脸占 0.20
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.22),
-        new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.92, transparent: true,
-          depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      face.position.set(0, 0.055, 0.135);
-      face.renderOrder = 3;
-      headB.add(face);
+      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20),
+        new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.85, side: THREE.DoubleSide }));
+      badge.position.set(0, 0.30, 0);           // 头顶上方
+      badge.rotation.x = -Math.PI / 2.6;        // 微微前倾，正面能看清
+      headB.add(badge);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.1, 20),
+        new THREE.MeshBasicMaterial({ color: elCol, transparent: true, opacity: 0.85,
+          side: THREE.DoubleSide, depthWrite: false }));
+      halo.position.copy(badge.position);
+      halo.rotation.copy(badge.rotation);
+      headB.add(halo);
     }
 
     // 动画状态机
@@ -1120,7 +1126,13 @@ export class Renderer3D {
       if (rig.curName !== want) rig.play(want, { fade: 0.22, speed: spd });
     }
 
-    if (rig.mixer) rig.mixer.update(dt);
+    // 性能：动画按 30Hz 更新（模拟也是 30Hz，视觉无差别），且远离镜头的角色跳过
+    const camD = Math.hypot(p.x - this.camPos.x, p.y - this.camPos.z);
+    if (camD < 1500) {
+      rig._mixAcc = (rig._mixAcc || 0) + dt;
+      const step = 1 / 30;
+      if (rig._mixAcc >= step) { if (rig.mixer) rig.mixer.update(rig._mixAcc); rig._mixAcc = 0; }
+    }
     if (rig.ring) {
       rig.ring.rotation.z += dt * 0.8;
       rig.ring.material.opacity = 0.28 + Math.sin(this.t * 2 + p.x) * 0.1;

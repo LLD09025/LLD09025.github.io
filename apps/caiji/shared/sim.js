@@ -955,6 +955,7 @@ function useSkill(state, p, sk) {
   }
   p.cds[sk.id] = skillCd(p, sk);
   p.energy -= sk.energy;
+  p.lastCastAt = state.t;          // 3D 用：驱动 Spellcast 动画
   if (p.stat) p.stat.casts++;
   pushFx(state, { type: 'cast', x: p.x, y: p.y, owner: p.id, skill: sk.id, color: sk.color || '#fff' });
 
@@ -1323,7 +1324,13 @@ function cardSkillLv(p, sk) {
   return Math.min(CARD_SKILL_GROWTH.max, (p.skillLv && p.skillLv[sk.id]) || 0);
 }
 function cardSkillMaxUses(lv) {
-  return lv >= 3 ? 3 : lv === 2 ? 2 : 1;
+  return lv >= 2 ? 2 : 1;     // 满级也只到 2（等级只提升效果，不再提高可用次数）
+}
+// 每回合「全局」技能次数上限：按该玩家当前最高技能等级算（1 或 2）
+function cardSkillGlobalCap(p) {
+  let maxLv = 0;
+  for (const sk of (p.skills || [])) maxLv = Math.max(maxLv, cardSkillLv(p, sk));
+  return maxLv >= 2 ? 2 : 1;
 }
 function cardSkillMul(lv) {
   return 1 + CARD_SKILL_GROWTH.mulPerLv * lv;
@@ -1335,7 +1342,8 @@ function cardSkillSheet(p, c, which) {
     const lv = cardSkillLv(p, sk);
     if (which === 'cd') {
       const used = ((c.skillsUsed || {})[p.id] || []).filter(id => id === sk.id).length;
-      out[sk.id] = Math.max(0, cardSkillMaxUses(lv) - used);
+      const usedTotal = (((c.skillsUsed || {})[p.id]) || []).length;          // 本回合已用的技能总次数
+      out[sk.id] = Math.max(0, Math.min(cardSkillMaxUses(lv) - used, cardSkillGlobalCap(p) - usedTotal));
     } else {
       out[sk.id] = +cardSkillMul(lv).toFixed(2);
     }
@@ -1399,7 +1407,10 @@ function initCard(state, rng) {
     for (const sk of p.char.skills.filter(s => s.type === 'passive')) {
       for (const k of Object.keys(sk.passive || {})) p.lock[k] = (p.lock[k] || 0) + sk.passive[k];
     }
-    p.maxHp = Math.max(3, Math.min(10, Math.round((p.char.maxHp || 1000) / 140)));   // 3~10 点体力
+    // 起手体力：原来 3~10（一局只有 3 回合）→ 现在 10~14。
+    // 除数 91 是按 18 武将的 char.maxHp（910~1508）实测挑的：五个档位 10/11/12/13/14 都能用上，
+    // 只有最肉的两位会被 14 封顶，既保留角色差异、又保证谁都撑得过 5 回合，不会开局被秒。
+    p.maxHp = Math.max(10, Math.min(14, Math.round((p.char.maxHp || 1000) / 91)));
     p.hp = p.maxHp;
     p.hand = [];
     p.equip = { weapon: null, armor: null, horse: null };
@@ -1410,10 +1421,13 @@ function initCard(state, rng) {
     p.team = i;
     p.skillLv = {};                               // 技能成长等级（0~3）
     p.traps = [];                                 // 伏兵：对方回合开始时结算
+    p.turnsStarted = 0;                           // 自己已经过了几个回合（后手补偿用）
+    p.firstTurnBonus = false;
     p.rangeBonus = 0; p.dmgBonus = 0; p.guardNext = 0; p.heavyGuard = 0;   // 回合内临时状态
     p.skills = [];
     for (const sk of p.char.skills.filter(s => s.type !== 'passive')) p.skills.push({ ...sk, kind: 'skill' });
-    for (let k = 0; k < 4; k++) cardDraw(state, p, 1);
+    // 后手补偿：第二个玩家（i=1）起手多摸 1 张
+    for (let k = 0; k < (i === 1 ? 5 : 4); k++) cardDraw(state, p, 1);
   });
   beginTurn(state, state.players[0]);
 }
@@ -1470,6 +1484,14 @@ function beginTurn(state, p) {
   p.heavyGuard = 0;      // 魏武卒：每回合首次受伤 -2 的重置
   c.active = p.id;
   if (c.stats) c.stats.turns = (c.stats.turns || 0) + 1;   // 本局回合数（两个分支都要算）
+  p.rangeBonus = 0; p.dmgBonus = 0; p.guardNext = 0;       // 上回合的临时效果不延续（先清，再挂后手补偿）
+  p.turnsStarted = (p.turnsStarted || 0) + 1;
+  // 后手补偿：第二个玩家的第一个自己的回合，攻击范围 +1（只那一个回合，让他能更早够到人）
+  if (state.players.indexOf(p) === 1 && p.turnsStarted === 1 && !p.firstTurnBonus) {
+    p.firstTurnBonus = true;
+    p.rangeBonus = 1;
+    pushQueue(state, { type: 'firstTurnBonus', player: p.id, range: 1 });
+  }
   growCardSkills(state, p);          // 技能随回合数成长（第 3/6/9 回合）
   cardLog(c, `${p.name} 的回合`);
   resolveTraps(state, p);            // 伏兵先结算
@@ -1488,7 +1510,6 @@ function beginTurn(state, p) {
   }
   if (!p.skipDraw) cardDraw(state, p, 2 + (p.lock?.swiftcard ? 1 : 0));
   p.skipDraw = false;
-  p.rangeBonus = 0; p.dmgBonus = 0; p.guardNext = 0;   // 上回合的临时效果不延续
   if (p.lock?.regen && p.hp < p.maxHp) { p.hp += 1; cardLog(c, `${p.name} 回春：回复 1 点体力`); }
   c.phase = 'play';
   c.failCount = 0;
@@ -1672,7 +1693,9 @@ function cardInput(state, p, input) {
     const lv = cardSkillLv(p, sk);
     const maxUses = cardSkillMaxUses(lv);
     const usedCount = used.filter(id => id === sk.id).length;
-    // lv0/1 每回合 1 次（和改动前完全一样）；lv2 每回合 2 次、lv3 每回合 3 次 = 卡牌里的"冷却降低"
+    // 每回合上限：单个技能 lv0~1 一次 / lv2~3 两次；整回合所有技能合计也受限（1 或 2 次）
+    const globalCap = cardSkillGlobalCap(p);
+    if (used.length >= globalCap) return fail(state, '本回合的技能已经用完了');
     if (usedCount >= maxUses) return fail(state, maxUses > 1 ? '这个技能本回合用完了' : '这个技能本回合用过了');
     if (p.stat) p.stat.casts++;
     const foe = state.players.find(x => x.id !== p.id);
@@ -1762,6 +1785,10 @@ function cardInput(state, p, input) {
   }
   if (card.type === 'trick') {
     const foe = state.players.find(x => x.id !== p.id);
+    // 缓兵之计放宽后有前置条件：对方判定区与装备区都空着就没得拆，直接判为"打不出去"（牌不消耗）
+    if (card.id === 'huanbing' && !foe.judge.length && !Object.values(foe.equip).filter(Boolean).length) {
+      return fail(state, '对方判定区与装备区都是空的');
+    }
     p.hand.splice(input.idx, 1); c.discard.push(card);
     cardPlayed(state, p, card);
     if (p.lock?.scheme) { cardDraw(state, p, 1); cardLog(c, `${p.name} 谋略：摸 1 张牌`); }
@@ -1944,12 +1971,19 @@ function cardInput(state, p, input) {
         cardLog(c, `${p.name} 军功爵制：本回合每次伤害 +1`);
         break;
       }
-      case 'huanbing': {                 // 缓兵之计：拆对方判定区一张，摸 1
-        if (!foe.judge.length) { cardLog(c, `${foe.name} 判定区没有牌，缓兵之计无效`); break; }
-        const ji = Math.floor(state.rng() * foe.judge.length);
-        c.discard.push(foe.judge.splice(ji, 1)[0]);
-        cardDraw(state, p, 1);
-        cardLog(c, `${p.name} 缓兵之计：解掉 ${foe.name} 判定区一张，摸 1 张`);
+      case 'huanbing': {                 // 缓兵之计：拆对方判定区（摸 1）；判定区空则改拆装备区
+        if (foe.judge.length) {
+          const ji = Math.floor(state.rng() * foe.judge.length);
+          c.discard.push(foe.judge.splice(ji, 1)[0]);
+          cardDraw(state, p, 1);
+          cardLog(c, `${p.name} 缓兵之计：解掉 ${foe.name} 判定区一张，摸 1 张`);
+        } else {
+          const eqs = Object.values(foe.equip).filter(Boolean);
+          const pick = eqs[Math.floor(state.rng() * eqs.length)];
+          foe.equip[pick.slot] = null;
+          c.discard.push(pick);
+          cardLog(c, `${p.name} 缓兵之计：判定区没牌，改拆 ${foe.name} 的【${pick.name}】`);
+        }
         break;
       }
       case 'xiayu': {                    // 狭路相逢：手牌少的一方受 1 点
@@ -2375,17 +2409,24 @@ export function cardBotMove(state, pid, opts = {}) {
   if (eqIdx >= 0 && rng() < cfg.equipChance) return play(eqIdx);
   // 7) 攻击：【伐】
   if (canSha()) return play(cardIdx(p, 'sha'));
-  // 8) 技能：伤害类
-  const dmgSkill = (p.skills || []).findIndex((sk, i) => !['heal', 'shield', 'buff', 'dash'].includes(sk.kind) && skillAvail(i));
-  if (dmgSkill >= 0 && rng() < 0.7) return skill(dmgSkill);
-  const anySkill = (p.skills || []).findIndex((sk, i) => skillAvail(i));
-  if (anySkill >= 0 && rng() < 0.5) return skill(anySkill);
+  // 8) 技能：受"每回合全局上限"约束；AI 也不再每回合把上限打满（卡牌主体必须是牌）
+  const usedTotal = ((c.skillsUsed || {})[p.id] || []).length;
+  const globalCap = cardSkillGlobalCap(p);
+  if (usedTotal < globalCap) {
+    const dmgSkill = (p.skills || []).findIndex((sk, i) => !['heal', 'shield', 'buff', 'dash'].includes(sk.kind) && skillAvail(i));
+    if (dmgSkill >= 0 && rng() < 0.5) return skill(dmgSkill);
+    const anySkill = (p.skills || []).findIndex((sk, i) => skillAvail(i));
+    if (anySkill >= 0 && rng() < 0.35) return skill(anySkill);
+  }
+  // 火牛阵：只在"赌赢了能直接打死、赌输了也死不了（我 >3 血）"或"绝境搏一把（我 ≤2 且对手 ≤4）"时才用
+  const sd = cardIdx(p, 'shandian');
+  if (sd >= 0 && ((foe.hp <= 3 && p.hp > 3) || (p.hp <= 2 && foe.hp <= 4))) return play(sd);
   // 9) 狭路相逢：只有「自己手牌多、对方手牌少」才用，否则是自己吃亏
   const xy = cardIdx(p, 'xiayu');
   if (xy >= 0 && p.hand.length > foe.hand.length) return play(xy);
   // 10) 拆判定区（缓兵之计）：对方判定区有牌才用
   const hb = cardIdx(p, 'huanbing');
-  if (hb >= 0 && foe.judge.length > 0) return play(hb);
+  if (hb >= 0 && (foe.judge.length > 0 || Object.values(foe.equip).filter(Boolean).length > 0)) return play(hb);
   // 11) 其它锦囊：挑一张"条件满足"的用（随机门限，避免每局一模一样）
   const trickIdx = p.hand.findIndex(x => x.type === 'trick' && x.id !== 'shandian' && x.id !== 'xiayu' && x.id !== 'huanbing');
   if (trickIdx >= 0 && rng() < cfg.trickChance) return play(trickIdx);

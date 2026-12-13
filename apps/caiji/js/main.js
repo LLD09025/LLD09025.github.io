@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.3';
+const VERSION = 'v7.4';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -1939,6 +1939,9 @@ function cardFxFromEvents(snap) {
       sfx.death();
     } else if (ev.type === 'fail') {
       toast(ev.text);
+    } else if (ev.type === 'firstTurnBonus') {
+      toast('后手补偿：本回合攻击范围 +1');
+      sfx.buff?.();
     } else if (ev.type === 'cardGameOver') {
       S.cardOver = ev;
     } else if (ev.type === 'item' && ev.text) {

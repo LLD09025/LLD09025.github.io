@@ -577,7 +577,9 @@ export function setInput(state, pid, input) {
 
 // ---------------- 主循环 ----------------
 export function tick(state) {
-  if (state.phase === 'over') return state.events;
+  // 结束之后还要把队列里的事件放出来：结算（cardGameOver）是在 setInput 期间产生的，
+  // 如果这里直接 return state.events，那一帧的队列就永远发不出去 → 客户端收不到结算演出
+  if (state.phase === 'over') return flushEvents(state);
   state.events = [];
   state.t += DT;
   if (state.mode === 'card') { cardTick(state); return flushEvents(state); }
@@ -1386,6 +1388,9 @@ function initCard(state, rng) {
     winner: null,
     shaUsed: 0,
     jiuBuff: false,
+    // 本局统计：给结算演出（cardGameOver）用
+    stats: { cardPlays: 0, damage: 0, judges: 0, draws: 0, turns: 0, skillUses: 0, items: 0, traps: 0, trapHits: 0 },
+    cardCounts: {},        // {玩家id: {牌id: 打出次数}} → 用来评 mvpCard
   };
   state.players.forEach((p, i) => {
     p.stat = { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0 };
@@ -1413,6 +1418,18 @@ function initCard(state, rng) {
   beginTurn(state, state.players[0]);
 }
 
+// 统一的"打出一张牌"入口：发 cardPlay 事件 + 记本局统计 + 记该玩家的出牌计数（结算演出要用）
+function cardPlayed(state, p, card) {
+  const c = state.card;
+  if (c.stats) c.stats.cardPlays = (c.stats.cardPlays || 0) + 1;
+  if (c.cardCounts) {
+    c.cardCounts[p.id] = c.cardCounts[p.id] || {};
+    c.cardCounts[p.id][card.id] = (c.cardCounts[p.id][card.id] || 0) + 1;
+  }
+  p.stat.plays = (p.stat.plays || 0) + 1;
+  pushQueue(state, { type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+}
+
 function cardDraw(state, p, n = 1) {
   const c = state.card;
   for (let i = 0; i < n; i++) {
@@ -1420,7 +1437,8 @@ function cardDraw(state, p, n = 1) {
     if (!c.deck.length) return;
     if (p.hand.length >= 12) { c.discard.push(c.deck.pop()); continue; }
     p.hand.push(c.deck.pop());
-    state.events.push({ type: 'cardDraw', by: p.id });
+    if (c.stats) c.stats.draws = (c.stats.draws || 0) + 1;
+    pushQueue(state, { type: 'cardDraw', by: p.id });
   }
 }
 
@@ -1451,6 +1469,7 @@ function beginTurn(state, p) {
   p.armorGuard = 0;
   p.heavyGuard = 0;      // 魏武卒：每回合首次受伤 -2 的重置
   c.active = p.id;
+  if (c.stats) c.stats.turns = (c.stats.turns || 0) + 1;   // 本局回合数（两个分支都要算）
   growCardSkills(state, p);          // 技能随回合数成长（第 3/6/9 回合）
   cardLog(c, `${p.name} 的回合`);
   resolveTraps(state, p);            // 伏兵先结算
@@ -1464,7 +1483,7 @@ function beginTurn(state, p) {
     c.skillsUsed = c.skillsUsed || {};
     c.skillsUsed[p.id] = [];
     p.guardUsed = false;
-    state.events.push({ type: 'turn', player: p.id });
+    pushQueue(state, { type: 'turn', player: p.id });
     return;
   }
   if (!p.skipDraw) cardDraw(state, p, 2 + (p.lock?.swiftcard ? 1 : 0));
@@ -1476,7 +1495,7 @@ function beginTurn(state, p) {
   c.skillsUsed = c.skillsUsed || {};
   c.skillsUsed[p.id] = [];
   p.guardUsed = false;
-  state.events.push({ type: 'turn', player: p.id });
+  pushQueue(state, { type: 'turn', player: p.id });
 }
 
 // 伏兵（马陵伏兵）：置于对方阵前，对方回合开始先结算（不可避、不触发判定）
@@ -1501,19 +1520,20 @@ function judgePhase(state, p) {
     p.judge.splice(p.judge.indexOf(card), 1);
     c.discard.push(card);
     const judged = judgeDraw(state, p);
+    if (c.stats) c.stats.judges = (c.stats.judges || 0) + 1;
     if (card.id === 'lebu') {
       const fail = judged.color === 'black';
-      state.events.push({ type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '反间计', fail });
+      pushQueue(state, { type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '反间计', fail });
       if (fail) { p.skipPlay = true; cardLog(c, `${p.name} 反间计生效，跳过出牌`); }
       else cardLog(c, `${p.name} 反间计判定通过`);
     } else if (card.id === 'bingliang') {
       const fail = judged.color === 'black';
-      state.events.push({ type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '绝粮', fail });
+      pushQueue(state, { type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '绝粮', fail });
       if (fail) { p.skipDraw = true; cardLog(c, `${p.name} 绝粮生效，跳过摸牌`); }
       else cardLog(c, `${p.name} 绝粮判定通过`);
     } else if (card.id === 'shandian') {
       const fail = judged.color === 'black';
-      state.events.push({ type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '火牛阵', fail });
+      pushQueue(state, { type: 'judge', player: p.id, card: { id: judged.id, name: judged.name, color: judged.color }, effect: '火牛阵', fail });
       if (fail) {
         cardLog(c, `${p.name} 火牛阵命中，受 3 点伤害`);
         damageCard(state, p, 3, null);
@@ -1539,7 +1559,7 @@ function damageCard(state, target, amount, src) {
   if (target.guardNext && src && src !== target) {
     target.guardNext = 0;
     cardLog(c, `${target.name} 退避三舍：免掉了这次伤害`);
-    state.events.push({ type: 'guard', player: target.id, card: 'tuibis' });
+    pushQueue(state, { type: 'guard', player: target.id, card: 'tuibis' });
     return;
   }
   // 魏武卒：每回合第一次受到的伤害 -2
@@ -1567,9 +1587,10 @@ function damageCard(state, target, amount, src) {
     return;
   }
   target.hp -= amount;
+  if (c.stats) c.stats.damage = (c.stats.damage || 0) + amount;
   if (src?.stat) { src.stat.dealt += amount; src.stat.hits++; }
   if (target.stat) target.stat.taken += amount;
-  state.events.push({ type: 'hit', x: 0, y: 0, amount, target: target.id, owner: src?.id, crit: amount >= 2 });
+  pushQueue(state, { type: 'hit', x: 0, y: 0, amount, target: target.id, owner: src?.id, crit: amount >= 2 });
   if (target.hp <= 0) dying(state, target, src);
 }
 
@@ -1585,12 +1606,26 @@ function dying(state, p, src) {
   }
   p.hp = 0;
   p.dead = true;
-  state.events.push({ type: 'die', player: p.id });
+  pushQueue(state, { type: 'die', player: p.id });
   c.phase = 'over';
-  c.winner = src ? src.id : (state.players.find(x => x.id !== p.id)?.id || null);
+  const winner = src ? src.id : (state.players.find(x => x.id !== p.id)?.id || null);
+  c.winner = winner;
   state.phase = 'over';
-  state.winner = c.winner;
-  state.events.push({ type: 'over', winner: c.winner });
+  state.winner = winner;
+  pushQueue(state, { type: 'over', winner });
+  // 结算演出：谁赢、打了多少回合、剩多少体力、本局最关键的牌（打出次数最多的那张）
+  const winP = state.players.find(x => x.id === winner) || null;
+  const counts = (c.cardCounts || {})[winner] || {};
+  let mvpId = null, mvpN = 0;
+  for (const id of Object.keys(counts)) if (counts[id] > mvpN) { mvpN = counts[id]; mvpId = id; }
+  const mvpCard = mvpId ? { id: mvpId, name: (CARD_DEFS.find(d => d.id === mvpId) || {}).name || mvpId, count: mvpN } : null;
+  pushQueue(state, {
+    type: 'cardGameOver',
+    winner, winnerName: winP ? winP.name : null, loserName: p.name,
+    rounds: c.round, hpLeft: winP ? winP.hp : 0, maxHp: winP ? winP.maxHp : 0,
+    mvpCard, stats: { ...(c.stats || {}) },
+    winnerHand: winP ? winP.hand.length : 0, equip: winP ? Object.values(winP.equip).filter(Boolean).map(x => x.name) : [],
+  });
 }
 
 function cardInput(state, p, input) {
@@ -1612,12 +1647,14 @@ function cardInput(state, p, input) {
       if (p.hp >= p.maxHp) return fail(state, '体力已满');
       p.cardItems[it]--;
       p.hp = Math.min(p.maxHp, p.hp + 1);
-      state.events.push({ type: 'item', player: p.id, item: it, text: '回血丹：回复 1 点体力' });
+      if (c.stats) c.stats.items = (c.stats.items || 0) + 1;
+      pushQueue(state, { type: 'item', player: p.id, item: it, text: '回血丹：回复 1 点体力' });
       cardLog(c, `${p.name} 使用【回血丹】回复 1 点体力`);
     } else if (it === 'ward') {
       p.cardItems[it]--;
       p.armorTemp = (p.armorTemp || 0) + 1;
-      state.events.push({ type: 'item', player: p.id, item: it, text: '护身符：获得 1 点护甲' });
+      if (c.stats) c.stats.items = (c.stats.items || 0) + 1;
+      pushQueue(state, { type: 'item', player: p.id, item: it, text: '护身符：获得 1 点护甲' });
       cardLog(c, `${p.name} 使用【护身符】获得 1 点护甲`);
     }
     return;
@@ -1683,7 +1720,7 @@ function cardInput(state, p, input) {
     }
     if (cardDistance(state, p, foe) > attackRange(p)) return fail(state, '距离不够');
     p.hand.splice(input.idx, 1); c.discard.push(card);
-    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+    cardPlayed(state, p, card);
     c.shaUsed++;
     let dmg = 1 + (c.jiuBuff ? 1 : 0) + (p.dmgBonus || 0);   // 誓师酒 / 军功爵制
     if (p.char.state && foe.char.state && COUNTERS[p.char.state] === foe.char.state) {
@@ -1702,19 +1739,19 @@ function cardInput(state, p, input) {
     p.hand.splice(input.idx, 1); c.discard.push(card);
     p.hp = Math.min(p.maxHp, p.hp + 1);
     cardLog(c, `${p.name} 使用【药】`);
-    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+    cardPlayed(state, p, card);
     return;
   }
   if (card.id === 'jiu') {
     p.hand.splice(input.idx, 1); c.discard.push(card);
-    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+    cardPlayed(state, p, card);
     c.jiuBuff = true;
     cardLog(c, `${p.name} 使用【酒】，下一张【杀】伤害 +1`);
     return;
   }
   if (card.type === 'equip') {
     p.hand.splice(input.idx, 1);
-    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+    cardPlayed(state, p, card);
     const old = p.equip[card.slot];
     if (old) c.discard.push(old);
     p.equip[card.slot] = card;
@@ -1724,7 +1761,7 @@ function cardInput(state, p, input) {
   if (card.type === 'trick') {
     const foe = state.players.find(x => x.id !== p.id);
     p.hand.splice(input.idx, 1); c.discard.push(card);
-    state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+    cardPlayed(state, p, card);
     if (p.lock?.scheme) { cardDraw(state, p, 1); cardLog(c, `${p.name} 谋略：摸 1 张牌`); }
     switch (card.id) {
       case 'wuzhong': cardDraw(state, p, 2); cardLog(c, `${p.name} 使用【无中生有】`); break;
@@ -1854,13 +1891,14 @@ function cardInput(state, p, input) {
         const give = p.hand.splice(mi, 1)[0];
         const take = foe.hand.splice(fi, 1)[0];
         p.hand.push(take); foe.hand.push(give);
-        state.events.push({ type: 'cardPlay', by: p.id, card: { id: card.id, name: card.name, type: card.type, color: card.color } });
+        cardPlayed(state, p, card);
         cardLog(c, `${p.name} 与 ${foe.name} 互换人质：交换了一张手牌`);
         break;
       }
       case 'maling': {                   // 马陵伏兵：埋进对方伏兵区，其回合开始先挨 2 点
         foe.traps = foe.traps || [];
         foe.traps.push({ id: card.id, name: card.name, text: card.text, color: card.color, dmg: card.dmg || 2, slot: undefined, range: undefined });
+        if (c.stats) c.stats.traps = (c.stats.traps || 0) + 1;
         cardLog(c, `${p.name} 在 ${foe.name} 阵前埋下【马陵伏兵】`);
         break;
       }
@@ -1930,7 +1968,7 @@ function cardInput(state, p, input) {
 }
 
 function fail(state, msg) {
-  state.events.push({ type: 'fail', text: msg });
+  pushQueue(state, { type: 'fail', text: msg });
   if (!state.card) return;                 // 非卡牌模式只发事件
   state.card.lastFail = { text: msg, t: state.t };
   cardLog(state.card, msg);
@@ -2273,6 +2311,8 @@ export function snapshot(state, viewerId = null) {
       shaUsed: c.shaUsed || 0,
       maxSha: state.players.some(p => p.equip?.weapon?.id === 'crossbow') ? 99 : 1,
       lastFail: c.lastFail || null,
+      stats: { ...(c.stats || {}) },
+      cardCounts: c.cardCounts || {},
       log: (c.log || []).slice(-8),
       events: state.events,
     };

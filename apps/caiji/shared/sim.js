@@ -28,6 +28,9 @@ export const ITEMS = [
   { id: 'pill', name: '回血丹', icon: '丹', color: '#7dffb0', uses: 2, cd: 10, desc: '立即回复 30% 体力' },
   { id: 'talisman', name: '疾风符', icon: '风', color: '#8fd3ff', uses: 2, cd: 10, desc: '移速 +60%，持续 3 秒' },
   { id: 'ward', name: '护身符', icon: '护', color: '#ffd166', uses: 2, cd: 10, desc: '获得 25% 体力护盾' },
+  { id: 'drum', name: '战鼓', icon: '鼓', color: '#ff8a5c', uses: 1, cd: 14, desc: '攻击力 +35%，持续 5 秒' },
+  { id: 'smoke', name: '迷烟', icon: '烟', color: '#b9a7ff', uses: 1, cd: 16, desc: '周围敌人眩晕 1.2 秒' },
+  { id: 'ironwall', name: '铁壁符', icon: '壁', color: '#9fb08a', uses: 1, cd: 16, desc: '受到的伤害减半，持续 4 秒' },
 ];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -61,6 +64,7 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
       stat: { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0, maxCombo: 0 },
       items: ITEMS.map(it => ({ id: it.id, left: it.uses })),
       itemCd: 0,
+      streak: 0, bestStreak: 0, gold: 0, upgrades: {},
       input: { mx: 0, my: 0, atk: 0, heavy: 0, recall: 0, skills: [], dashQueued: 0, item: null, combo: [] },
       lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99, atkBuf: 0, heavyBuf: 0,
       kx: 0, ky: 0, stunUntil: 0, lockUntil: 0, swingAnim: 0,
@@ -94,15 +98,15 @@ function initMoba(state) {
   const w = state.world;
   state.lanes = LANES.map(f => Math.round(w.h * f));
   state.structures = [
-    { id: 'core0', kind: 'core', team: 0, x: 240, y: w.h / 2, r: 62, hp: 3400, maxHp: 3400, atkCd: 0, dead: false },
-    { id: 'core1', kind: 'core', team: 1, x: w.w - 240, y: w.h / 2, r: 62, hp: 3400, maxHp: 3400, atkCd: 0, dead: false },
+    { id: 'core0', kind: 'core', team: 0, x: 240, y: w.h / 2, r: 62, hp: 3400, maxHp: 3400, atkCd: 0, dead: false, buffs: {} },
+    { id: 'core1', kind: 'core', team: 1, x: w.w - 240, y: w.h / 2, r: 62, hp: 3400, maxHp: 3400, atkCd: 0, dead: false, buffs: {} },
   ];
   state.lanes.forEach((y, i) => {
     for (const team of [0, 1]) {
       state.structures.push({
         id: `t${team}_${i}`, kind: 'tower', team, lane: i,
         x: team === 0 ? 950 : w.w - 950, y, r: 44,
-        hp: 1700, maxHp: 1700, atkCd: 0, dead: false,
+        hp: 1700, maxHp: 1700, atkCd: 0, dead: false, buffs: {},
       });
     }
   });
@@ -130,7 +134,7 @@ function spawnWave(state) {
           x: team === 0 ? 420 + i * 38 : w.w - 420 - i * 38,
           y: laneY + (i ? 26 : -26),
           r: 14, hp: 280 + state.wave * 20, maxHp: 280 + state.wave * 20,
-          atk: 22 + state.wave * 1.4, atkCd: 0, speed: 74, dead: false, laneY,
+          atk: 22 + state.wave * 1.4, atkCd: 0, speed: 74, dead: false, laneY, buffs: {},
         });
       }
     }
@@ -155,6 +159,31 @@ function nearestUnit(state, from, team, range) {
 }
 
 const UNIT_SRC = { id: null, char: { crit: 0, critDmg: 1.6, lifesteal: 0, atk: 0 } };
+
+// 升级（金币消费）：atk / hp / spd / def
+export const UPGRADES = [
+  { id: 'atk', name: '攻击强化', cost: 300, desc: '攻击力 +12%', max: 5 },
+  { id: 'hp', name: '体质强化', cost: 280, desc: '体力上限 +15%', max: 5 },
+  { id: 'def', name: '护甲强化', cost: 320, desc: '减伤 +6%', max: 4 },
+  { id: 'spd', name: '疾行强化', cost: 260, desc: '移速 +10%', max: 4 },
+];
+
+function buyUpgrade(state, p, id) {
+  const def = UPGRADES.find(u => u.id === id);
+  if (!def) return;
+  const lv = p.upgrades[id] || 0;
+  if (lv >= def.max) { pushFx(state, { type: 'buyFail', owner: p.id, text: '已经满级' }); return; }
+  if ((p.gold || 0) < def.cost) { pushFx(state, { type: 'buyFail', owner: p.id, text: `金币不够（需要 ${def.cost}）` }); return; }
+  p.gold -= def.cost;
+  p.upgrades[id] = lv + 1;
+  // 立即生效
+  if (id === 'atk') p.char.atk *= 1.12;
+  else if (id === 'hp') { const add = p.maxHp * 0.15; p.maxHp += add; p.hp += add; }
+  else if (id === 'def') p.char.def = Math.min(0.6, p.char.def + 0.06);
+  else if (id === 'spd') p.char.spd *= 1.1;
+  pushFx(state, { type: 'upgrade', owner: p.id, id, lv: lv + 1, x: p.x, y: p.y });
+  return true;
+}
 
 function damageUnit(state, srcTeam, srcPlayer, target, amount) {
   if (target.dead) return;
@@ -231,6 +260,10 @@ export function setInput(state, pid, input) {
   const p = state.players.find(x => x.id === pid);
   if (!p) return;
   if (state.mode === 'card') return cardInput(state, p, input);
+
+  // 非移动类指令（买装备 / 用道具），先处理掉
+  if (input.type === 'buy') { buyUpgrade(state, p, input.id); return; }
+  if (input.type === 'item' && input.item) { p.input.item = input.item; return; }
   const prev = p.input;
   const inc = Array.isArray(input.skills) ? input.skills.filter(i => typeof i === 'number' && i >= 0 && i < 4) : [];
   p.input = {
@@ -311,6 +344,21 @@ export function tick(state) {
           p.shield = Math.max(p.shield, p.maxHp * 0.25);
           p.shieldUntil = state.t + 5;
           pushFx(state, { type: 'shield', x: p.x, y: p.y, owner: p.id });
+        } else if (slot.id === 'drum') {
+          addBuff(p, { atk: 1.35, duration: 5 });
+          pushFx(state, { type: 'buff', x: p.x, y: p.y, owner: p.id, color: '#ff8a5c' });
+        } else if (slot.id === 'ironwall') {
+          p.dmgCut = 0.5;
+          p.dmgCutUntil = state.t + 4;
+          pushFx(state, { type: 'shield', x: p.x, y: p.y, owner: p.id });
+        } else if (slot.id === 'smoke') {
+          for (const e of enemies(state, p)) {
+            if (e.dead) continue;
+            if (dist(p, e) > 220) continue;
+            e.stunUntil = Math.max(e.stunUntil, state.t + 1.2);
+            pushFx(state, { type: 'stun', x: e.x, y: e.y, owner: e.id });
+          }
+          pushFx(state, { type: 'smoke', x: p.x, y: p.y, owner: p.id });
         }
         pushFx(state, { type: 'item', x: p.x, y: p.y, owner: p.id, item: slot.id });
       }
@@ -437,9 +485,8 @@ function respawn(state, p) {
 
 // ---------------- 战斗动作 ----------------
 function buffMul(p, key) {
-  let m = 1;
-  for (const b of Object.values(p.buffs)) if (b[key]) m *= b[key];
-  return m;
+  const b = p && p.buffs && p.buffs[key];
+  return b && b.mul ? b.mul : 1;
 }
 
 // 手机上没有鼠标瞄准，判定要宽松：范围加大、扇形接近半圆
@@ -656,8 +703,10 @@ function useSkill(state, p, sk) {
 }
 
 function addBuff(p, buff) {
-  for (const k of ['spd', 'def', 'atk']) if (buff[k]) p.buffs[k] = { mul: buff[k], until: buff.duration };
-  if (buff.spd) p.buffs.spd = { mul: buff.spd, until: buff.duration };
+  if (!buff) return;
+  for (const k of ['spd', 'def', 'atk']) {
+    if (buff[k]) p.buffs[k] = { mul: buff[k], until: buff.duration };
+  }
 }
 
 function aimPoint(state, p, sk) {
@@ -691,10 +740,12 @@ function applyDamage(state, src, tgt, raw, meta = {}) {
     tgt.hitChainAt = state.t;
   }
   const crit = state.rng() < src.char.crit;
-  let dmg = raw * (crit ? src.char.critDmg : 1) * state.ramp;
+  let dmg = raw * (crit ? src.char.critDmg : 1) * state.ramp * buffMul(src, 'atk');
   const defMul = tgt.char.def * buffMul(tgt, 'def');
   dmg *= (1 - Math.min(0.55, defMul));
   dmg = Math.max(1, dmg);
+  // 铁壁符：受到的伤害减半
+  if (tgt.dmgCut && state.t < (tgt.dmgCutUntil || 0)) dmg *= (1 - tgt.dmgCut);
   let absorbed = 0;
   if (tgt.shield > 0) { absorbed = Math.min(tgt.shield, dmg); tgt.shield -= absorbed; dmg -= absorbed; }
   tgt.hp -= dmg;
@@ -712,9 +763,34 @@ function applyDamage(state, src, tgt, raw, meta = {}) {
   return dmg;
 }
 
+const STREAK_NAME = ['', '', '双杀', '三杀', '四杀', '五杀', '超神'];
+
 function killPlayer(state, src, tgt) {
   tgt.hp = 0; tgt.dead = true; tgt.deaths++;
-  if (src) src.kills++;
+  // 被杀：连杀中断
+  tgt.streak = 0;
+  if (src) {
+    src.kills++;
+    src.streak = (src.streak || 0) + 1;
+    if (src.streak > (src.bestStreak || 0)) src.bestStreak = src.streak;
+    // 金币：击杀给 120，连杀额外奖励
+    if (state.mode === 'moba') {
+      src.gold = (src.gold || 0) + 120 + Math.min(200, (src.streak - 1) * 40);
+      if (tgt.gold) tgt.gold = Math.round(tgt.gold * 0.6);   // 被击杀掉一部分
+    }
+    // 连杀播报
+    if (src.streak >= 2) {
+      pushFx(state, { type: 'streak', owner: src.id, n: src.streak,
+        text: STREAK_NAME[Math.min(src.streak, 6)], x: src.x, y: src.y });
+      // 连杀回一点血，鼓励继续打
+      src.hp = Math.min(src.maxHp, src.hp + src.maxHp * 0.12 * Math.min(3, src.streak - 1));
+    }
+  }
+  if (tgt.streak >= 3 && src) {
+    pushFx(state, { type: 'shutdown', owner: src.id, victim: tgt.id,
+      text: '终结连杀', x: tgt.x, y: tgt.y });
+    if (state.mode === 'moba') src.gold = (src.gold || 0) + 150;
+  }
   pushFx(state, { type: 'death', x: tgt.x, y: tgt.y, owner: tgt.id, killer: src?.id });
   if (state.mode === 'arena' || state.mode === 'moba') {
     tgt.respawnAt = state.t + (state.mode === 'moba' ? 8 : 4);
@@ -1018,6 +1094,12 @@ function cardInput(state, p, input) {
   if (!c || c.phase === 'over' || p.dead) return;
   const active = state.players[c.turn];
 
+  if (input.type === 'buy') {
+    if (state.mode !== 'moba') return;
+    buyUpgrade(state, p, input.id);
+    return;
+  }
+
   if (input.type === 'item') {
     if (c.phase !== 'play' || c.active !== p.id) return;
     const it = input.item;
@@ -1266,9 +1348,11 @@ function cardInput(state, p, input) {
 
 function fail(state, msg) {
   state.events.push({ type: 'fail', text: msg });
+  if (!state.card) return;                 // 非卡牌模式只发事件
   state.card.lastFail = { text: msg, t: state.t };
   cardLog(state.card, msg);
   const c = state.card;
+  if (!c) return;
   c.failCount = (c.failCount || 0) + 1;
   // 连续失败太多次，等于这回合没事可做，防止死循环
   if (c.failCount >= 3 && c.phase === 'play') {
@@ -1364,7 +1448,7 @@ export function snapshot(state, viewerId = null) {
         id: p.id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp,
         dead: p.dead, handCount: p.hand.length, armor: p.armorTemp || 0, stat: p.stat, cardItems: p.cardItems,
         equip: p.equip, judge: p.judge, skipPlay: p.skipPlay,
-        avatar: p.avatar, element: p.char.element, state: p.char.state || null, title: p.char.title || null, heroId: p.char.heroId || null,
+        avatar: p.avatar, element: p.char.element, state: p.char.state || null, title: p.char.title || null, heroId: p.char.heroId || null, gender: p.char.gender || 'male',
         skills: p.skills?.map(s => ({ id: s.id, name: s.name, desc: s.desc })),
         locks: p.char.skills.filter(s => s.type === 'passive').map(s => s.name),
         hand: p.id === viewerId ? p.hand : null,
@@ -1387,13 +1471,14 @@ export function snapshot(state, viewerId = null) {
       hp: p.hp, maxHp: p.maxHp, energy: p.energy, maxEnergy: p.maxEnergy,
       shield: p.shield, dead: p.dead, cc: p.cc, respawnAt: p.respawnAt,
       kills: p.kills, deaths: p.deaths, cds: p.cds, element: p.char.element, stat: p.stat,
+      gold: Math.round(p.gold || 0), upgrades: p.upgrades || {}, streak: p.streak || 0,
       items: p.items, itemCd: p.itemCd,
       combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)), hurtT: p.hurtT || -9,
       stun: state.t < p.stunUntil || p.cc === 'stun',
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),
       avatar: p.avatar, sprite: p.sprite, invuln: state.t < p.invulnUntil,
       chaos: p.char.chaos ?? 0.65, bodyRatio: p.char.bodyRatio || 2.2,
-      state: p.char.state || null, title: p.char.title || null, heroId: p.char.heroId || null,
+      state: p.char.state || null, title: p.char.title || null, heroId: p.char.heroId || null, gender: p.char.gender || 'male',
       recall: p.recallAt ? Math.min(1, (state.t - p.recallAt) / 3.2) : 0,
       bodyColor: p.char.bodyColor, hairColor: p.char.hairColor, skinColor: p.char.skinColor,
     })),

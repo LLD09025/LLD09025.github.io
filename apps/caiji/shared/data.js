@@ -328,6 +328,7 @@ export function compileCharacter(char) {
     state: char.state || null,
     title: char.title || null,
     heroId: char.heroId || null,
+    gender: char.gender || 'male',
   };
   return c;
 }

@@ -7,6 +7,7 @@ import {
 import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver } from '../shared/sim.js';
 import { processPhoto, makeSprites, simpleSprite } from './photo.js';
 import { BattleRenderer } from './render.js';
+import { Renderer3D } from './render3d.js';
 import { sfx, unlockAudio, startBgm, stopBgm, bgmPlaying } from './sfx.js';
 import { loadRecords, saveRecord, clearRecords, summarize, MODE_NAME, fmtTime, fmtDate } from './records.js';
 
@@ -14,11 +15,14 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v4.3';
+const VERSION = 'v5.0';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
   ward: { name: '护身符', icon: '护', color: '#ffd166', desc: '获得 25% 体力护盾' },
+  drum: { name: '战鼓', icon: '鼓', color: '#ff8a5c', desc: '攻击力 +35%，5 秒' },
+  smoke: { name: '迷烟', icon: '烟', color: '#b9a7ff', desc: '周围敌人眩晕 1.2 秒' },
+  ironwall: { name: '铁壁符', icon: '壁', color: '#9fb08a', desc: '受伤减半，4 秒' },
 };
 const QP = new URLSearchParams(location.search);
 const SERVER = (() => {
@@ -445,6 +449,18 @@ function bindCrop() {
   c.addEventListener('mousedown', down);
   addEventListener('mousemove', move);
   addEventListener('mouseup', up);
+  const gBtn = $('#btn-gender');
+  if (gBtn) {
+    const gg = S.build.gender || 'male';
+    gBtn.textContent = '体型 ' + (gg === 'female' ? '女' : '男');
+    gBtn.onclick = () => {
+      S.build.gender = (S.build.gender === 'female') ? 'male' : 'female';
+      gBtn.textContent = '体型 ' + (S.build.gender === 'female' ? '女' : '男');
+      renderCreator();
+      toast(S.build.gender === 'female' ? '已切换为女性体型（法杖/长袍）' : '已切换为男性体型（重甲/长剑）');
+      sfx.ui();
+    };
+  }
   $('#btn-crop').onclick = openCrop;
   $('#crop-ok').onclick = applyCrop;
   $('#crop-cancel').onclick = () => $('#crop').classList.remove('on');
@@ -668,6 +684,53 @@ function recordMatch(m) {
     casts: me.stat?.casts || 0, maxCombo: me.stat?.maxCombo || 0,
     ms: Math.round((snap?.t || 0) * 1000),
   });
+}
+
+// ---------------- 连杀播报 ----------------
+function showStreak(text, n) {
+  const el = $('#streak');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'streak on n' + Math.min(n, 6);
+  clearTimeout(S._streakT);
+  S._streakT = setTimeout(() => { el.className = 'streak'; }, 1400);
+  sfx.streak?.(n);
+}
+
+// ---------------- 强化商店 ----------------
+const UPGRADE_DEF = [
+  { id: 'atk', name: '攻击强化', cost: 300, desc: '攻击力 +12%', max: 5 },
+  { id: 'hp', name: '体质强化', cost: 280, desc: '体力上限 +15%', max: 5 },
+  { id: 'def', name: '护甲强化', cost: 320, desc: '减伤 +6%', max: 4 },
+  { id: 'spd', name: '疾行强化', cost: 260, desc: '移速 +10%', max: 4 },
+];
+
+function openShop() {
+  const snap = S.local ? S.snapLocal : S.snap;
+  const me = snap?.players.find(p => p.id === (S.local ? S.localId : S.id));
+  if (!me) return;
+  $('#shop-gold').textContent = `金币 ${Math.round(me.gold || 0)}`;
+  const ups = me.upgrades || {};
+  $('#shop-list').innerHTML = UPGRADE_DEF.map(u => {
+    const lv = ups[u.id] || 0;
+    const full = lv >= u.max;
+    const poor = (me.gold || 0) < u.cost;
+    const dis = full || poor;
+    return `<button class="shop-row ${dis ? 'dis' : ''}" data-up="${u.id}">
+      <span class="sr-name">${u.name}<small>${u.desc}</small></span>
+      <span class="sr-lv">${'●'.repeat(lv)}${'○'.repeat(u.max - lv)}</span>
+      <span class="sr-cost">${full ? '满级' : u.cost}</span>
+    </button>`;
+  }).join('');
+  $$('.shop-row', $('#shop-list')).forEach(b => {
+    b.onclick = () => {
+      if (b.classList.contains('dis')) { toast('金币不够或已满级'); return; }
+      sfx.ui();
+      cardInput({ type: 'buy', id: b.dataset.up });
+      setTimeout(openShop, 120);
+    };
+  });
+  $('#shop').classList.add('on');
 }
 
 // ---------------- 战国武将 ----------------
@@ -1122,6 +1185,30 @@ function stepLocal(dt) {
 }
 
 // ---------------- 战斗 ----------------
+// 触感反馈：手机上短震，桌面忽略
+const HAPTIC = {
+  tap: 8, skill: 14, hit: 18, crit: 30, kill: [22, 40, 34], die: [40, 60, 60], win: [18, 40, 18, 40, 60],
+};
+function haptic(kind) {
+  try {
+    if (!navigator.vibrate) return;
+    const v = HAPTIC[kind];
+    if (v) navigator.vibrate(v);
+  } catch {}
+}
+
+// WebGL 能力检测（不支持就自动用 2D，避免黑屏）
+let _webgl = null;
+function webglOK() {
+  if (_webgl !== null) return _webgl;
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl');
+    _webgl = !!gl && typeof gl.getParameter === 'function';
+  } catch { _webgl = false; }
+  return _webgl;
+}
+
 function startGame(m) {
   // 上一局的残留状态全部清掉，否则切换模式会卡住
   S.inGame = true;
@@ -1146,9 +1233,25 @@ function startGame(m) {
   $('#touch').classList.toggle('on', m.mode !== 'card');
   $('#result').classList.remove('on');
   if (m.mode !== 'card') {
-    S.gfx = '2d';
-    $('#cv').hidden = false;
-    S.renderer = new BattleRenderer($('#cv'));
+    // 除卡牌外一律 3D；只有设备确实不支持 WebGL 才回退 2D
+    const want3d = true;
+    const use3d = webglOK();
+    if (!use3d) toast('这台设备不支持 WebGL，暂时用 2D 立牌');
+    S.gfx = use3d ? '3d' : '2d';
+    $('#cv').hidden = use3d;
+    $('#cv3').hidden = !use3d;
+    if (use3d) {
+      try {
+        S.renderer = new Renderer3D($('#cv3'));
+        S.renderer.faceSource = (p) => (p.id === S.localId && S.photo?.avatar) ? S.photo.avatar : (p.avatar || null);
+      } catch (e) {
+        console.warn('3D 初始化失败，回退 2D', e);
+        S.gfx = '2d'; $('#cv').hidden = false; $('#cv3').hidden = true;
+        S.renderer = new BattleRenderer($('#cv'));
+      }
+    } else {
+      S.renderer = new BattleRenderer($('#cv'));
+    }
     const qt = localStorage.getItem('cc_q') || 'auto';
     // 手机默认从中档起步，桌面全效
     const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
@@ -1174,30 +1277,40 @@ function startGame(m) {
   toast(m.mode === 'card' ? '你的回合开始' : '战斗开始！');
 }
 
+// 自适应画质：按实测帧时间逐级升降（抽出来方便测试）
+function adaptQuality(dt) {
+  // 冷启动保护：前 2 秒在编译着色器/建场景，帧时间不作数
+  S.qWarm = (S.qWarm || 0) + dt;
+  if (S.qWarm < 4.0) return null;   // 进图后 4 秒内不判定
+  S.ftWin = S.ftWin || [];
+  S.ftWin.push(dt);
+  if (S.ftWin.length < 90) return null;
+  S.ftWin.shift();
+  const avg = S.ftWin.reduce((a, b) => a + b, 0) / S.ftWin.length;
+  const r = S.renderer;
+  if (!r || typeof r.setQuality !== 'function') return null;
+  const q = r.quality ?? 0;
+  const manual = localStorage.getItem('cc_q') || 'auto';
+  if (manual !== 'auto') return null;              // 手动档位不自动改
+  if (avg > 0.033 && q < 3) {       // 阈值放到 30fps，别在 57fps 时误降
+    r.setQuality(q + 1);
+    S.ftWin = [];
+    toast(q + 1 === 1 ? '帧率偏低，已降低画质' : q + 1 === 2 ? '帧率仍低，继续降画质' : '已切到极简画面');
+    return 'down';
+  }
+  if (avg < 0.013 && q > 0) {
+    r.setQuality(q - 1);
+    S.ftWin = [];
+    return 'up';
+  }
+  return null;
+}
+
 function loop(ts) {
   if (!S.inGame) { S.loopOn = false; return; }
   const dt = Math.min(0.05, (ts - (S.lastTs || ts)) / 1000);
   S.lastTs = ts;
-  // ===== 自适应画质：实测帧时间，逐级升降 =====
-  S.ft = (S.ft || 0.016) * 0.85 + dt * 0.15;      // 平滑帧时间
-  S.ftWin = (S.ftWin || []); S.ftWin.push(dt);
-  if (S.ftWin.length > 90) {
-    S.ftWin.shift();
-    const avg = S.ftWin.reduce((a, b) => a + b, 0) / S.ftWin.length;
-    const q = S.renderer?.quality ?? 0;
-    const manual = localStorage.getItem('cc_q') || 'auto';
-    // 自动模式下才调
-    if (manual === 'auto' && S.renderer?.setQuality) {
-      if (avg > 0.026 && q < 3) {
-        S.renderer.setQuality(q + 1);
-        S.ftWin = [];
-        toast(q + 1 === 1 ? '帧率偏低，已降低画质' : q + 1 === 2 ? '帧率仍低，继续降画质' : '已切到极简画面');
-      } else if (avg < 0.013 && q > 0) {
-        S.renderer.setQuality(q - 1);
-        S.ftWin = [];
-      }
-    }
-  }
+  adaptQuality(dt);
   try {
     if (S.local && !S.localDone) {
       if (S.local.mode === 'card') stepCardLocal(dt);
@@ -1211,7 +1324,14 @@ function loop(ts) {
     S.errCount = (S.errCount || 0) + 1;
     console.warn('渲染异常', e);
     if (S.errCount === 12) {
-      toast('画面出错，已尝试自动恢复');
+      if (S.gfx === '3d') {
+        toast('3D 渲染出错，已切回 2D');
+        localStorage.setItem('cc_gfx', '2d');
+        S.gfx = '2d';
+        $('#cv').hidden = false; $('#cv3').hidden = true;
+      } else {
+        toast('画面出错，已尝试自动恢复');
+      }
       try { S.renderer = new BattleRenderer($('#cv')); } catch {}
     }
     if (S.errCount > 60) { S.loopOn = false; toast('渲染持续失败，请退出重进'); return; }
@@ -1249,8 +1369,14 @@ function updateHud(snap) {
     box.dataset.sig = skills.join(',');
     box.innerHTML = skills.map((id, i) => {
       const sk = SKILL_MAP[id];
-      return `<button class="skbtn" data-i="${i}" style="--c:${ELEMENTS[sk.element]?.color || '#fff'};background-image:url(art/skills/${sk.id}.jpg)">
-        <b class="sk-label">${sk.name}</b><small>${i + 1}</small><span class="cd"></span></button>`;
+      const cdVal = me.cds?.[sk.id] || 0;
+      const cdMax = sk.cd || 1;
+      const cdPct = cdVal > 0 ? Math.max(0, Math.min(1, cdVal / cdMax)) : 0;
+      return `<button class="skbtn${cdVal > 0 ? ' cooling' : ''}" data-i="${i}"
+        style="--c:${ELEMENTS[sk.element]?.color || '#fff'};--cd:${(cdPct * 360).toFixed(0)}deg;background-image:url(art/skills/${sk.id}.jpg)">
+        <b class="sk-label">${sk.name}</b><small>${i + 1}</small>
+        <span class="cd-sweep"></span>
+        <span class="cd">${cdVal > 0 ? cdVal.toFixed(1) : ''}</span></button>`;
     }).join('');
     $$('.skbtn', box).forEach(b => b.onclick = (e) => {
       e.preventDefault();
@@ -1273,8 +1399,10 @@ function updateHud(snap) {
     cdEl.textContent = cd > 0 ? cd.toFixed(1) : '';
     const cooling = cd > 0 || me.energy < sk.energy;
     b.classList.toggle('cooling', cooling);
-    b.style.setProperty('--cdp', cd > 0 ? Math.min(100, (cd / sk.cd) * 100).toFixed(0) : 0);
+    const deg = cd > 0 ? Math.min(360, (cd / (sk.cd || 1)) * 360) : 0;
+    b.style.setProperty('--cd', deg.toFixed(0) + 'deg');
     b.classList.toggle('ready', !cooling);
+    if (cdEl) cdEl.style.display = cd > 0 ? 'grid' : 'none';
   });
   // 道具栏
   const itemBox = $('#hud-items');
@@ -1297,6 +1425,12 @@ function updateHud(snap) {
       b.onclick = () => { if (!b.classList.contains('cooling')) { act('item', b.dataset.item); sfx.ui(); } };
     });
   }
+
+  // 金币 + 商店按钮（只有推塔模式有）
+  const goldBox = $('#shop-gold');
+  if (goldBox) goldBox.textContent = `金币 ${Math.round(me.gold || 0)}`;
+  const shopBtn = $('#btn-shop');
+  if (shopBtn) shopBtn.style.display = snap.mode === 'moba' ? '' : 'none';
 
   const score = snap.score || [0, 0];
   if (snap.mode === 'moba') {
@@ -1334,7 +1468,15 @@ function playEvents(snap) {
     if (ev.type === 'bolt') sfx.bolt();
     if (ev.type === 'break') sfx.break();
     if (ev.type === 'wave') sfx.wave();
+    if (ev.type === 'hit') {
+      const meId = S.local ? S.localId : S.id;
+      if (ev.owner === meId) haptic(ev.crit ? 'crit' : 'hit');
+      else if (ev.target === meId) haptic('hit');
+    }
+    if (ev.type === 'death' && ev.killer === (S.local ? S.localId : S.id)) haptic('kill');
     if (ev.type === 'item') sfx.item();
+    if (ev.type === 'streak' && (ev.owner === (S.local ? S.localId : S.id))) showStreak(ev.text, ev.n);
+    if (ev.type === 'shutdown' && (ev.owner === (S.local ? S.localId : S.id))) showStreak(ev.text, 6);
     if (ev.type === 'skillBlocked' && ev.owner === (S.local ? S.localId : S.id)) {
       const sk = SKILL_MAP[ev.skill];
       toast(ev.reason === 'cd' ? `${sk?.name || '技能'} 冷却中` : '能量不足');
@@ -1369,11 +1511,11 @@ function act(kind, value) {
   if (S.local) {
     const p = S.local.players.find(x => x.id === S.localId);
     if (!p) return;
-    if (kind === 'skill') { p.input.skills.push(value); return; }
+    if (kind === 'skill') { p.input.skills.push(value); haptic('skill'); return; }
     if (kind === 'atk') { p.input.atk = 1; return; }
-    if (kind === 'heavy') { p.input.heavy = 1; return; }
-    if (kind === 'dash') p.input.dashQueued = (p.input.dashQueued || 0) + 1;
-    if (kind === 'item') p.input.item = value;
+    if (kind === 'heavy') { p.input.heavy = 1; haptic('skill'); return; }
+    if (kind === 'dash') { p.input.dashQueued = (p.input.dashQueued || 0) + 1; haptic('tap'); }
+    if (kind === 'item') { p.input.item = value; haptic('tap'); }
     return;
   }
   if (kind === 'item') S.pendingItem = value;
@@ -1760,7 +1902,7 @@ function showResult(m) {
     : (m.winner === myId || m.winner === 'team' + players.find(p => p.id === myId)?.team);
   recordMatch(m);
   const hasWinner = m.winner !== null;
-  if (hasWinner) { (win ? sfx.win : sfx.lose)(); sealResult(win); }
+  if (hasWinner) { (win ? sfx.win : sfx.lose)(); haptic(win ? 'win' : 'die'); sealResult(win); }
 
   /* ---- 统计 ---- */
   const rank = [...players].sort((a, b) =>
@@ -1955,6 +2097,18 @@ function boot() {
     $('#btn-bgm').textContent = on ? '音乐 开' : '音乐 关';
     sfx.ui();
   };
+  const gb = $('#btn-gfx');
+  if (gb) {
+    const ok3d = webglOK();
+    gb.textContent = ok3d ? '3D 已开启' : '3D 不可用';
+    gb.disabled = true;
+    gb.style.opacity = '0.6';
+    if (!ok3d) gb.title = '这台设备不支持 WebGL';
+  }
+  const sb = $('#btn-shop');
+  if (sb) sb.onclick = () => { sfx.ui(); openShop(); };
+  const sc = $('#shop-close');
+  if (sc) sc.onclick = () => $('#shop').classList.remove('on');
   $('#btn-stats').onclick = () => { sfx.ui(); openStats(); };
   $('#stats-back').onclick = () => showScreen('home');
   $('#stats-clear').onclick = async () => {
@@ -2019,7 +2173,7 @@ function boot() {
     };
     tryJoin();
   }
-  window.__cc = { S, send, startSolo, simSetInput, simSnapshot, showResult, sealResult, act };   // 调试钩子
+  window.__cc = { S, send, startSolo, simSetInput, simSnapshot, showResult, sealResult, act, adaptQuality };   // 调试钩子
   addEventListener('error', e => { window.__ccErr = String(e.message); });
   addEventListener('unhandledrejection', e => { window.__ccErr = 'rej:' + String(e.reason); });
 }

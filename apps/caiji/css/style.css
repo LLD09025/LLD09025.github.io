@@ -1072,3 +1072,102 @@ html,body{background:#0c0906}
   .card-box{padding:11px;gap:9px}
   .steps{display:none}
 }
+
+/* 3D 画布 */
+#cv3{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#cv3[hidden]{display:none}
+
+/* 连杀播报 */
+.streak{position:absolute;left:0;right:0;top:30%;text-align:center;pointer-events:none;
+  font-family:var(--serif);font-weight:900;letter-spacing:6px;opacity:0;
+  text-shadow:0 0 26px #ffb060cc,0 4px 0 #000a;font-size:44px;z-index:40}
+.streak.on{animation:streakPop 1.4s ease}
+@keyframes streakPop{
+  0%{opacity:0;transform:scale(.3) rotate(-8deg)}
+  18%{opacity:1;transform:scale(1.25) rotate(2deg)}
+  30%{transform:scale(1) rotate(0)}
+  78%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.1) translateY(-24px)}
+}
+.streak.n2{color:#ffe9b0;font-size:38px}
+.streak.n3{color:#ffd166;font-size:44px}
+.streak.n4{color:#ff9a4a;font-size:50px}
+.streak.n5{color:#ff6b3a;font-size:56px}
+.streak.n6{color:#ff4a4a;font-size:62px;text-shadow:0 0 34px #ff3a3aaa,0 4px 0 #000a}
+
+/* 强化商店 */
+.shopbtn{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 322px);
+  z-index:14;pointer-events:auto;padding:7px 14px;border-radius:20px;
+  border:1px solid var(--gold);background:rgba(20,12,6,.9);color:var(--gold);
+  font-family:var(--serif);font-size:12px;letter-spacing:2px}
+.shop{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
+  background:rgba(4,2,1,.82)}
+.shop.on{display:flex}
+.shop-panel{width:min(360px,90vw);background:linear-gradient(180deg,#241a12,#120d08);
+  border:1px solid var(--line);border-radius:16px;padding:16px}
+.shop-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.shop-head b{font-family:var(--serif);font-size:16px;letter-spacing:3px}
+.shop-head span{font-size:12px;color:var(--gold)}
+.shop-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.shop-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;
+  background:rgba(12,8,5,.7);border:1px solid var(--line);border-radius:11px;padding:10px 12px;
+  color:var(--txt);text-align:left}
+.shop-row.dis{opacity:.42}
+.shop-row:active{transform:scale(.98)}
+.sr-name{display:flex;flex-direction:column;gap:2px;font-family:var(--serif);font-size:13px}
+.sr-name small{font-size:9.5px;color:var(--dim2);font-family:inherit}
+.sr-lv{font-size:9px;color:var(--mint);letter-spacing:1px}
+.sr-cost{font-size:12px;font-weight:800;color:var(--gold);min-width:38px;text-align:right}
+
+/* ================= 桌面端 / 宽屏优化 ================= */
+/* 键鼠提示条：只在有鼠标的宽屏显示 */
+.kbd-hint{display:none}
+@media (min-width: 900px) and (pointer: fine) {
+  #app{max-width:none}                      /* 宽屏不再限制成手机竖条 */
+  .kbd-hint{
+    display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;
+    position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 6px);
+    z-index:16;pointer-events:none;font-size:11px;color:var(--dim);
+  }
+  .kbd-hint b{
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;
+    background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:5px;
+    padding:2px 6px;color:var(--txt);margin-right:3px;
+  }
+  /* 桌面：摇杆没必要占地方，缩小并弱化 */
+  .joy{opacity:.35;width:96px;height:96px}
+  /* 桌面：技能与道具横排到下方两侧，强化按钮提到它们上方 */
+  .skills{bottom:calc(env(safe-area-inset-bottom) + 250px)}
+  .items{bottom:calc(env(safe-area-inset-bottom) + 250px)}
+  .shopbtn{bottom:calc(env(safe-area-inset-bottom) + 330px)}
+  /* 桌面：面板可以放宽 */
+  .card-box,.heroes-panel,.help-panel,.shop-panel,.res{max-width:640px}
+  .res{min-width:min(560px,80vw)}
+  /* 桌面：消息提示别挡中间 */
+  #toast{bottom:auto;top:calc(env(safe-area-inset-top) + 64px)}
+  /* 悬停反馈 */
+  .modes button:hover,.btn:hover,.mini:hover,.sgs-card:hover{filter:brightness(1.18)}
+  .sgs-card:not(.dis):hover{transform:translateY(-8px) scale(1.04)}
+}
+/* 超宽屏：把首页两栏排开 */
+@media (min-width: 1200px) and (pointer: fine) {
+  .screen{max-width:1240px;margin:0 auto}
+  .modes{grid-template-columns:repeat(4,1fr)}
+  .steps{grid-template-columns:repeat(4,1fr)}
+}
+
+/* 技能冷却：环形扫描（王者那种扇形倒计时） */
+.skbtn{position:relative;overflow:hidden}
+.skbtn .cd-sweep{
+  position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:conic-gradient(rgba(6,4,2,.72) var(--cd,0deg), transparent 0deg);
+  transition:background .12s linear}
+.skbtn.cooling{filter:grayscale(.35) brightness(.85)}
+.skbtn .cd{
+  position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;
+  font-size:15px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;
+  background:transparent!important}
+/* 按下回弹更有手感 */
+.skbtn:active,.itembtn:active,.rbtn:active{transform:scale(.88);filter:brightness(1.35)}
+.rbtn{transition:transform .07s ease, box-shadow .07s ease}
+.skbtn,.itembtn{transition:transform .07s ease, filter .07s ease}

@@ -31,6 +31,10 @@ export class BattleRenderer {
     this.numbers = [];
     this.castTexts = [];
     this.impacts = [];
+    this.sparks = [];
+    this.hitFlash = 0;
+    this.chroma = 0;
+    this.slashArcs = [];
     this.comboShow = new Map();
     this.hurtFx = 0;
     this.trails = new Map();
@@ -160,10 +164,15 @@ export class BattleRenderer {
         // 只有自己挨打或自己打中才震屏（别人对打不晃）
         const mine = (ev.target === this.myId) || (ev.owner === this.myId);
         if (mine) {
-          this.freeze = Math.max(this.freeze, crit ? 0.09 : 0.045);
-          this.punch = Math.min(1.5, this.punch + (crit ? 1.2 : 0.55));
-          this.shake = Math.min(11, this.shake + (crit ? 7 : 2.4));
+          // 顿帧更重（王者那种"卡一下"的手感）
+          this.freeze = Math.max(this.freeze, crit ? 0.13 : 0.065);
+          this.punch = Math.min(2.0, this.punch + (crit ? 1.6 : 0.75));
+          this.shake = Math.min(13, this.shake + (crit ? 8 : 3));
+          this.hitFlash = Math.max(this.hitFlash || 0, crit ? 0.5 : 0.28);
+          if (crit) this.chroma = 0.5;                  // 暴击时的色散
         }
+        // 被打者的白闪
+        this.hitAt.set(ev.target, now);
         if (ev.owner) {
           const n = (this.comboShow.get(ev.owner) || 0) + 1;
           this.comboShow.set(ev.owner, n);
@@ -183,17 +192,41 @@ export class BattleRenderer {
         }
         this.rings.push({ x: ev.x, y: ev.y, r0: 10, r1: crit ? 130 : 78, ttl: crit ? 0.42 : 0.3, age: 0, color: crit ? '#ffd166' : '#ffe9c9', w: crit ? 5 : 3.5 });
         // 冲击帧
+        // 定向火花：从受击者向攻击者反方向溅射
+        if (ev.owner) {
+          const src = snap.players.find(x => x.id === ev.owner);
+          const tgt = snap.players.find(x => x.id === ev.target);
+          const ang = (src && tgt) ? Math.atan2(tgt.y - src.y, tgt.x - src.x) : rnd(0, Math.PI * 2);
+          const n = this.lowQ ? 6 : (crit ? 16 : 10);
+          for (let i = 0; i < n; i++) {
+            const a = ang + rnd(-0.75, 0.75);
+            const sp = rnd(220, crit ? 720 : 480);
+            this.sparks.push({
+              x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rnd(0, 90),
+              ttl: rnd(0.14, crit ? 0.36 : 0.26), age: 0, len: rnd(10, crit ? 34 : 22),
+              color: crit ? '#fff0b0' : '#ffd9a0', w: crit ? 2.6 : 1.8,
+            });
+          }
+        }
         this.impacts.push({
           x: ev.x, y: ev.y, age: 0, ttl: crit ? 0.30 : 0.20,
           strong: crit, dir: ev.dir ?? rnd(0, Math.PI * 2),
           lines: crit ? 10 : 6,
         });
         if (this.numbers.length >= 5) this.numbers.shift();
-        this.numbers.push({ x: ev.x + rnd(-26, 26), y: ev.y + rnd(-14, 14), text: String(ev.amount), crit, age: 0, ttl: 0.85 });
+        this.numbers.push({ x: ev.x + rnd(-26, 26), y: ev.y + rnd(-14, 14), text: String(ev.amount), crit, age: 0, ttl: 0.9,
+          vx: rnd(-24, 24), vy: -78 - (crit ? 46 : 0), pop: crit ? 1.5 : 1.15 });
         if (crit) this.flash = { a: 0.16, color: '#fff3c9' };
         break;
       }
       case 'swing': {
+        // 剑气弧线：跟着攻击方向扫出去
+        if (!this.lowQ) {
+          this.slashArcs.push({
+            x: ev.x, y: ev.y, face: ev.face || 1, heavy: !!ev.heavy, step: ev.step || 1,
+            age: 0, ttl: ev.heavy ? 0.32 : 0.22, r: ev.heavy ? 150 : 112,
+          });
+        }
         const face = ev.face || 1;
         this.slashes.push({
           x: ev.x, y: ev.y, face, heavy: !!ev.heavy, step: ev.step || 0,
@@ -396,6 +429,8 @@ export class BattleRenderer {
     this.drawProjectiles(ctx, snap);
     this.drawOffscreenMarkers(ctx, snap, myId, { camX, camY, scale, W, H });
     this.drawImpacts(ctx);
+    this.drawSparks(ctx);
+    this.drawSlashArcs(ctx);
     this.drawBeams(ctx);
     this.drawSlashes(ctx);
     this.drawParticles(ctx);
@@ -404,6 +439,34 @@ export class BattleRenderer {
     this.drawCastTexts(ctx);
     if (snap.mode === 'fight') this.drawCombo(ctx, myId);
     if (snap.mode === 'moba') this.drawMinimap(ctx, snap, myId, W, H);
+
+    // 暴击色散：伪 RGB 偏移（把画面轻微错位重画）
+    if (this.chroma > 0) {
+      this.chroma -= dt * 2.4;
+      if (this.chroma < 0) this.chroma = 0;
+      const off = this.chroma * 7;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = this.chroma * 0.22;
+      ctx.drawImage(this.canvas, -off, 0);
+      ctx.globalAlpha = this.chroma * 0.14;
+      ctx.drawImage(this.canvas, off, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.setTransform(scale, 0, 0, scale, ox + shakeX * scale, oy + shakeY * scale);
+    }
+
+    // 命中白闪
+    if (this.hitFlash > 0) {
+      this.hitFlash -= dt * 3.4;
+      if (this.hitFlash < 0) this.hitFlash = 0;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,244,224,${this.hitFlash * 0.16})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.setTransform(scale, 0, 0, scale, ox + shakeX * scale, oy + shakeY * scale);
+    }
 
     // 受伤：屏幕边缘泛红
     if (this.hurtFx > 0) {
@@ -1318,6 +1381,67 @@ export class BattleRenderer {
       ctx.fillStyle = hexA('#ffffff', 0.9);
       ctx.fill();
     }
+  }
+
+  // 定向火花：一条条沿受力方向飞出去的光刺
+  drawSparks(ctx) {
+    if (!this.sparks.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.age += 1 / 60;
+      if (sp.age >= sp.ttl) { this.sparks.splice(i, 1); continue; }
+      const k = sp.age / sp.ttl;
+      sp.x += sp.vx * (1 / 60);
+      sp.y += sp.vy * (1 / 60);
+      sp.vy += 900 * (1 / 60);
+      sp.vx *= 0.93;
+      const a = (1 - k) * (1 - k);
+      ctx.globalAlpha = a * 0.95;
+      ctx.strokeStyle = sp.color;
+      ctx.lineWidth = sp.w * (1 - k * 0.5);
+      const L = sp.len * (1 - k * 0.6);
+      const L2 = Math.hypot(sp.vx, sp.vy) || 1;
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(sp.x - sp.vx / L2 * L, sp.y - sp.vy / L2 * L);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 剑气弧：一次挥砍扫出的月牙
+  drawSlashArcs(ctx) {
+    if (!this.slashArcs.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = this.slashArcs.length - 1; i >= 0; i--) {
+      const sc = this.slashArcs[i];
+      sc.age += 1 / 60;
+      if (sc.age >= sc.ttl) { this.slashArcs.splice(i, 1); continue; }
+      const k = sc.age / sc.ttl;
+      const dir = sc.face > 0 ? 0 : Math.PI;
+      // 扫过的角度范围随时间推进
+      const sweep = Math.PI * (sc.heavy ? 1.15 : 0.85);
+      const a0 = dir - sweep / 2 + sweep * k * 0.75;
+      const a1 = a0 + sweep * 0.5 * (1 - k * 0.4);
+      const r0 = sc.r * (0.62 + k * 0.5);
+      ctx.globalAlpha = (1 - k) * (sc.heavy ? 0.9 : 0.7);
+      ctx.lineWidth = (sc.heavy ? 15 : 9) * (1 - k * 0.55);
+      const g = ctx.createLinearGradient(
+        sc.x + Math.cos(a0) * r0, sc.y + Math.sin(a0) * r0,
+        sc.x + Math.cos(a1) * r0, sc.y + Math.sin(a1) * r0);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.5, sc.heavy ? 'rgba(255,196,110,0.95)' : 'rgba(255,238,200,0.85)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = g;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y - 20, r0, a0, a1);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   drawImpacts(ctx) {

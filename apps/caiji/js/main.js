@@ -4,7 +4,7 @@ import {
   HEROES, STATES, heroToChar, COUNTERS, countersOf,
   validateBuild, skillCost, statCost, suggestElement, compileCharacter,
 } from '../shared/data.js';
-import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver } from '../shared/sim.js';
+import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver, botInput } from '../shared/sim.js';
 import { processPhoto, makeSprites, simpleSprite } from './photo.js';
 import { BattleRenderer } from './render.js';
 import { Renderer3D } from './render3d.js';
@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v5.0';
+const VERSION = 'v5.2';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -711,7 +711,28 @@ function openShop() {
   if (!me) return;
   $('#shop-gold').textContent = `金币 ${Math.round(me.gold || 0)}`;
   const ups = me.upgrades || {};
-  $('#shop-list').innerHTML = UPGRADE_DEF.map(u => {
+  const SK_UP = [
+    { max: 3, cost: [220, 380, 560] },
+  ][0];
+  const skills = (me.skills || []).filter((sk) => sk.type !== 'passive');
+  const lvOf = me.skillLv || {};
+  const cds = me.skillCd || {};
+  const muls = me.skillMul || {};
+  const skillRows = skills.map((sk) => {
+    const lv = lvOf[sk.id] || 0;
+    const full = lv >= SK_UP.max;
+    const cost = SK_UP.cost[Math.min(lv, SK_UP.cost.length - 1)];
+    const poor = (me.gold || 0) < cost;
+    return `<button class="shop-row skill ${full || poor ? 'dis' : ''}${full ? ' full' : ''}" data-skill="${sk.id}">
+      <span class="sr-name">${sk.name}<small>冷却 ${(cds[sk.id] ?? sk.cd).toFixed(1)}s · 伤害 ×${(muls[sk.id] ?? 1).toFixed(2)}</small></span>
+      <span class="sr-lv">${'●'.repeat(lv)}${'○'.repeat(SK_UP.max - lv)}</span>
+      <span class="sr-cost">${full ? '满级' : cost}</span>
+    </button>`;
+  }).join('');
+  const hasMoba = snap?.mode === 'moba';
+  $('#shop-list').innerHTML = (hasMoba && skills.length
+      ? `<div class="shop-sec">技能升级</div>${skillRows}` : '')
+    + UPGRADE_DEF.map(u => {
     const lv = ups[u.id] || 0;
     const full = lv >= u.max;
     const poor = (me.gold || 0) < u.cost;
@@ -726,8 +747,9 @@ function openShop() {
     b.onclick = () => {
       if (b.classList.contains('dis')) { toast('金币不够或已满级'); return; }
       sfx.ui();
-      cardInput({ type: 'buy', id: b.dataset.up });
-      setTimeout(openShop, 120);
+      if (b.dataset.skill) cardInput({ type: 'skillup', id: b.dataset.skill });
+      else cardInput({ type: 'buy', id: b.dataset.up });
+      setTimeout(openShop, 140);
     };
   });
   $('#shop').classList.add('on');
@@ -1111,52 +1133,12 @@ function stepCardLocal(dt) {
 }
 
 function aiAct() {
+  // AI 决策全部在 sim.js 的 botInput 里（纯函数、无浏览器依赖，能在 node 里测）
   const sim = S.local;
-  const cfg = diffCfg();
-  const now = sim.t;
+  if (!sim) return;
   for (const ai of sim.players) {
     if (ai.id === S.localId) continue;
-    if (ai.dead) { if (ai._aiNext) ai._aiNext = 0; continue; }
-    if (ai._aiNext && now < ai._aiNext) continue;
-    // 找最近的敌人：有玩家优先，其次小兵/塔
-    let target = null, bd = 1e9;
-    for (const o of sim.players) {
-      if (o.dead || o.team === ai.team) continue;
-      const d = Math.hypot(o.x - ai.x, o.y - ai.y);
-      if (d < bd) { bd = d; target = o; }
-    }
-    if (sim.mode === 'moba') {
-      for (const m of sim.minions) {
-        if (m.dead || m.team === ai.team) continue;
-        const d = Math.hypot(m.x - ai.x, m.y - ai.y);
-        if (d < bd * 0.7) { bd = d; target = m; }
-      }
-      if (!target || bd > 420) {
-        const st = (sim.structures || []).find(s => !s.dead && s.team !== ai.team);
-        if (st) { const d = Math.hypot(st.x - ai.x, st.y - ai.y); if (d < bd) { bd = d; target = st; } }
-      }
-    }
-    if (!target) continue;
-    const d = Math.hypot(target.x - ai.x, target.y - ai.y);
-    const skills = [];
-    const actives = ai.char.skills.filter(s => s.type !== 'passive');
-    for (let i = 0; i < actives.length; i++) {
-      const sk = actives[i];
-      if ((ai.cds[sk.id] || 0) > 0 || ai.energy < sk.energy) continue;
-      const range = sk.range || (sk.kind === 'dash' ? 280 : 220);
-      if (d < range + 40) { skills.push(i); break; }
-    }
-    const wantSkill = Math.random() < cfg.skillChance;
-    const wantAtk = d < 125 && Math.random() < cfg.atkChance;
-    simSetInput(sim, ai.id, {
-      mx: d > 110 ? Math.sign(target.x - ai.x) : 0,
-      my: d > 70 ? Math.sign(target.y - ai.y) : 0,
-      atk: wantAtk ? 1 : 0,
-      heavy: d < 130 && Math.random() < 0.08 ? 1 : 0,
-      dash: d > 340 && Math.random() < 0.02 ? 1 : 0,
-      skills: wantSkill ? skills : [],
-    });
-    ai._aiNext = now + cfg.react * (0.6 + Math.random() * 0.8);
+    simSetInput(sim, ai.id, botInput(sim, ai.id, { difficulty: S.diff }));
   }
 }
 
@@ -1426,6 +1408,68 @@ function updateHud(snap) {
     });
   }
 
+  // ---- 团队增益（打野给的全队 buff）----
+  const tbBox = $('#teambuffs');
+  if (tbBox) {
+    const tb = me.teamBuff;
+    const sig = tb ? `${tb.kind}|${Math.ceil(tb.left || 0)}` : '';
+    if (tbBox.dataset.sig !== sig) {
+      tbBox.dataset.sig = sig;
+      tbBox.innerHTML = tb ? `<div class="tbuff" style="--c:${tb.color || '#d9b45e'}">
+        <i></i>${tb.name}<em>${Math.ceil(tb.left || 0)}s</em></div>` : '';
+    }
+  }
+
+  // ---- 打野装备（最多 2 件）----
+  const dpBox = $('#drops');
+  if (dpBox) {
+    const dr = me.drops || [];
+    const sig = dr.map((d) => d.id).join(',');
+    if (dpBox.dataset.sig !== sig) {
+      dpBox.dataset.sig = sig;
+      dpBox.innerHTML = dr.map((d) => `<div class="drop" style="--c:${d.color || '#d9b45e'}"
+        title="${d.name}：${d.text || ''}"><b>${(d.name || '?')[0]}</b><small>${d.name}</small></div>`).join('');
+    }
+  }
+
+  // ---- 旗鼓目标点（乱斗）----
+  const obBox = $('#objbar');
+  if (obBox) {
+    const o = snap.objective;
+    if (!o || !o.active) {
+      obBox.classList.remove('on');
+    } else {
+      obBox.classList.add('on');
+      const capMax = o.capture || 1.8;
+      const l = Math.min(100, ((o.cap?.[0] || 0) / capMax) * 50);
+      const r = Math.min(100, ((o.cap?.[1] || 0) / capMax) * 50);
+      $('.ob-l', obBox).style.width = l + '%';
+      $('.ob-r', obBox).style.width = r + '%';
+      const n0 = o.inside?.[0] || 0, n1 = o.inside?.[1] || 0;
+      $('.ob-tip', obBox).textContent = o.owner >= 0
+        ? `${o.owner === 0 ? '我方' : '敌方'}已占领 · 剩余 ${Math.ceil(o.left || 0)}s`
+        : `争夺中 ${n0} : ${n1} · 领先者 ${Math.max(o.cap?.[0] || 0, o.cap?.[1] || 0).toFixed(1)}s`;
+    }
+  }
+
+  // ---- 连段指示（影斗）----
+  const chBox = $('#chain');
+  if (chBox) {
+    const n = me.lightChain || 0;
+    if (n > 0) {
+      chBox.classList.add('on');
+      $$('i', chBox).forEach((el, i) => el.classList.toggle('lit', i < n));
+    } else chBox.classList.remove('on');
+  }
+
+  // ---- 子弹时间视觉 ----
+  const bfx = $('#bulletFx');
+  if (bfx) {
+    const b = snap.bullet;
+    const mine = b && b.owner === (S.local ? S.localId : S.id);
+    bfx.classList.toggle('on', !!mine && (b.left || 0) > 0);
+  }
+
   // 金币 + 商店按钮（只有推塔模式有）
   const goldBox = $('#shop-gold');
   if (goldBox) goldBox.textContent = `金币 ${Math.round(me.gold || 0)}`;
@@ -1475,6 +1519,30 @@ function playEvents(snap) {
     }
     if (ev.type === 'death' && ev.killer === (S.local ? S.localId : S.id)) haptic('kill');
     if (ev.type === 'item') sfx.item();
+    if (ev.type === 'monsterDie') { toast(`${ev.name} 被击破`); sfx.kill?.(); haptic('kill'); }
+    else if (ev.type === 'monsterReset') { /* 回位静默 */ }
+    else if (ev.type === 'teamBuff') {
+      const snapNow = S.local ? S.snapLocal : S.snap;
+      const meNow = snapNow?.players?.find((x) => x.id === (S.local ? S.localId : S.id));
+      const mine2 = ev.team != null && meNow && ev.team === meNow.team;
+      toast(`${mine2 ? '我方' : '敌方'}获得【${ev.name}】`);
+      sfx.buff?.();
+    }
+    else if (ev.type === 'objectiveSpawn') { toast('旗鼓出现，去中央争夺'); sfx.wave?.(); }
+    else if (ev.type === 'objectiveCapture') { showStreak(ev.name || '旗鼓占领', 4); sfx.pickup?.(); haptic('crit'); }
+    else if (ev.type === 'objectiveScore') { toast('旗鼓得分 +1'); }
+    else if (ev.type === 'objectiveLose') { toast('旗鼓失守'); }
+    else if (ev.type === 'monsterDrop') {
+      const mineD = ev.owner === (S.local ? S.localId : S.id);
+      toast(`${mineD ? '获得' : '对方获得'}【${ev.name}】`);
+      if (mineD) { sfx.pickup?.(); haptic('skill'); }
+    }
+    else if (ev.type === 'skillUp') { toast(`${ev.name || '技能'} 升到 ${ev.lv} 级`); sfx.upgrade?.(); haptic('skill'); }
+    else if (ev.type === 'buyFail') { toast(ev.text || '买不了'); sfx.whiff?.(); }
+    else if (ev.type === 'upgrade') { sfx.upgrade?.(); }
+    else if (ev.type === 'comboBonus') { showStreak(ev.text || '轻轻重·破防', 3); sfx.crit?.(); haptic('crit'); }
+    else if (ev.type === 'perfectDodge') { showStreak(ev.text || '完美闪避', 5); sfx.dodge?.(); haptic('crit');
+      S.bulletFlash = 0.9; }
     if (ev.type === 'streak' && (ev.owner === (S.local ? S.localId : S.id))) showStreak(ev.text, ev.n);
     if (ev.type === 'shutdown' && (ev.owner === (S.local ? S.localId : S.id))) showStreak(ev.text, 6);
     if (ev.type === 'skillBlocked' && ev.owner === (S.local ? S.localId : S.id)) {

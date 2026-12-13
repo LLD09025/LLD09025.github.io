@@ -64,10 +64,11 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
       stat: { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0, maxCombo: 0 },
       items: ITEMS.map(it => ({ id: it.id, left: it.uses })),
       itemCd: 0,
-      streak: 0, bestStreak: 0, gold: 0, upgrades: {},
+      streak: 0, bestStreak: 0, gold: 0, upgrades: {}, skillLv: {}, drops: [],
       input: { mx: 0, my: 0, atk: 0, heavy: 0, recall: 0, skills: [], dashQueued: 0, item: null, combo: [] },
-      lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99, atkBuf: 0, heavyBuf: 0,
+      lastAtk: -99, combo: 0, comboUntil: 0, heavyCd: -99, atkBuf: 0, heavyBuf: 0, dashBuf: 0,
       kx: 0, ky: 0, stunUntil: 0, lockUntil: 0, swingAnim: 0,
+      lightStreak: 0, lastLightAt: -99, dodgeAt: null, dodgeUsed: false, perfectDodges: 0,
       sprite: c.sprite || null,
       avatar: c.avatar || c.sprite || null,
     };
@@ -86,13 +87,154 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
     options,
   };
   state.rng = rng;
+  // AI 决策用独立随机流：不消耗战斗用的 state.rng，战斗随机序列与之前逐位一致
+  state.aiRng = mulberry32((seed ^ 0x9e3779b9) >>> 0);
   if (mode === 'moba') initMoba(state);
+  if (mode === 'arena') initArena(state);
   if (mode === 'card') initCard(state, rng);
   return state;
 }
 
+// ---------------- 乱斗模式：旗鼓目标点 ----------------
+// 地图中央定时刷新的争夺目标：圈内人数占优的一方累积进度，先占满者「占领」，占领方在圈内持续回血，
+// 并且每 5 秒给占领队伍加 1 分（直接算进比分，所以抢旗鼓能自己赢下比赛）。
+export const OBJECTIVE = {
+  firstAt: 10,        // 开局 10 秒第一次刷新
+  interval: 26,       // 每 26 秒刷一次
+  duration: 14,       // 每次出现持续 14 秒
+  radius: 130,        // 占领圈半径
+  captureTime: 1.8,   // 单方圈内人数占优多久算占领
+  scoreEvery: 5,      // 占领方每 5 秒 +1 分
+  healRate: 0.05,     // 占领方圈内成员每秒回 5% 体力
+  energyPerSec: 6,    // 占领方圈内成员每秒回 6 点能量
+  grace: 3,           // 占领后全员离开，宽限 3 秒才丢
+};
+
+function initArena(state) {
+  const w = state.world;
+  state.objective = {
+    x: Math.round(w.w / 2), y: Math.round(w.h / 2), r: OBJECTIVE.radius,
+    active: false, owner: -1, cap: [0, 0], inside: [0, 0],
+    nextAt: OBJECTIVE.firstAt, until: 0, scoreAt: OBJECTIVE.firstAt, lastHeldAt: -99,
+  };
+}
+
+function updateObjective(state) {
+  const o = state.objective;
+  if (!o) return;
+  // 刷新
+  if (!o.active) {
+    if (state.t >= o.nextAt) {
+      o.active = true; o.owner = -1; o.cap = [0, 0];
+      o.until = state.t + OBJECTIVE.duration;
+      o.scoreAt = state.t;
+      o.lastHeldAt = -99;
+      pushFx(state, { type: 'objectiveSpawn', x: o.x, y: o.y, r: o.r, until: o.until });
+    }
+    return;
+  }
+  // 到时消失
+  if (state.t >= o.until) {
+    o.active = false;
+    if (o.owner >= 0) pushFx(state, { type: 'objectiveLose', team: o.owner, x: o.x, y: o.y });
+    o.owner = -1; o.cap = [0, 0]; o.inside = [0, 0];
+    o.nextAt = state.t + OBJECTIVE.interval;
+    pushFx(state, { type: 'objectiveEnd', x: o.x, y: o.y });
+    return;
+  }
+  // 圈内人数：多的一方推进度，被反抢的一方进度回退
+  o.inside = [0, 0];
+  for (const p of state.players) {
+    if (p.dead) continue;
+    if (Math.hypot(p.x - o.x, p.y - o.y) <= o.r + 20) o.inside[p.team]++;
+  }
+  const leader = o.inside[0] === o.inside[1] ? -1 : (o.inside[0] > o.inside[1] ? 0 : 1);
+  if (leader >= 0) {
+    o.cap[leader] += DT;
+    o.cap[1 - leader] = Math.max(0, o.cap[1 - leader] - DT * 0.6);
+    if (o.cap[leader] >= OBJECTIVE.captureTime && o.owner !== leader) {
+      o.owner = leader;
+      o.lastHeldAt = state.t;
+      pushFx(state, { type: 'objectiveCapture', team: leader, x: o.x, y: o.y, name: leader === 0 ? '旗鼓归左' : '旗鼓归右' });
+    }
+    // 已经占着的一方不用继续涨进度（避免快照里出现 9.87 这种数字）
+    if (o.owner === leader) o.cap[leader] = Math.min(o.cap[leader], OBJECTIVE.captureTime);
+  } else if (!o.inside[0] && !o.inside[1]) {
+    o.cap[0] = Math.max(0, o.cap[0] - DT);
+    o.cap[1] = Math.max(0, o.cap[1] - DT);
+  }
+  if (o.owner < 0) return;
+  // 占领方圈内成员回血回能量
+  let held = false;
+  for (const p of state.players) {
+    if (p.dead || p.team !== o.owner) continue;
+    if (Math.hypot(p.x - o.x, p.y - o.y) > o.r + 20) continue;
+    held = true;
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * OBJECTIVE.healRate * DT);
+    p.energy = Math.min(p.maxEnergy, p.energy + OBJECTIVE.energyPerSec * DT);
+  }
+  if (held) o.lastHeldAt = state.t;
+  // 全员离圈超过宽限时间：丢失占领
+  if (state.t - o.lastHeldAt > OBJECTIVE.grace) {
+    pushFx(state, { type: 'objectiveLose', team: o.owner, x: o.x, y: o.y });
+    o.owner = -1; o.cap = [0, 0];
+    return;
+  }
+  // 占领计分（直接进比分，可凭旗鼓赢下这局）
+  if (state.t >= o.scoreAt + OBJECTIVE.scoreEvery) {
+    o.scoreAt += OBJECTIVE.scoreEvery;
+    state.score[o.owner]++;
+    pushFx(state, { type: 'objectiveScore', team: o.owner, score: [...state.score], x: o.x, y: o.y });
+  }
+}
+
 // ---------------- 推塔模式 ----------------
 const LANES = [0.22, 0.5, 0.78];      // 上路 / 中路 / 下路（占地图高度的比例）
+
+// 野区中立野怪：击杀后给击杀方「全队」一个限时增益，死后到点刷新。
+// 四个营地分守上下两侧野区（避开三路兵线），增益四种：回血 / 移速 / 攻击 / 减伤
+const JUNGLE_CAMPS = [
+  { id: 'jg_top_a', name: '岩熊', x: 860, y: 180, r: 34, hp: 1150, atk: 46, aggro: 230, respawn: 55, gold: 80,
+    buff: { kind: 'regen', mul: 0.03, dur: 45, name: '岩熊之赐', color: '#7dffb0', text: '全队每秒回复 3% 体力' },
+    drop: { id: 'xuantie', name: '玄铁甲', kind: 'armor', mul: 0.88, color: '#9fb08a', text: '受到的伤害 -12%（到本局结束）' } },
+  { id: 'jg_top_b', name: '风隼', x: 1740, y: 180, r: 28, hp: 950, atk: 38, aggro: 210, respawn: 55, gold: 80,
+    buff: { kind: 'spd', mul: 1.3, dur: 45, name: '风隼之赐', color: '#8fd3ff', text: '全队移速 +30%' },
+    drop: { id: 'zhuifeng', name: '追风靴', kind: 'spd', mul: 1.15, color: '#8fd3ff', text: '移速 +15%（到本局结束）' } },
+  { id: 'jg_bot_a', name: '火狼', x: 860, y: 1220, r: 32, hp: 1000, atk: 54, aggro: 230, respawn: 55, gold: 80,
+    buff: { kind: 'atk', mul: 1.25, dur: 45, name: '火狼之赐', color: '#ff8a5c', text: '全队攻击 +25%' },
+    drop: { id: 'lieyan', name: '烈焰刃', kind: 'atk', mul: 1.18, color: '#ff8a5c', text: '攻击 +18%（到本局结束）' } },
+  { id: 'jg_bot_b', name: '铁甲蟹', x: 1740, y: 1220, r: 32, hp: 1250, atk: 40, aggro: 190, respawn: 55, gold: 80,
+    buff: { kind: 'armor', mul: 0.85, dur: 45, name: '铁甲之赐', color: '#c9a06a', text: '全队受到的伤害 -15%' },
+    drop: { id: 'panshi', name: '磐石盾', kind: 'regen', mul: 0.01, color: '#c9a06a', text: '每秒回复 1% 体力（到本局结束）' } },
+];
+
+// 野怪掉落的临时装备：到本局结束、死亡不掉落、同时最多带 2 件（满了替换最早的那件）
+export const MAX_DROPS = 2;
+
+// 装备加成：同类乘算（armor/atk/spd 是倍率），regen 是每秒回复比例（加算）
+function dropMul(p, kind, base = 1) {
+  if (!p || !p.drops) return base;
+  for (const d of p.drops) if (d.kind === kind) base *= d.mul;
+  return base;
+}
+function dropRegen(p) {
+  if (!p || !p.drops) return 0;
+  let r = 0;
+  for (const d of p.drops) if (d.kind === 'regen') r += d.mul;
+  return r;
+}
+// 捡装备（只有最后一击的人拿；满了就替换最早的那件）
+function grantDrop(state, p, camp) {
+  const drop = camp && camp.drop;
+  if (!drop || !p) return;
+  if (!p.drops) p.drops = [];
+  if (p.drops.length >= MAX_DROPS) p.drops.shift();
+  p.drops.push({ id: drop.id, name: drop.name, kind: drop.kind, mul: drop.mul, color: drop.color, text: drop.text, from: camp.id });
+  pushFx(state, {
+    type: 'monsterDrop', owner: p.id, id: drop.id, name: drop.name, text: drop.text,
+    color: drop.color, x: p.x, y: p.y, camp: camp.id, slot: p.drops.length,
+  });
+}
 
 function initMoba(state) {
   const w = state.world;
@@ -111,6 +253,11 @@ function initMoba(state) {
     }
   });
   state.nextWave = 8;
+  state.monsters = JUNGLE_CAMPS.map(c => ({
+    id: c.id, kind: 'monster', name: c.name, camp: c, team: -1,
+    x: c.x, y: c.y, r: c.r, hp: c.hp, maxHp: c.hp, atk: c.atk,
+    atkCd: 0, dead: false, respawnAt: 0, combatAt: -99,
+  }));
   const lanes = state.lanes;
   state.bushes = [];
   for (let i = 0; i < 10; i++) {
@@ -149,6 +296,44 @@ function unitTargets(state, team) {
     ...state.structures.filter(s => !s.dead && s.team !== team),
   ];
 }
+
+// 中立野怪（不属于任何一方，塔和小兵不会去打）
+function neutralUnits(state) {
+  return state.monsters ? state.monsters.filter(m => !m.dead) : [];
+}
+
+// 团队增益系数：只有 moba 打野才会带 teamBuff，其它情况恒为 1
+function teamMul(p, kind) {
+  const b = p && p.teamBuff;
+  return b && b.kind === kind ? b.mul : 1;
+}
+
+// 击杀野怪 → 击杀方全队获得限时增益
+function grantTeamBuff(state, team, camp) {
+  const buff = camp?.buff;
+  if (!buff || (team !== 0 && team !== 1)) return;
+  for (const p of state.players) {
+    if (p.team !== team) continue;
+    p.teamBuff = {
+      kind: buff.kind, mul: buff.mul, until: state.t + buff.dur,
+      name: buff.name, text: buff.text, color: buff.color, camp: camp.id,
+    };
+  }
+  pushFx(state, {
+    type: 'teamBuff', team, camp: camp.id, buff: buff.kind, name: buff.name,
+    text: buff.text, color: buff.color, x: camp.x, y: camp.y, duration: buff.dur,
+  });
+}
+
+// 技能命中中立野怪（野怪不吃控制，只吃伤害）
+function damageMonsters(state, p, x, y, r, amount) {
+  if (state.mode !== 'moba' || !state.monsters) return;
+  for (const m of state.monsters) {
+    if (m.dead) continue;
+    if (Math.hypot(m.x - x, m.y - y) > r + m.r) continue;
+    damageUnit(state, p.team, p, m, amount);
+  }
+}
 function nearestUnit(state, from, team, range) {
   let best = null, bd = range;
   for (const u of unitTargets(state, team)) {
@@ -168,12 +353,59 @@ export const UPGRADES = [
   { id: 'spd', name: '疾行强化', cost: 260, desc: '移速 +10%', max: 4 },
 ];
 
+// 技能升级（金币消费）：每个主动技能从 0 升到 3 级，升级降低冷却、提高伤害（治疗/护盾单独换算）
+export const SKILL_UPGRADE = {
+  max: 3,
+  cost: [220, 380, 560],
+  cdCut: 0.12,      // 每级冷却 -12%
+  powerUp: 0.14,    // 每级伤害 +14%
+  healUp: 0.15,     // 每级治疗量 +15%
+  shieldUp: 0.15,   // 每级护盾 +15%
+};
+
+function skillLv(p, sk) {
+  return Math.min(SKILL_UPGRADE.max, (p.skillLv && p.skillLv[sk.id]) || 0);
+}
+// 升级后的实际冷却
+function skillCd(p, sk) {
+  return sk.cd * (1 - SKILL_UPGRADE.cdCut * skillLv(p, sk));
+}
+// 升级后的实际倍率
+// 快照用：按技能 id 给出「算过等级」的实际冷却秒数 / 实际倍率
+function skillSheet(p, which) {
+  const out = {};
+  for (const sk of p.char.skills) {
+    if (sk.type === 'passive') continue;
+    out[sk.id] = which === 'cd' ? +skillCd(p, sk).toFixed(2) : +(1 + SKILL_UPGRADE.powerUp * skillLv(p, sk)).toFixed(2);
+  }
+  return out;
+}
+
+function skillPower(p, sk) {
+  return (sk.power || 0) * (1 + SKILL_UPGRADE.powerUp * skillLv(p, sk));
+}
+
+function buySkillUpgrade(state, p, id) {
+  if (state.mode !== 'moba') return;                     // 技能升级只在推塔模式
+  const sk = p.char.skills.find(s => s.id === id && s.type !== 'passive');
+  if (!sk) { pushQueue(state, { type: 'buyFail', owner: p.id, text: '这个技能不能升级' }); return; }
+  const lv = skillLv(p, sk);
+  if (lv >= SKILL_UPGRADE.max) { pushQueue(state, { type: 'buyFail', owner: p.id, text: '技能已经满级' }); return; }
+  const cost = SKILL_UPGRADE.cost[lv] || SKILL_UPGRADE.cost[SKILL_UPGRADE.cost.length - 1];
+  if ((p.gold || 0) < cost) { pushQueue(state, { type: 'buyFail', owner: p.id, text: `金币不够（需要 ${cost}）` }); return; }
+  p.gold -= cost;
+  p.skillLv = p.skillLv || {};
+  p.skillLv[id] = lv + 1;
+  pushQueue(state, { type: 'skillUp', owner: p.id, id, lv: lv + 1, cost, name: sk.name, x: p.x, y: p.y });
+  return true;
+}
+
 function buyUpgrade(state, p, id) {
   const def = UPGRADES.find(u => u.id === id);
   if (!def) return;
   const lv = p.upgrades[id] || 0;
-  if (lv >= def.max) { pushFx(state, { type: 'buyFail', owner: p.id, text: '已经满级' }); return; }
-  if ((p.gold || 0) < def.cost) { pushFx(state, { type: 'buyFail', owner: p.id, text: `金币不够（需要 ${def.cost}）` }); return; }
+  if (lv >= def.max) { pushQueue(state, { type: 'buyFail', owner: p.id, text: '已经满级' }); return; }
+  if ((p.gold || 0) < def.cost) { pushQueue(state, { type: 'buyFail', owner: p.id, text: `金币不够（需要 ${def.cost}）` }); return; }
   p.gold -= def.cost;
   p.upgrades[id] = lv + 1;
   // 立即生效
@@ -181,7 +413,7 @@ function buyUpgrade(state, p, id) {
   else if (id === 'hp') { const add = p.maxHp * 0.15; p.maxHp += add; p.hp += add; }
   else if (id === 'def') p.char.def = Math.min(0.6, p.char.def + 0.06);
   else if (id === 'spd') p.char.spd *= 1.1;
-  pushFx(state, { type: 'upgrade', owner: p.id, id, lv: lv + 1, x: p.x, y: p.y });
+  pushQueue(state, { type: 'upgrade', owner: p.id, id, lv: lv + 1, x: p.x, y: p.y });
   return true;
 }
 
@@ -195,12 +427,23 @@ function damageUnit(state, srcTeam, srcPlayer, target, amount) {
   const mul = guarded ? 0.25 : 1;             // 塔没拆完，基地减伤
   const dmg = amount * mul;
   target.hp -= dmg;
+  if (target.kind === 'monster') target.combatAt = state.t;   // 挨打也算战斗，打断脱战回位
   pushFx(state, {
     type: 'hit', x: target.x, y: target.y - (target.r || 20), amount: Math.round(dmg),
     target: target.id || 'unit', owner: srcPlayer?.id, crit: false, structure: !!target.kind,
   });
   if (target.hp <= 0) {
     target.hp = 0; target.dead = true;
+    if (target.kind === 'monster') {
+      // 野怪：给击杀方全队增益 + 击杀者金币，并记录刷新时间
+      target.combatAt = state.t;
+      target.respawnAt = state.t + (target.camp?.respawn || 55);
+      if (srcPlayer && state.mode === 'moba') srcPlayer.gold = (srcPlayer.gold || 0) + (target.camp?.gold || 80);
+      grantTeamBuff(state, srcTeam, target.camp);
+      if (state.mode === 'moba' && srcPlayer && state.players.includes(srcPlayer)) grantDrop(state, srcPlayer, target.camp);
+      pushFx(state, { type: 'monsterDie', x: target.x, y: target.y, id: target.id, name: target.name, team: srcTeam, killer: srcPlayer?.id });
+      return;
+    }
     if (!target.kind) pushFx(state, { type: 'unitDie', x: target.x, y: target.y, team: target.team });
     pushFx(state, { type: 'break', x: target.x, y: target.y, kind: target.kind, owner: target.id });
     if (target.kind === 'core') finish(state, 'team' + target.team);
@@ -253,6 +496,58 @@ function updateMoba(state) {
   }
   state.minions = state.minions.filter(m => !m.dead || state.t - (m.diedAt || 0) < 0);
   state.minions = state.minions.filter(m => !m.dead);
+  updateMonsters(state);
+}
+
+// 野怪：站桩守卫营地，玩家靠近就还手；死了到点重生
+// 野怪：站桩守卫营地，玩家靠近就还手；死了到点重生
+// 脱战回位：4 秒内既不挨打也不打人，就走回营地并回血；离营地超过 400（被引走）直接拉回。
+// 野怪自身不追人，但这条是防「被拉到塔下/基地里白嫖」和防半血留野的兜底。
+const MONSTER_LEASH = 400;
+const MONSTER_RESET_AFTER = 4;
+function updateMonsters(state) {
+  if (!state.monsters) return;
+  for (const m of state.monsters) {
+    if (m.dead) {
+      if (state.t >= m.respawnAt) {
+        m.dead = false; m.hp = m.maxHp; m.atkCd = 0; m.combatAt = -99;
+        m.x = m.camp.x; m.y = m.camp.y;
+        pushFx(state, { type: 'monsterSpawn', x: m.x, y: m.y, id: m.id, name: m.name });
+      }
+      continue;
+    }
+    const home = m.camp;
+    if (Math.hypot(m.x - home.x, m.y - home.y) > MONSTER_LEASH) {
+      m.x = home.x; m.y = home.y; m.hp = m.maxHp; m.atkCd = 0;
+      pushFx(state, { type: 'monsterReset', x: m.x, y: m.y, id: m.id, name: m.name });
+      continue;
+    }
+    m.atkCd -= DT;
+    // 中立：谁离得近就打谁，不看阵营
+    let near = null, nd = home.aggro || 220;
+    for (const p of state.players) {
+      if (p.dead) continue;
+      const d = Math.hypot(p.x - m.x, p.y - m.y);
+      if (d < nd) { nd = d; near = p; }
+    }
+    if (near && m.atkCd <= 0) {
+      m.atkCd = 1.6;
+      m.combatAt = state.t;
+      damageUnit(state, m.team, null, near, m.atk);
+      pushFx(state, { type: 'bolt', x: m.x, y: m.y - 20, x2: near.x, y2: near.y, color: home.buff?.color || '#c9a06a' });
+      continue;
+    }
+    if (near) continue;
+    // 脱战：走回营地并回血（回到营地后补满）
+    if (state.t - (m.combatAt || -99) <= MONSTER_RESET_AFTER) continue;
+    const dHome = Math.hypot(m.x - home.x, m.y - home.y);
+    if (dHome > 4) {
+      const dx = home.x - m.x, dy = home.y - m.y, len = Math.hypot(dx, dy) || 1;
+      m.x += (dx / len) * 90 * DT;
+      m.y += (dy / len) * 90 * DT;
+    }
+    m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.25 * DT);
+  }
 }
 
 // ---------------- 输入 ----------------
@@ -263,6 +558,7 @@ export function setInput(state, pid, input) {
 
   // 非移动类指令（买装备 / 用道具），先处理掉
   if (input.type === 'buy') { buyUpgrade(state, p, input.id); return; }
+  if (input.type === 'skillup') { buySkillUpgrade(state, p, input.id); return; }
   if (input.type === 'item' && input.item) { p.input.item = input.item; return; }
   const prev = p.input;
   const inc = Array.isArray(input.skills) ? input.skills.filter(i => typeof i === 'number' && i >= 0 && i < 4) : [];
@@ -284,7 +580,7 @@ export function tick(state) {
   if (state.phase === 'over') return state.events;
   state.events = [];
   state.t += DT;
-  if (state.mode === 'card') { cardTick(state); return state.events; }
+  if (state.mode === 'card') { cardTick(state); return flushEvents(state); }
 
   const w = state.world;
   for (const p of state.players) {
@@ -325,6 +621,14 @@ export function tick(state) {
     p.energy = Math.min(p.maxEnergy, p.energy + p.char.energyRegen * DT);
     // 被动回血
     if (p.char.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * p.char.regen * DT);
+    // 野怪掉落「磐石盾」：到本局结束的持续回血
+    const dRegen = dropRegen(p);
+    if (dRegen > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * dRegen * DT);
+    // 打野团队增益：到期清除，回血类持续生效
+    if (p.teamBuff && state.t >= p.teamBuff.until) p.teamBuff = null;
+    if (p.teamBuff && p.teamBuff.kind === 'regen') {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * p.teamBuff.mul * DT);
+    }
 
     // 道具冷却
     p.itemCd = Math.max(0, (p.itemCd || 0) - DT);
@@ -390,18 +694,21 @@ export function tick(state) {
     if (p.swingAnim > 0) p.swingAnim -= DT;
 
     const stunned = p.cc === 'stun' || state.t < p.stunUntil || state.t < p.lockUntil;
+
+    // 输入缓冲（格斗游戏式）：**被控期间也记录意图**，解控瞬间立刻出招。
+    // 之前捕获写在 !stunned 里，导致按住普攻被控时按键全丢、解控后要重新按 —— 人和 AI 都吃亏。
+    if (p.input.atk) { p.atkBuf = state.t; p.input.atk = 0; }
+    if (p.input.heavy) { p.heavyBuf = state.t; p.input.heavy = 0; }
+    if (p.input.dashQueued > 0) { p.dashBuf = state.t; p.input.dashQueued = 0; }
+
     if (!stunned) {
-      const spd = p.char.spd * (p.buffs.spd?.mul || 1) * (p.cc === 'slow' ? 0.5 : 1);
+      const spd = p.char.spd * (p.buffs.spd?.mul || 1) * teamMul(p, 'spd') * dropMul(p, 'spd') * (p.cc === 'slow' ? 0.5 : 1);
       let mx = p.input.mx, my = p.input.my;
       const len = Math.hypot(mx, my);
       if (len > 0) { mx /= len; my /= len; }
       p.x += mx * spd * DT;
       p.y += my * spd * DT;
       if (mx !== 0) p.face = mx > 0 ? 1 : -1;
-
-      // 输入缓冲：按下但没打出去的，保留 0.35 秒
-      if (p.input.atk) { p.atkBuf = state.t; p.input.atk = 0; }
-      if (p.input.heavy) { p.heavyBuf = state.t; p.input.heavy = 0; }
 
       // 轻攻击三连（有缓冲，冷却一好立刻补发）
       if (p.atkBuf && state.t - p.atkBuf < 0.35 && state.t - p.lastAtk > 0.17) {
@@ -414,10 +721,12 @@ export function tick(state) {
         heavyAttack(state, p);
       }
       // 冲刺（通用闪避）
-      if (p.input.dashQueued > 0 && state.t >= (p.cds.dash || 0)) {
+      if (p.dashBuf && state.t - p.dashBuf < 0.35 && state.t >= (p.cds.dash || 0)) {
+        p.dashBuf = 0;
         p.cds.dash = state.t + 1.5;
         doDash(p, p.input.mx || p.face, p.input.my || 0, 240, 0.15);
         p.invulnUntil = state.t + 0.13;
+        p.dodgeAt = state.t; p.dodgeUsed = false;   // 完美闪避判定用
         pushFx(state, { type: 'dash', x: p.x, y: p.y, owner: p.id });
       }
       // 技能（带缓冲：条件满足就补发）
@@ -447,6 +756,7 @@ export function tick(state) {
   updateProjectiles(state);
   updateZones(state);
   if (state.mode === 'moba') updateMoba(state);
+  if (state.mode === 'arena') updateObjective(state);
 
   // 僵持时伤害逐渐升高
   state.ramp = Math.min(2.6, 1 + Math.max(0, (state.t - 45) / 35) * 0.38);
@@ -467,7 +777,7 @@ export function tick(state) {
       finish(state, state.score[0] === state.score[1] ? null : (state.score[0] > state.score[1] ? 'team0' : 'team1'));
     }
   }
-  return state.events;
+  return flushEvents(state);
 }
 
 function finish(state, winner) {
@@ -479,7 +789,7 @@ function respawn(state, p) {
   p.dead = false; p.hp = p.maxHp; p.energy = p.char.maxEnergy * 0.5;
   p.shield = 0; p.cc = null; p.cds = {}; p.buffs = {};
   p.x = p.team === 0 ? (state.mode === 'moba' ? 260 : 220) : state.world.w - (state.mode === 'moba' ? 260 : 220);
-  p.y = state.world.h / 2 + (Math.random() - 0.5) * 160;
+  p.y = state.world.h / 2 + (state.rng() - 0.5) * 160;
   pushFx(state, { type: 'spawn', x: p.x, y: p.y, owner: p.id });
 }
 
@@ -488,6 +798,29 @@ function buffMul(p, key) {
   const b = p && p.buffs && p.buffs[key];
   return b && b.mul ? b.mul : 1;
 }
+
+// 有效减伤率：防御增益乘在「还没被减免的伤害」上，而不是乘在减免比例上。
+// 否则小防御角色开金刚不坏几乎没收益（def 5 → 仅多减 9%）；现在 def×1.5 ≈ 再减 33%。
+// 上限夹到 0.75，避免防御叠满后接近无敌（外层还会再按 0.55 封顶）。
+const DEF_CAP = 0.75;
+function effectiveDef(unit, defBuff) {
+  const base = Math.max(0, unit.char.def);
+  if (!defBuff || defBuff <= 1) return base;
+  return Math.min(DEF_CAP, 1 - (1 - Math.min(0.9, base)) / defBuff);
+}
+
+// ---- 影斗模式的连招奖励 ----
+// 连招奖励 / 完美闪避只在这些模式生效，想扩到其它模式改这个集合就行（arena 已放开）
+const MELEE_REWARD_MODES = { fight: true, arena: true };
+const LIGHT_CHAIN_WINDOW = 1.0;      // 两次轻击间隔 1 秒内算同一连段
+const LIGHT_HEAVY_BONUS = 0.35;      // 三连击内「轻-轻-重」：重击额外 +35% 伤害
+const PERFECT_DODGE_WINDOW = 0.12;   // 挨打前 0.12 秒内闪避 = 完美闪避
+const BULLET_TIME = 0.9;             // 完美闪避后的子弹时间持续秒数
+// 完美闪避的内部冷却：2v2 里被两个人一起打时，0.12 秒窗口会连续触发，子弹时间会刷成"常驻"
+// 这条 CD 让「子弹时间」最多每 1.2 秒一次；闪避冷却也只砍到剩 0.5 秒（不归零），
+// 否则「完美闪避→冷却归零→马上再闪→再完美」会连成无限无敌帧
+const PERFECT_DODGE_CD = 1.2;
+const DASH_REFUND_LEFT = 0.5;
 
 // 手机上没有鼠标瞄准，判定要宽松：范围加大、扇形接近半圆
 const COMBO_STEPS = [
@@ -502,6 +835,7 @@ function unitsInRange(state, p, range) {
   return [
     ...state.minions.filter(m => !m.dead && m.team !== team),
     ...state.structures.filter(s => !s.dead && s.team !== team),
+    ...neutralUnits(state),
   ].filter(u => Math.hypot(u.x - p.x, u.y - p.y) <= range + (u.r || 16));
 }
 
@@ -530,7 +864,11 @@ function swingHits(state, p, { range, arc }, onHit) {
     onHit(e);
   }
   for (const u of unitsInRange(state, p, range)) {
-    if (u.kind) {
+    if (u.kind === 'monster') {
+      // 野怪血量厚，普攻对它按 1.8 倍结算，单人也能在几秒内清掉一个营地
+      damageUnit(state, p.team, p, u, p.char.atk * 1.8);
+      hit = true;
+    } else if (u.kind) {
       damageUnit(state, p.team, p, u, p.char.atk * 1.0);
       hit = true;
     } else {
@@ -545,6 +883,9 @@ function lightAttack(state, p) {
   const inChain = state.t < p.comboUntil;
   const step = inChain ? Math.min(p.combo, 2) : 0;
   const cfg = COMBO_STEPS[step];
+  // 连段计数：间隔太久就重新从 1 开始（重击会清零）
+  p.lightStreak = (inChain && state.t - (p.lastLightAt || -99) <= LIGHT_CHAIN_WINDOW) ? (p.lightStreak || 0) + 1 : 1;
+  p.lastLightAt = state.t;
   p.combo = step + 1 > 2 ? 0 : step + 1;
   p.comboUntil = state.t + cfg.cd + 0.28;
   p.lastAtk = state.t;
@@ -565,10 +906,20 @@ function heavyAttack(state, p) {
   p.lockUntil = state.t + 0.14;
   p.swingAnim = 0.3;
   pushFx(state, { type: 'swing', x: p.x, y: p.y, owner: p.id, face: p.face, step: 3, heavy: true });
+  // 三连击内「轻-轻-重」：重击额外伤害 + 更长硬直，鼓励贴脸打节奏
+  const chained = MELEE_REWARD_MODES[state.mode]
+    && (p.lightStreak || 0) >= 2
+    && state.t - (p.lastLightAt || -99) <= LIGHT_CHAIN_WINDOW;
+  const mul = 2.1 * (chained ? 1 + LIGHT_HEAVY_BONUS : 1);
+  if (chained) {
+    pushFx(state, { type: 'comboBonus', owner: p.id, x: p.x, y: p.y, mul: +mul.toFixed(2), text: '轻轻重·破防' });
+  }
+  p.lightStreak = 0;
   const hit = swingHits(state, p, { range: 190, arc: 3.4 }, (e) => {
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
-    applyDamage(state, p, e, p.char.atk * 2.1, {
-      type: 'heavy', knock: 520, stun: 0.42, dir: ang, guardBreak: true,
+    applyDamage(state, p, e, p.char.atk * mul, {
+      type: chained ? 'heavyCombo' : 'heavy', knock: chained ? 620 : 520,
+      stun: chained ? 0.55 : 0.42, dir: ang, guardBreak: true,
     });
   });
   if (!hit) pushFx(state, { type: 'whiff', x: p.x + p.face * 70, y: p.y, owner: p.id });
@@ -600,20 +951,22 @@ function useSkill(state, p, sk) {
     pushFx(state, { type: 'skillBlocked', owner: p.id, reason: 'energy', skill: sk.id });
     return;
   }
-  p.cds[sk.id] = sk.cd;
+  p.cds[sk.id] = skillCd(p, sk);
   p.energy -= sk.energy;
   if (p.stat) p.stat.casts++;
   pushFx(state, { type: 'cast', x: p.x, y: p.y, owner: p.id, skill: sk.id, color: sk.color || '#fff' });
 
+  const lv = skillLv(p, sk);
+  const pw = skillPower(p, sk);                 // 已把技能等级加成算进去的倍率
   const aim = aimPoint(state, p, sk);
   switch (sk.kind) {
     case 'projectile': {
       const dx = aim.x - p.x, dy = aim.y - p.y, len = Math.hypot(dx, dy) || 1;
       state.projectiles.push({
-        id: 'pr' + (state.t * 1000 | 0) + Math.random(), x: p.x, y: p.y,
+        id: 'pr' + (state.prSeq = (state.prSeq || 0) + 1), x: p.x, y: p.y,
         vx: dx / len * sk.speed, vy: dy / len * sk.speed,
         r: sk.radius || 14, owner: p.id, team: p.team,
-        power: sk.power, life: sk.range / sk.speed, color: sk.color || '#fff',
+        power: pw, life: sk.range / sk.speed, color: sk.color || '#fff',
         cc: sk.cc || null, pierce: !!sk.pierce, hit: [],
       });
       break;
@@ -628,24 +981,26 @@ function useSkill(state, p, sk) {
         const facing = p.face > 0 ? 0 : Math.PI;
         let diff = Math.abs(((ang - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
         if (diff > (sk.arc || 1.4) / 2) continue;
-        for (let i = 0; i < hits; i++) applyDamage(state, p, e, p.char.atk * sk.power, { type: 'skill', skill: sk.id });
+        for (let i = 0; i < hits; i++) applyDamage(state, p, e, p.char.atk * pw, { type: 'skill', skill: sk.id });
         if (sk.cc) applyCC(state, e, sk.cc);
       }
+      damageMonsters(state, p, p.x, p.y, sk.range || 90, p.char.atk * pw * hits * 1.5);
       pushFx(state, { type: 'slash', x: p.x + p.face * 50, y: p.y, owner: p.id, color: sk.color || '#fff' });
       break;
     }
     case 'aoe': {
       if (sk.selfCenter) {
         for (const e of enemies(state, p)) if (!e.dead && dist(p, e) <= sk.radius) {
-          applyDamage(state, p, e, p.char.atk * sk.power, { type: 'skill', skill: sk.id });
+          applyDamage(state, p, e, p.char.atk * pw, { type: 'skill', skill: sk.id });
           if (sk.cc) applyCC(state, e, sk.cc);
         }
-        if (sk.heal) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * sk.heal);
+        damageMonsters(state, p, p.x, p.y, sk.radius, p.char.atk * pw * 1.5);
+        if (sk.heal) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * sk.heal * (1 + SKILL_UPGRADE.healUp * lv));
         pushFx(state, { type: 'aoe', x: p.x, y: p.y, r: sk.radius, color: sk.color || '#fff', owner: p.id });
       } else {
         state.zones.push({
           x: aim.x, y: aim.y, r: sk.radius, owner: p.id, team: p.team,
-          power: sk.power, cc: sk.cc || null, at: state.t + (sk.delay || 0),
+          power: pw, cc: sk.cc || null, at: state.t + (sk.delay || 0),
           color: sk.color || '#fff', skill: sk.id, fired: false,
         });
         pushFx(state, { type: 'mark', x: aim.x, y: aim.y, r: sk.radius, color: sk.color || '#fff' });
@@ -655,11 +1010,12 @@ function useSkill(state, p, sk) {
     case 'dash': {
       const mx = aim.x - p.x, my = aim.y - p.y;
       doDash(p, mx, my, sk.distance || 220, 0.16);
-      if (sk.invuln) p.invulnUntil = state.t + sk.invuln;
+      if (sk.invuln) { p.invulnUntil = state.t + sk.invuln; p.dodgeAt = state.t; p.dodgeUsed = false; }
       if (sk.power) {
         for (const e of enemies(state, p)) if (!e.dead && dist(p, e) <= (sk.radius || 90)) {
-          applyDamage(state, p, e, p.char.atk * sk.power, { type: 'skill', skill: sk.id });
+          applyDamage(state, p, e, p.char.atk * pw, { type: 'skill', skill: sk.id });
         }
+        damageMonsters(state, p, p.x, p.y, sk.radius || 90, p.char.atk * pw * 1.5);
       }
       if (sk.buff) addBuff(p, sk.buff);
       break;
@@ -667,7 +1023,7 @@ function useSkill(state, p, sk) {
     case 'heal': {
       const targets = [p, ...allies(state, p)].filter(t => !t.dead && dist(p, t) <= (sk.radius || 200));
       for (const t of targets) {
-        const amt = t.maxHp * sk.heal * (t.char.healBonus || 1);
+        const amt = t.maxHp * sk.heal * (1 + SKILL_UPGRADE.healUp * lv) * (t.char.healBonus || 1);
         t.hp = Math.min(t.maxHp, t.hp + amt);
         if (p.stat) p.stat.heals += amt;
         pushFx(state, { type: 'heal', x: t.x, y: t.y, amount: Math.round(amt), owner: t.id });
@@ -675,7 +1031,7 @@ function useSkill(state, p, sk) {
       break;
     }
     case 'shield': {
-      p.shield = Math.max(p.shield, sk.shield);
+      p.shield = Math.max(p.shield, sk.shield * (1 + SKILL_UPGRADE.shieldUp * lv));
       p.shieldUntil = state.t + (sk.duration || 4);
       pushFx(state, { type: 'shield', x: p.x, y: p.y, owner: p.id });
       break;
@@ -693,7 +1049,7 @@ function useSkill(state, p, sk) {
         cands.sort((a, b) => dist(from, a) - dist(from, b));
         const tgt = cands[0];
         hitList.push(tgt);
-        applyDamage(state, p, tgt, p.char.atk * sk.power, { type: 'skill', skill: sk.id });
+        applyDamage(state, p, tgt, p.char.atk * pw, { type: 'skill', skill: sk.id });
         pushFx(state, { type: 'bolt', x: from.x, y: from.y, x2: tgt.x, y2: tgt.y, color: sk.color || '#ffe066' });
         from = tgt;
       }
@@ -726,7 +1082,16 @@ function applyCC(state, target, cc) {
 }
 
 function applyDamage(state, src, tgt, raw, meta = {}) {
-  if (tgt.dead || state.t < tgt.invulnUntil) return 0;
+  if (tgt.dead) return 0;
+  if (state.t < tgt.invulnUntil) {
+    // 挨打前 0.12 秒内按的闪避 = 完美闪避 → 子弹时间
+    if (MELEE_REWARD_MODES[state.mode] && !tgt.dodgeUsed && tgt.dodgeAt != null
+      && state.t >= (tgt.perfectCd || 0)
+      && state.t - tgt.dodgeAt <= PERFECT_DODGE_WINDOW) {
+      perfectDodge(state, tgt, src);
+    }
+    return 0;
+  }
   if (meta.knock) {
     const a = meta.dir ?? Math.atan2(tgt.y - src.y, tgt.x - src.x);
     tgt.kx += Math.cos(a) * meta.knock;
@@ -740,9 +1105,11 @@ function applyDamage(state, src, tgt, raw, meta = {}) {
     tgt.hitChainAt = state.t;
   }
   const crit = state.rng() < src.char.crit;
-  let dmg = raw * (crit ? src.char.critDmg : 1) * state.ramp * buffMul(src, 'atk');
-  const defMul = tgt.char.def * buffMul(tgt, 'def');
+  let dmg = raw * (crit ? src.char.critDmg : 1) * state.ramp * buffMul(src, 'atk') * teamMul(src, 'atk') * dropMul(src, 'atk');
+  const defMul = effectiveDef(tgt, buffMul(tgt, 'def'));
   dmg *= (1 - Math.min(0.55, defMul));
+  dmg *= teamMul(tgt, 'armor');                 // 打野「铁甲之赐」：全队受到的伤害降低
+  dmg *= dropMul(tgt, 'armor');                 // 野怪掉落「玄铁甲」：受到的伤害降低
   dmg = Math.max(1, dmg);
   // 铁壁符：受到的伤害减半
   if (tgt.dmgCut && state.t < (tgt.dmgCutUntil || 0)) dmg *= (1 - tgt.dmgCut);
@@ -761,6 +1128,23 @@ function applyDamage(state, src, tgt, raw, meta = {}) {
   tgt.recallAt = 0;
   if (tgt.hp <= 0) killPlayer(state, src, tgt);
   return dmg;
+}
+
+// 完美闪避的奖励：子弹时间——对手被拉慢、自己提速，闪避立刻转好并回能量
+function perfectDodge(state, tgt, src) {
+  tgt.dodgeUsed = true;
+  tgt.perfectDodges = (tgt.perfectDodges || 0) + 1;
+  tgt.perfectCd = state.t + PERFECT_DODGE_CD;
+  state.bullet = { owner: tgt.id, at: state.t, until: state.t + BULLET_TIME };
+  tgt.invulnUntil = Math.max(tgt.invulnUntil, state.t + 0.2);
+  tgt.cds.dash = Math.min(tgt.cds.dash || 0, state.t + DASH_REFUND_LEFT);   // 只砍到剩 0.5 秒
+  tgt.energy = Math.min(tgt.maxEnergy, tgt.energy + 14);
+  addBuff(tgt, { spd: 1.4, duration: BULLET_TIME });
+  if (src && src.cc !== undefined && !src.dead) {          // src 是玩家才有 cc 字段（野怪/塔不算）
+    applyCC(state, src, { type: 'slow', duration: BULLET_TIME });
+  }
+  pushFx(state, { type: 'perfectDodge', owner: tgt.id, x: tgt.x, y: tgt.y,
+    until: state.bullet.until, text: '完美闪避·子弹时间' });
 }
 
 const STREAK_NAME = ['', '', '双杀', '三杀', '四杀', '五杀', '超神'];
@@ -808,9 +1192,11 @@ function updateProjectiles(state) {
     if (!owner) { pr.dead = true; continue; }
     if (state.mode === 'moba') {
       for (const u of [...state.minions.filter(m => !m.dead && m.team !== owner.team),
-        ...state.structures.filter(s => !s.dead && s.team !== owner.team)]) {
+        ...state.structures.filter(s => !s.dead && s.team !== owner.team),
+        ...neutralUnits(state)]) {
         if (Math.hypot(pr.x - u.x, pr.y - u.y) < pr.r + (u.r || 16)) {
-          damageUnit(state, owner.team, owner, u, owner.char.atk * pr.power * 0.7);
+          const mul = u.kind === 'monster' ? 1.5 : 0.7;
+          damageUnit(state, owner.team, owner, u, owner.char.atk * pr.power * mul);
           if (!pr.pierce) pr.dead = true;
         }
       }
@@ -834,11 +1220,14 @@ function updateZones(state) {
     if (state.t >= z.at) {
       z.fired = true;
       const owner = state.players.find(p => p.id === z.owner);
-      if (owner) for (const e of enemies(state, owner)) {
-        if (!e.dead && dist(z, e) <= z.r + 20) {
-          applyDamage(state, owner, e, owner.char.atk * z.power, { skill: z.skill });
-          if (z.cc) applyCC(state, e, z.cc);
+      if (owner) {
+        for (const e of enemies(state, owner)) {
+          if (!e.dead && dist(z, e) <= z.r + 20) {
+            applyDamage(state, owner, e, owner.char.atk * z.power, { skill: z.skill });
+            if (z.cc) applyCC(state, e, z.cc);
+          }
         }
+        damageMonsters(state, owner, z.x, z.y, z.r, owner.char.atk * z.power * 1.5);
       }
       pushFx(state, { type: 'aoe', x: z.x, y: z.y, r: z.r, color: z.color, owner: z.owner });
     }
@@ -847,6 +1236,21 @@ function updateZones(state) {
 }
 
 function pushFx(state, ev) { state.events.push(ev); }
+
+// 购买类指令在 setInput 里执行、发生在两次 tick 之间，那时产生的事件会被下一帧
+// tick 开头的 `state.events = []` 清掉（客户端就看不到购买提示）。
+// 所以这类事件先入队，等这一帧 tick 收尾时再并入事件流，随快照发出去。
+function pushQueue(state, ev) {
+  if (!state.queue) state.queue = [];
+  state.queue.push(ev);
+}
+function flushEvents(state) {
+  if (state.queue && state.queue.length) {
+    for (const ev of state.queue) state.events.push(ev);
+    state.queue = [];
+  }
+  return state.events;
+}
 
 // ---------------- 卡牌模式（战国杀 1v1）----------------
 // 阶段：判定 → 摸牌 → 出牌 → 结束（弃牌）；牌名取战国典故
@@ -1436,6 +1840,231 @@ function cardTick(state) {
   }
 }
 
+
+// ---------------- 单人练习 / 补位机器人 AI ----------------
+// 纯函数：给定权威状态与某个玩家 id，产出这一帧该喂给 setInput 的输入。
+// 放 sim.js 是为了：客户端单人练习直接调用、服务端以后能给空位补机器人、测试不用浏览器。
+// 决策随机走 state.aiRng（独立随机流），不消耗战斗用的 state.rng。
+// 会用的机制：打野拿团队增益、抢旗鼓、金币消费（技能升级+属性强化）、影斗「轻-轻-重」连招与完美闪避。
+// atkGap / skillGap 是「出手间隔」而不是概率：光靠概率没用 —— AI 每帧都在按键，
+// 会被普攻 0.17s / 技能自身冷却卡住，三档难度打出来的出手数几乎一样（实测 346/360/318）。
+// 用间隔限量后，easy 的出招率真的低于 hard，DPS 差一倍左右，难度才是真的分级。
+export const BOT_DIFF = {
+  easy:   { react: 0.55, atkChance: 0.40, skillChance: 0.30, atkGap: 0.45, skillGap: 0.55, farmAt: 0.62, healAt: 0.26 },
+  normal: { react: 0.30, atkChance: 0.80, skillChance: 0.55, atkGap: 0.22, skillGap: 0.35, farmAt: 0.52, healAt: 0.36 },
+  hard:   { react: 0.16, atkChance: 0.96, skillChance: 0.80, atkGap: 0.15, skillGap: 0.22, farmAt: 0.45, healAt: 0.46 },
+};
+const BOT_BUY_GAP = 0.5;      // 两次消费之间的最小间隔，避免一帧把钱花光
+const BOT_OBJ_EDGE = 90;      // 旗鼓争夺时「圈边消耗」的站位（圈半径 + 这个值）
+// 出手距离：sim 的普攻判定是「射程 + 70 宽容」（轻击 150+70=220），
+// AI 之前按 150 出手，等于站在能打到的距离却不出手，白丢大量输出；取 190 留一点余量
+const BOT_MELEE_REACH = 190;
+
+const botMem = (p) => (p.ai || (p.ai = { planAt: 0, goal: null, spendAt: 0, atkAt: 0, skillAt: 0 }));
+
+// 最近的敌对玩家（arena 跳过队友）
+function botFoeNear(state, p, maxD = 420) {
+  let best = null, bd = maxD;
+  for (const o of state.players) {
+    if (o.dead || o.id === p.id) continue;
+    if (state.mode === 'arena' && o.team === p.team) continue;
+    const d = Math.hypot(o.x - p.x, o.y - p.y);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+function botNearestUnit(state, p, list) {
+  let best = null, bd = 1e9;
+  for (const u of list) {
+    if (u.dead || u.team === p.team) continue;
+    const d = Math.hypot(u.x - p.x, u.y - p.y);
+    if (d < bd) { bd = d; best = u; }
+  }
+  return best;
+}
+function botNearestMonster(state, p) {
+  if (!state.monsters) return null;
+  let best = null, bd = 1e9;
+  for (const m of state.monsters) {
+    if (m.dead) continue;
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
+
+// 花钱：主技能先升到 2 级，再买最便宜的属性强化。有钱就花，不攒。
+function botSpend(state, p) {
+  const mem = botMem(p);
+  if (state.t < mem.spendAt) return null;
+  const actives = p.char.skills.filter(s => s.type !== 'passive');
+  const main = actives[0];
+  if (main) {
+    const lv = skillLv(p, main);
+    if (lv < 2 && (p.gold || 0) >= SKILL_UPGRADE.cost[lv]) {
+      mem.spendAt = state.t + BOT_BUY_GAP;
+      botMem(p).lastSpend = { kind: 'skillup', id: main.id, at: state.t };
+      return { type: 'skillup', id: main.id };
+    }
+  }
+  const buyable = UPGRADES
+    .filter(u => (p.upgrades[u.id] || 0) < u.max && (p.gold || 0) >= u.cost)
+    .sort((a, b) => a.cost - b.cost);
+  if (buyable.length) {
+    mem.spendAt = state.t + BOT_BUY_GAP;
+    botMem(p).lastSpend = { kind: 'buy', id: buyable[0].id, at: state.t };
+    return { type: 'buy', id: buyable[0].id };
+  }
+  return null;
+}
+
+// 规划目标（每隔 react 秒重挑一次，中间帧沿用现目标）
+function botGoal(state, p, cfg) {
+  const hpRatio = p.hp / p.maxHp;
+  if (state.mode === 'moba') {
+    const own = state.structures.find(s => s.kind === 'core' && s.team === p.team && !s.dead);
+    const foe = botFoeNear(state, p, 430);
+    // 残血且离家远：回城读条补状态
+    if (own && hpRatio < cfg.healAt * 0.7 && Math.hypot(p.x - own.x, p.y - own.y) > 320) return { type: 'recall' };
+    if (foe) return { type: 'fight', u: foe };
+    // 血量健康、附近没敌人、还没团队增益：去清最近的那个营地
+    if (hpRatio > cfg.farmAt && !p.teamBuff) {
+      const m = botNearestMonster(state, p);
+      if (m) return { type: 'farm', u: m };
+    }
+    // 推线：优先小兵，其次敌方建筑
+    const minion = botNearestUnit(state, p, state.minions);
+    if (minion && Math.hypot(minion.x - p.x, minion.y - p.y) < 760) return { type: 'push', u: minion };
+    const tower = botNearestUnit(state, p, state.structures);
+    if (tower) return { type: 'push', u: tower };
+    return { type: 'idle' };
+  }
+  if (state.mode === 'arena') {
+    const o = state.objective;
+    const foe = botFoeNear(state, p, 520);
+    if (o && o.active) {
+      const myIn = o.inside[p.team], enIn = o.inside[1 - p.team];
+      // 对方人多：退到圈边消耗，不进圈送
+      if (enIn > myIn) return { type: 'kite', x: o.x, y: o.y, r: o.r + BOT_OBJ_EDGE, u: foe };
+      const foeInRing = foe && Math.hypot(foe.x - o.x, foe.y - o.y) <= o.r + 60;
+      const foeClose = foeInRing && Math.hypot(foe.x - p.x, foe.y - p.y) <= 200;
+      if (foeClose) return { type: 'fight', u: foe };
+      const d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (d > o.r - 40) return { type: 'enter', x: o.x, y: o.y, u: foeInRing ? foe : null };
+      // 已经站在圈里：守住圈心，别追着人跑出圈（否则进度永远攒不满）
+      return { type: 'hold', x: o.x, y: o.y, u: foeInRing ? foe : null };
+    }
+    return foe ? { type: 'fight', u: foe } : { type: 'idle' };
+  }
+  const foe = botFoeNear(state, p, 1e9);
+  return foe ? { type: 'fight', u: foe } : { type: 'idle' };
+}
+
+// 把目标翻译成本帧输入
+function botAct(state, p, goal, cfg, rng) {
+  if (!goal) return {};
+  if (goal.type === 'recall') return { recall: 1 };
+  const out = { mx: 0, my: 0 };
+  const u = goal.u;
+  const hpRatio = p.hp / p.maxHp;
+
+  // ---- 移动 ----
+  let tx = goal.x != null ? goal.x : (u ? u.x : null);
+  let ty = goal.y != null ? goal.y : (u ? u.y : null);
+  if (goal.type === 'kite') {
+    // 站在圈外一圈：从中心朝自己当前位置往外推 BOT_OBJ_EDGE
+    const dx = p.x - goal.x, dy = p.y - goal.y, len = Math.hypot(dx, dy) || 1;
+    tx = goal.x + (dx / len) * goal.r;
+    ty = goal.y + (dy / len) * goal.r;
+  }
+  if (tx != null) {
+    const dx = tx - p.x, dy = ty - p.y;
+    const dist = Math.hypot(dx, dy);
+    const stopAt = u ? (u.kind === 'monster' ? 60 : u.kind ? 90 : 66) : 30;
+    if (dist > stopAt) {
+      out.mx = Math.sign(dx);
+      out.my = Math.abs(dy) > 40 ? Math.sign(dy) : 0;
+    }
+  }
+
+  // ---- 攻击 / 连招（按难度的出手间隔限量，不是每帧乱按）----
+  // 被控期间的按键由 sim 层的输入缓冲接管（解控瞬间补发），AI 这边不用再自己补偿
+  const mem = botMem(p);
+  const d = u ? Math.hypot(u.x - p.x, u.y - p.y) : 1e9;
+  if (d < BOT_MELEE_REACH && state.t >= (mem.atkAt || 0)) {
+    if (MELEE_REWARD_MODES[state.mode]) {
+      // 会看自己的连段：轻击攒到 2 段且重击冷却好，就补一记重击吃「轻轻重」加成
+      const chained = (p.lightStreak || 0) >= 2 && state.t - (p.lastLightAt || -99) <= 0.9;
+      const heavyReady = state.t - (p.heavyCd || -99) > 0.62;
+      if (chained && heavyReady) { out.heavy = 1; mem.atkAt = state.t + 0.62; }
+      else if (rng() < cfg.atkChance) { out.atk = 1; mem.atkAt = state.t + cfg.atkGap; }
+    } else {
+      if (rng() < cfg.atkChance) { out.atk = 1; mem.atkAt = state.t + cfg.atkGap; }
+      if (rng() < 0.1) out.heavy = 1;
+    }
+  }
+
+  // ---- 技能 ----
+  const actives = p.char.skills.filter(s => s.type !== 'passive');
+  if (state.t >= (mem.skillAt || 0)) {
+    for (let i = 0; i < actives.length; i++) {
+      const sk = actives[i];
+      if ((p.cds[sk.id] || 0) > 0 || p.energy < sk.energy) continue;
+      const range = sk.range || (sk.kind === 'dash' ? 280 : 200);
+      if (d <= range + 60 && rng() < cfg.skillChance) { out.skills = [i]; mem.skillAt = state.t + cfg.skillGap; break; }
+    }
+  }
+
+  // ---- 闪避：残血撤退，或在对手下一刀到来前起手，去赌完美闪避 ----
+  // 「连段已攒满、重击就要出手」时不闪 —— 否则一直闪出去，连招永远打不出来
+  const midCombo = MELEE_REWARD_MODES[state.mode]
+    ? (p.lightStreak || 0) >= 2 && state.t - (p.lastLightAt || -99) <= 0.9 && state.t - (p.heavyCd || -99) > 0.62
+    : false;
+  const dashReady = state.t >= (p.cds.dash || 0);
+  const foeSwing = u && u.swingAnim > 0;
+  const sinceFoeHit = u && typeof u.lastAtk === 'number' ? state.t - u.lastAtk : 99;
+  // 预判闪避（要靠 sim 的输入缓冲配合）：刚挨完一刀就按下闪避，被控期间它会先排队，
+  // 解控那一帧立刻生效 —— 正好落在对手下一刀（约 0.17s 一轮）之前 0.07s 左右，
+  // 既进无敌帧、又落在完美窗口内。实测：按在解控之后才起手会晚 0.01~0.02s，永远擦边吃不到。
+  // 还要贴身：闪避一帧横移 53px，站太远会直接闪出对手攻击距离，那一刀都不会落下来。
+  const incoming = d < 130 && sinceFoeHit >= 0.02 && sinceFoeHit <= 0.12;
+  if (!midCombo && dashReady && u && d < 260
+    && (hpRatio < cfg.healAt * 0.75 || foeSwing || incoming) && rng() < 0.75) {
+    out.dash = 1;
+    const escaping = hpRatio < cfg.healAt * 0.75;      // 残血：往后撤，先保命
+    if (escaping) {
+      out.mx = Math.sign(p.x - u.x);
+      out.my = Math.sign(p.y - u.y);
+      if (!out.mx && !out.my) out.mx = -p.face;        // 正对面就朝背后闪
+    } else {
+      // 想赌完美闪避：横向绕圈闪，留在对手射程里，这样他下一刀会落进无敌帧/完美窗口。
+      // 如果往后闪会直接闪出射程 → 挨打事件根本不发生，永远吃不到完美闪避（实测 0/17）
+      out.mx = Math.sign(p.y - u.y);
+      out.my = Math.sign(u.x - p.x);
+    }
+  }
+  return out;
+}
+
+// 对外入口：AI 玩家这一帧的输入（卡牌模式不走这里）
+export function botInput(state, pid, opts = {}) {
+  const p = state.players.find(x => x.id === pid);
+  if (!p || p.dead || state.phase === 'over' || state.mode === 'card') return {};
+  const cfg = BOT_DIFF[opts.difficulty] || BOT_DIFF.normal;
+  const rng = state.aiRng || state.rng;
+  const mem = botMem(p);
+  // 消费指令是一帧的一次性动作，优先发出去
+  if (state.mode === 'moba') {
+    const spend = botSpend(state, p);
+    if (spend) return spend;
+  }
+  if (state.t >= mem.planAt) {
+    mem.planAt = state.t + cfg.react * (0.6 + rng() * 0.8);
+    mem.goal = botGoal(state, p, cfg);
+  }
+  return botAct(state, p, mem.goal, cfg, rng);
+}
+
 // ---------------- 快照 ----------------
 export function snapshot(state, viewerId = null) {
   if (state.mode === 'card') {
@@ -1471,9 +2100,18 @@ export function snapshot(state, viewerId = null) {
       hp: p.hp, maxHp: p.maxHp, energy: p.energy, maxEnergy: p.maxEnergy,
       shield: p.shield, dead: p.dead, cc: p.cc, respawnAt: p.respawnAt,
       kills: p.kills, deaths: p.deaths, cds: p.cds, element: p.char.element, stat: p.stat,
-      gold: Math.round(p.gold || 0), upgrades: p.upgrades || {}, streak: p.streak || 0,
+      gold: Math.round(p.gold || 0), upgrades: p.upgrades || {}, skillLv: p.skillLv || {}, streak: p.streak || 0,
+      skillCd: skillSheet(p, 'cd'), skillMul: skillSheet(p, 'mul'),
       items: p.items, itemCd: p.itemCd,
+      drops: (p.drops || []).map(d => ({ id: d.id, name: d.name, text: d.text, color: d.color, kind: d.kind })),
+      teamBuff: p.teamBuff ? {
+        kind: p.teamBuff.kind, mul: p.teamBuff.mul, name: p.teamBuff.name,
+        text: p.teamBuff.text, color: p.teamBuff.color, until: p.teamBuff.until,
+        left: Math.max(0, p.teamBuff.until - state.t),
+      } : null,
       combo: p.combo, swing: Math.max(0, p.swingAnim), heavyCd: Math.max(0, 0.85 - (state.t - p.heavyCd)), hurtT: p.hurtT || -9,
+      lightChain: p.lightStreak || 0, perfectDodges: p.perfectDodges || 0,
+      dodgeCd: Math.max(0, (p.cds.dash || 0) - state.t),
       stun: state.t < p.stunUntil || p.cc === 'stun',
       skills: p.char.skills.filter(s => s.type !== 'passive').map(s => s.id),
       avatar: p.avatar, sprite: p.sprite, invuln: state.t < p.invulnUntil,
@@ -1485,11 +2123,29 @@ export function snapshot(state, viewerId = null) {
     projectiles: state.projectiles.map(pr => ({ id: pr.id, x: pr.x, y: pr.y, r: pr.r, color: pr.color, owner: pr.owner })),
     lanes: state.lanes || null,
     bushes: state.bushes || null,
+    bullet: state.bullet && state.t < state.bullet.until ? {
+      owner: state.bullet.owner, until: state.bullet.until, left: state.bullet.until - state.t,
+    } : null,
+    objective: state.objective ? {
+      x: state.objective.x, y: state.objective.y, r: state.objective.r,
+      active: state.objective.active, owner: state.objective.owner,
+      cap: [state.objective.cap[0], state.objective.cap[1]],
+      inside: [state.objective.inside[0], state.objective.inside[1]],
+      capture: OBJECTIVE.captureTime, scoreEvery: OBJECTIVE.scoreEvery,
+      until: state.objective.until, nextAt: state.objective.nextAt,
+      left: state.objective.active ? Math.max(0, state.objective.until - state.t) : 0,
+      nextIn: state.objective.active ? 0 : Math.max(0, state.objective.nextAt - state.t),
+    } : null,
     structures: (state.structures || []).map(s => ({
       id: s.id, kind: s.kind, team: s.team, x: s.x, y: s.y, r: s.r, lane: s.lane,
       hp: s.hp, maxHp: s.maxHp, dead: s.dead,
     })),
     minions: (state.minions || []).map(m => ({ id: m.id, team: m.team, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, r: m.r })),
+    monsters: (state.monsters || []).map(m => ({
+      id: m.id, name: m.name, x: m.x, y: m.y, r: m.r, hp: m.hp, maxHp: m.maxHp,
+      dead: m.dead, respawnAt: m.respawnAt,
+      buff: m.camp?.buff ? { kind: m.camp.buff.kind, name: m.camp.buff.name, text: m.camp.buff.text, color: m.camp.buff.color } : null,
+    })),
     zones: state.zones.map(z => ({ x: z.x, y: z.y, r: z.r, color: z.color, at: z.at })),
     events: state.events,
   };

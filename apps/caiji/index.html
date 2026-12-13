@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#05070d">
 <title>菜鸡耻辱</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%230b1220%27/%3E%3Ccircle cx=%2716%27 cy=%2714%27 r=%277%27 fill=%27%234dffc3%27/%3E%3Crect x=%279%27 y=%2722%27 width=%2714%27 height=%274%27 rx=%272%27 fill=%27%2354d7ff%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=5.0">
+<link rel="stylesheet" href="css/style.css?v=5.2">
+  <link rel="stylesheet" href="css/hud3d.css?v=5.2">
 </head>
 <body>
 <svg style="display:none">
@@ -84,7 +85,7 @@
       <div class="step"><b>03</b><span>建房 → 朋友扫码进房 → 开打</span></div>
     </div>
     <a id="apk-link" class="apk-link"
-       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-5.0/caiji-5.0.apk">
+       href="https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-5.2/caiji-5.2.apk">
       下载 Android 版 · 125 KB · 离线也能玩
     </a>
   </section>
@@ -197,8 +198,16 @@
           </div>
           <div id="hud-skills" class="skills"></div>
           <div id="hud-items" class="items"></div>
-        <button id="btn-shop" class="shopbtn">强化</button>
         </div>
+        <div id="teambuffs" class="teambuffs"></div>
+        <div id="drops" class="drops"></div>
+        <div id="objbar" class="objbar">
+          <div class="ob-title">旗鼓争夺</div>
+          <div class="ob-track"><span class="ob-l"></span><span class="ob-r"></span></div>
+          <div class="ob-tip"></div>
+        </div>
+        <div id="chain" class="chain"><i></i><i></i><i></i></div>
+        <button id="btn-shop" class="shopbtn">强化</button>
         <div id="hud-dead" class="dead"></div>
       </div>
 
@@ -219,6 +228,7 @@
       <div id="sgs-fx" class="sgs-fx"></div>
       <div id="result"></div>
       <div id="streak" class="streak"></div>
+      <div id="bulletFx" class="bullet-fx"></div>
       <div class="kbd-hint">
         <span><b>WASD</b>移动</span><span><b>J</b>普攻</span><span><b>L</b>重击</span>
         <span><b>K</b>闪避</span><span><b>1-4</b>技能</span><span><b>5-7</b>道具</span>
@@ -309,6 +319,6 @@
 
   <div id="toast" class="toast"></div>
 </div>
-<script type="module" src="js/main.js?v=5.0"></script>
+<script type="module" src="js/main.js?v=5.2"></script>
 </body>
 </html>

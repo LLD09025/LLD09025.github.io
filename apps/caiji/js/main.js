@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.4';
+const VERSION = 'v7.5';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -1831,7 +1831,10 @@ function renderCard(snap) {
     else if (!myTurn) reason = '还没轮到你';
     else if (c.id === 'sha') reason = me.dist > me.range ? `距离不够（需要 ${me.dist}，武器范围 ${me.range}）` : '本回合【伐】已用完，装秦弩才能连出';
     else if (c.id === 'tao') reason = '体力已满';
-    return `<button class="sgs-card t-${c.type}${dis && !isResp ? ' dis' : ''}${isResp ? ' resp' : ''}${S.cardFirst ? ' deal' : ''}"
+    const isNew = !S.seenCards || !S.seenCards.has(c.uid);
+    if (!S.seenCards) S.seenCards = new Set();
+    S.seenCards.add(c.uid);
+    return `<button class="sgs-card card3d t-${c.type}${isNew ? ' drawn' : ''}${dis && !isResp ? ' dis' : ''}${isResp ? ' resp' : ''}${S.cardFirst ? ' deal' : ''}"
       data-i="${i}" data-reason="${reason}" style="--d:${i * 0.07}s;background-image:url(art/cards/${c.id}.jpg)">
       <span class="sc-corner ${c.color}">${c.color === 'red' ? '♥' : '♠'}</span>
       <span class="sc-name">${c.name}</span>
@@ -1880,7 +1883,7 @@ function renderCard(snap) {
         ${me.cardItems.ward ? `<button class="sgs-item ${myTurn ? '' : 'dis'}" data-item="ward"
           style="--c:#ffd166"><b>护</b><small>护甲</small></button>` : ''}
       </div>` : ''}
-      <div class="sgs-hand">${handCards}</div>
+      <div class="sgs-hand">${(() => { bindHandTilt(); return handCards; })()}</div>
       <div class="card-actions">
         ${reacting ? `<button id="card-pass">不出</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
       </div>
@@ -1933,6 +1936,13 @@ function cardFxFromEvents(snap) {
     } else if (ev.type === 'hit') {
       sfx.hit(ev.crit);
       const row = document.querySelector('.sgs-row.' + (ev.target === myId() ? 'mine' : 'foe'));
+      if (row) {
+        row.classList.remove('hit');
+        void row.offsetWidth;                 // 强制重排，让动画能重复触发
+        row.classList.add('hit');
+        setTimeout(() => row.classList.remove('hit'), 380);
+        if (ev.target === myId()) haptic('hit');
+      }
       if (row) { row.classList.add('shake'); setTimeout(() => row.classList.remove('shake'), 320); }
       floatNumber(ev.amount, ev.target === myId() ? 'mine' : 'foe', ev.crit);
     } else if (ev.type === 'die') {
@@ -1947,23 +1957,89 @@ function cardFxFromEvents(snap) {
     } else if (ev.type === 'item' && ev.text) {
       toast(ev.text); sfx.item();
     } else if (ev.type === 'judge') {
+      showJudgeCard(ev);
       showJudge(ev);
       sfx.deal();
     }
   }
 }
 
+const ATK_CARDS = new Set(['sha', 'juedou', 'nanman', 'wanjian', 'shenniu', 'shuanggou', 'maling', 'xiayu']);
+
+// 判定翻牌：从背面翻到正面
+function showJudgeCard(ev) {
+  const layer = $('#sgs-fx');
+  if (!layer) return;
+  const el = document.createElement('div');
+  el.className = 'played-card sgs-judge-fx';
+  el.style.left = '50%';
+  el.style.top = '50%';
+  el.style.backgroundImage = ev.card ? `url(art/cards/${ev.card}.jpg)` : 'none';
+  el.style.background = ev.card ? '' : 'linear-gradient(160deg,#2a1a10,#120a06)';
+  el.innerHTML = `<span class="pc-name">判定${ev.red ? ' · 红' : ' · 黑'}</span>`;
+  el.style.setProperty('--fx', '0px');
+  el.style.setProperty('--fy', '-30px');
+  layer.appendChild(el);
+  sfx.crit?.();
+  setTimeout(() => el.remove(), 900);
+}
+
+// 手牌 3D 倾斜（指针跟随）
+let tiltBound = false;
+function bindHandTilt() {
+  if (tiltBound) return;
+  tiltBound = true;
+  const layer = $('#sgs-fx')?.parentElement || document;
+  layer.addEventListener('pointermove', (e) => {
+    const cards = $$('.sgs-hand .card3d');
+    for (const c of cards) {
+      const r = c.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const dx = (e.clientX - cx) / (r.width * 2.2);
+      const dy = (e.clientY - cy) / (r.height * 2.2);
+      const near = Math.abs(e.clientX - cx) < r.width * 1.4 && Math.abs(e.clientY - cy) < r.height * 1.6;
+      if (near) {
+        c.classList.add('tilting');
+        c.style.transform = `perspective(600px) rotateY(${(dx * 22).toFixed(1)}deg) rotateX(${(-dy * 20).toFixed(1)}deg) translateY(-10px) scale(1.06)`;
+      } else if (c.classList.contains('tilting')) {
+        c.classList.remove('tilting');
+        c.style.transform = '';
+      }
+    }
+  }, { passive: true });
+}
+
 function showPlayedCard(card, mine) {
   const layer = $('#sgs-fx');
   if (!layer || !card) return;
   const el = document.createElement('div');
-  el.className = `played-card t-${card.type} ${mine ? 'mine' : 'foe'}`;
+  const atk = ATK_CARDS.has(card.id);
+  el.className = `played-card t-${card.type} ${mine ? 'mine' : 'foe'}${atk ? ' atk' : ''}`;
   el.style.backgroundImage = `url(art/cards/${card.id}.jpg)`;
   el.innerHTML = `<span class="pc-corner ${card.color}">${card.color === 'red' ? '♥' : '♠'}</span><span class="pc-name">${card.name}</span>`;
   el.style.left = '50%';
-  el.style.top = mine ? '44%' : '22%';
+  el.style.top = mine ? '44%' : '30%';
+
+  // 起点 = 我的手牌里那张牌的真实位置（打出时它已经从手牌消失，所以用最后一格估算）
+  const layerR = layer.getBoundingClientRect();
+  const handEl = mine ? $('.sgs-hand .card3d:last-child') : null;
+  let fx = 0, fy = mine ? 240 : -240;
+  if (handEl) {
+    const hr = handEl.getBoundingClientRect();
+    fx = (hr.left + hr.width / 2) - (layerR.left + layerR.width / 2);
+    fy = (hr.top + hr.height / 2) - (layerR.top + layerR.height / 2);
+  }
+  el.style.setProperty('--fx', fx.toFixed(0) + 'px');
+  el.style.setProperty('--fy', fy.toFixed(0) + 'px');
+  el.style.setProperty('--rz', ((mine ? -1 : 1) * (4 + (card.id.length % 5))) + 'deg');
+  // 攻击牌朝对方前冲
+  el.style.setProperty('--lx', mine ? '0px' : '0px');
+  el.style.setProperty('--ly', mine ? '-54px' : '54px');
+  el.style.setProperty('--ox', ((Math.random() - 0.5) * 30).toFixed(0) + 'px');
+  el.style.setProperty('--oy', mine ? '-46px' : '46px');
   layer.appendChild(el);
-  setTimeout(() => el.remove(), 1100);
+  if (atk) haptic('hit');
+  setTimeout(() => el.remove(), 1250);
 }
 
 function showJudge(ev) {

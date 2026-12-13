@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.5';
+const VERSION = 'v7.6';
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -978,7 +978,7 @@ function heroTileHTML(hero, selected, mine) {
   }
   const st = STATES[hero.state] || { color: '#8fa0c0' };
   return `<button class="sel-tile has-img ${selected ? 'sel' : ''}" data-h="${hero.id}" style="--c:${st.color}">
-    <img class="st-img" src="art/heroes/${hero.id}.jpg" alt="">
+    <img class="st-img" src="art/heroes/${hero.id}-face.jpg" alt="">
     <span class="st-body">
       <span class="st-top"><i>${hero.state}</i><em>${hero.title}</em></span>
       <b>${hero.name}</b>
@@ -1007,12 +1007,12 @@ function renderSelect() {
   const meHero = SEL.me?.kind === 'hero' ? HEROES.find(h => h.id === SEL.me.id) : null;
   $('#sel-me').innerHTML = meHero
     ? `<div class="sel-card has-img" style="--c:${STATES[meHero.state]?.color || '#8fa0c0'}">
-        <img class="sc-img" src="art/heroes/${meHero.id}.jpg" alt="">
+        <img class="sc-img" src="art/heroes/${meHero.id}-face.jpg" alt="">
         <span class="st-body"><b>${meHero.name}</b><small>${meHero.title} · ${meHero.desc}</small></span></div>`
     : `<div class="sel-card mine"><b>${S.char?.name || '你的照片角色'}</b><small>照片立牌 · ${(S.char?.skills || []).filter(x => x.type !== 'passive').length} 主动 · ${(S.char?.skills || []).filter(x => x.type === 'passive').length} 锁定技</small></div>`;
   const f = SEL.foe;
   $('#sel-foe').innerHTML = `<div class="sel-card has-img" style="--c:${STATES[f.state]?.color || '#8fa0c0'}">
-    <img class="sc-img" src="art/heroes/${f.id}.jpg" alt="">
+    <img class="sc-img" src="art/heroes/${f.id}-face.jpg" alt="">
     <span class="st-body"><b>${f.name}</b><small>${f.title} · ${f.desc}</small></span></div>`;
 }
 
@@ -1040,7 +1040,7 @@ function preloadHeroArt() {
     if (HERO_ART.has(h.id)) continue;
     HERO_ART.add(h.id);
     const im = new Image();
-    im.src = `art/heroes/${h.id}.jpg`;
+    im.src = `art/heroes/${h.id}-face.jpg`;
   }
 }
 
@@ -1753,7 +1753,7 @@ function judgeRow(p) {
 }
 
 function portraitHTML(p, mine) {
-  if (p.heroId) return `<img class="sgs-avatar" src="art/heroes/${p.heroId}.jpg" alt="">`;
+  if (p.heroId) return `<img class="sgs-avatar" src="art/heroes/${p.heroId}-face.jpg" alt="">`;
   if (p.avatar) return `<img class="sgs-avatar" src="${p.avatar}" alt="">`;
   const st = STATES[p.state] || { color: '#8fa0c0' };
   return `<div class="sgs-tile" style="--c:${st.color}"><span>${(p.name || '将')[0]}</span></div>`;

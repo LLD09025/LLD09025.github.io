@@ -157,6 +157,8 @@ body.pointer .cur.hot{width:4px;height:4px}
 .me-txt b{font-size:15px;font-weight:600;letter-spacing:.01em;display:flex;align-items:center;gap:7px}
 .me-txt .tag{font-size:9.5px;font-weight:500;letter-spacing:.1em;color:var(--faint);
   border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;background:rgba(255,255,255,.04)}
+.me-sub #status::after{content:"|";margin-left:1px;opacity:.5;animation:caret 1.1s steps(1) infinite}
+@keyframes caret{0%,50%{opacity:.5}51%,100%{opacity:0}}
 .me-sub{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);margin-top:4px}
 .live{width:6px;height:6px;border-radius:50%;background:var(--cyan);flex:none;
   box-shadow:0 0 0 3px rgba(79,209,197,.16);animation:pulse 2.8s var(--ease) infinite}
@@ -2233,11 +2235,20 @@ const STATUS_WORDS = ['正在偷懒', '假装在写代码', '给自己找 bug', 
 const statusEl = document.getElementById('status');
 if (statusEl) {
   let si = 0;
-  setInterval(() => {
+  // 打字机：一个字一个字打出来，再停一会儿，删掉换下一句
+  function typeNext() {
     si = (si + 1) % STATUS_WORDS.length;
-    statusEl.style.opacity = '0';
-    setTimeout(() => { statusEl.textContent = STATUS_WORDS[si]; statusEl.style.opacity = '1'; }, 260);
-  }, 3600);
+    var full = STATUS_WORDS[si], i = 0;
+    statusEl.textContent = '';
+    var t = setInterval(function () {
+      statusEl.textContent = full.slice(0, ++i);
+      if (i >= full.length) {
+        clearInterval(t);
+        setTimeout(typeNext, 2600);
+      }
+    }, 90);
+  }
+  setTimeout(typeNext, 2600);
 }
 
 /* ---------- 彩蛋：点头像（实现搬到了 assets/fun/egg.js，这里只留个索引） ---------- */
@@ -3347,6 +3358,63 @@ if ('serviceWorker' in navigator) {
     console.log('%c想看看怎么做的？→ https://github.com/LLD09025/LLD09025.github.io', 'color:#8b7cff;font:12px/1.6 sans-serif');
     console.log('%c偷偷告诉你：按 ↑↑↓↓←→←→BA 会下雨。', 'color:#ffb56b;font:12px/1.6 sans-serif');
   } catch (e) {}
+})();
+</script>
+
+<!-- 再来几个没用的 -->
+<style>
+/* 头像翻转 */
+.brand-ava{transition:transform .5s var(--ease-out)}
+.brand:hover .brand-ava{transform:rotateY(180deg) scale(1.06);filter:hue-rotate(40deg)}
+/* 复制提示 */
+.copied-toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,12px);z-index:210;
+  padding:9px 16px;border-radius:999px;font-size:12.5px;color:#f2f2f7;
+  background:rgba(24,24,32,.96);border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 14px 40px -18px rgba(0,0,0,.9);opacity:0;pointer-events:none;
+  transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.copied-toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<script>
+(function () {
+  /* 1) 离开页面时改标题，回来恢复 */
+  var title0 = document.title;
+  document.addEventListener('visibilitychange', function () {
+    document.title = document.hidden ? '别走啊，代码还没跑完…' : title0;
+  });
+
+  /* 2) 复制任何东西都弹一句 */
+  // 复用站点本来就有的 #toast（不然会同时冒出两个提示）
+  var fallback = null, tTimer = null;
+  function say(text) {
+    var el = document.getElementById('toast');
+    if (el) {
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(tTimer);
+      tTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+      return;
+    }
+    if (!fallback) {
+      fallback = document.createElement('div');
+      fallback.className = 'copied-toast';
+      document.body.appendChild(fallback);
+    }
+    fallback.textContent = text;
+    requestAnimationFrame(function () { fallback.classList.add('on'); });
+    clearTimeout(tTimer);
+    tTimer = setTimeout(function () { fallback.classList.remove('on'); }, 1800);
+  }
+  document.addEventListener('copy', function () {
+    var sel = String(window.getSelection() || '').slice(0, 20);
+    say(sel ? '已复制：' + sel + (sel.length >= 20 ? '…' : '') : '已复制');
+  });
+
+  /* 3) 键盘按 ? 出快捷键速查 */
+  addEventListener('keydown', function (e) {
+    if (e.key === '?' && !/input|textarea/i.test(e.target.tagName)) {
+      say('⌘K 命令面板 · ↑↑↓↓←→←→BA 下雨');
+    }
+  });
 })();
 </script>
 </body>

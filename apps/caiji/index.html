@@ -320,5 +320,26 @@
   <div id="toast" class="toast"></div>
 </div>
 <script type="module" src="js/main.js?v=7.5"></script>
+
+<style>
+.qs{margin:34px auto 0;max-width:780px;padding:0 4px}
+.qs h2{font-size:15px;margin:0 0 14px;color:inherit;opacity:.85}
+.qs ol{list-style:none;counter-reset:qs;margin:0;padding:0;display:grid;gap:10px}
+.qs li{counter-increment:qs;position:relative;padding:13px 15px 13px 46px;border-radius:12px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);font-size:13.5px;line-height:1.7}
+.qs li::before{content:counter(qs);position:absolute;left:14px;top:12px;width:21px;height:21px;
+  border-radius:50%;background:rgba(139,124,255,.18);color:#8b7cff;font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:center}
+@media(prefers-color-scheme:light){.qs li{background:rgba(0,0,0,.03);border-color:rgba(0,0,0,.08)}}
+</style>
+  <section class="qs" aria-label="30 秒上手">
+    <h2>菜鸡耻辱 · 30 秒上手</h2>
+    <ol>
+      <li>打开网页就能玩，键盘 WASD / 手机左摇杆移动</li>
+      <li>右下四个键：攻击、重击、冲刺、召回</li>
+      <li>玩腻格斗可以切「战国杀」卡牌，把你朋友的照片做成武将</li>
+    </ol>
+  </section>
+
 </body>
 </html>

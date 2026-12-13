@@ -316,6 +316,27 @@
     <span><a href="../index.html">作品列表</a> · <a href="../legal.html#disclaimer">免责声明</a> · <a href="mailto:3900178448@qq.com">反馈</a></span>
         <span class="legal-links">© 2026 爱偷懒的端 · <a href="../privacy.html">隐私政策</a> · <a href="../terms.html">服务条款</a> · <a href="../disclaimer.html">免责声明</a></span>
     </footer>
+
+<style>
+.qs{margin:34px auto 0;max-width:780px;padding:0 4px}
+.qs h2{font-size:15px;margin:0 0 14px;color:inherit;opacity:.85}
+.qs ol{list-style:none;counter-reset:qs;margin:0;padding:0;display:grid;gap:10px}
+.qs li{counter-increment:qs;position:relative;padding:13px 15px 13px 46px;border-radius:12px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);font-size:13.5px;line-height:1.7}
+.qs li::before{content:counter(qs);position:absolute;left:14px;top:12px;width:21px;height:21px;
+  border-radius:50%;background:rgba(139,124,255,.18);color:#8b7cff;font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:center}
+@media(prefers-color-scheme:light){.qs li{background:rgba(0,0,0,.03);border-color:rgba(0,0,0,.08)}}
+</style>
+  <section class="qs" aria-label="30 秒上手">
+    <h2>墨匣 · 30 秒上手</h2>
+    <ol>
+      <li>装好打开，点右上角「+」导入 txt 或 epub</li>
+      <li>在书架上点开就能读，设置里能调字号、行距、翻页方式</li>
+      <li>底部「朗读」可以逐句念、念到哪句亮哪句，整章能连播</li>
+    </ol>
+  </section>
+
 </main>
 
 <script>document.getElementById('year').textContent = new Date().getFullYear();</script>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>该用哪个？一目了然的对比 · 爱偷懒的端</title>
+<meta name="description" content="墨匣、图匣、句匣、菜鸡耻辱、夏洛克、小鱼、狗头军师……按用途、平台、大小、是否离线对比，30 秒选对。" />
+<link rel="canonical" href="https://lld09025.github.io/choose.html" />
+<link rel="icon" href="assets/avatar.jpg" />
+<style>
+:root{--bg:#08080b;--ink:#f4f4f7;--muted:rgba(244,244,247,.6);--faint:rgba(244,244,247,.36);
+  --line:rgba(255,255,255,.1);--violet:#8b7cff;--cyan:#4fd1c5;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.75;
+  padding:clamp(20px,5vw,48px) clamp(16px,4vw,32px) 80px}
+a{color:var(--cyan);text-decoration:none}
+h1{font-size:clamp(22px,4vw,30px);margin:0 0 8px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:14px;margin:0 0 28px}
+.wrap{max-width:900px;margin:0 auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:32px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;letter-spacing:.08em;color:var(--faint);font-weight:600;text-transform:none}
+td:first-child{font-weight:600;white-space:nowrap}
+td a{display:inline-block}
+.yes{color:var(--cyan)}
+.no{color:var(--faint)}
+h2{font-size:16px;margin:34px 0 12px;color:var(--ink)}
+.first{border:1px solid rgba(139,124,255,.35);background:rgba(139,124,255,.07);
+  border-radius:14px;padding:18px 18px 10px;margin-bottom:32px}
+.first b{color:var(--violet)}
+.back{display:inline-block;margin-top:8px;font-size:13px;color:var(--muted)}
+@media(max-width:640px){
+  table{font-size:12.5px}
+  th,td{padding:9px 6px}
+  thead{display:none}
+  tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}
+  td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0}
+  td::before{content:attr(data-k);color:var(--faint);font-size:11.5px;flex:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>该用哪个？</h1>
+  <p class="sub">按「你想干什么」选，不用看参数。全部免费、无广告、无账号。</p>
+
+  <div class="first">
+    <p><b>第一次来，只装一个：</b>手机装 <a href="apps/moxia.html">墨匣</a>（看书），电脑开 <a href="apps/shottext/index.html">截图改字器</a>（改图），这俩最常用。</p>
+  </div>
+
+  <h2>看书 / 阅读</h2>
+  <table>
+    <thead><tr><th>作品</th><th>干什么</th><th>平台</th><th>离线</th><th>适合谁</th></tr></thead>
+    <tbody>
+      <tr><td data-k="作品"><a href="apps/moxia.html">墨匣</a></td><td data-k="干什么">本地阅读器，txt / epub 全能读</td><td data-k="平台">安卓 · 网页</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">想安静看书的</td></tr>
+      <tr><td data-k="作品"><a href="novels.html">阅读架</a></td><td data-k="干什么">我自己写的原创小说</td><td data-k="平台">网页</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">想看点闲的</td></tr>
+    </tbody>
+  </table>
+
+  <h2>处理图片</h2>
+  <table>
+    <thead><tr><th>作品</th><th>干什么</th><th>平台</th><th>离线</th><th>适合谁</th></tr></thead>
+    <tbody>
+      <tr><td data-k="作品"><a href="picbox/">图匣</a></td><td data-k="干什么">证件照换底色、HEIC 转 JPG、批量压缩</td><td data-k="平台">网页 · 安卓</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">要交材料的</td></tr>
+      <tr><td data-k="作品"><a href="apps/shottext/index.html">截图改字器</a></td><td data-k="干什么">点一下图里的字，原地改掉</td><td data-k="平台">网页 · 安卓</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">做梗图 / 改价目表</td></tr>
+    </tbody>
+  </table>
+
+  <h2>摸鱼 / 娱乐</h2>
+  <table>
+    <thead><tr><th>作品</th><th>干什么</th><th>平台</th><th>离线</th><th>适合谁</th></tr></thead>
+    <tbody>
+      <tr><td data-k="作品"><a href="apps/caiji/">菜鸡耻辱</a></td><td data-k="干什么">战国格斗 + 战国杀卡牌</td><td data-k="平台">网页</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">想打两把的</td></tr>
+      <tr><td data-k="作品"><a href="apps/xiaoyu.html">小鱼</a></td><td data-k="干什么">桌面宠物，会在屏幕边上晃</td><td data-k="平台">安卓 · Windows</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">桌面太冷清的</td></tr>
+      <tr><td data-k="作品"><a href="apps/wenan.html">句匣</a></td><td data-k="干什么">137 句句子库，还能下小模型现编</td><td data-k="平台">网页</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">写文案的</td></tr>
+    </tbody>
+  </table>
+
+  <h2>工具 / 效率</h2>
+  <table>
+    <thead><tr><th>作品</th><th>干什么</th><th>平台</th><th>离线</th><th>适合谁</th></tr></thead>
+    <tbody>
+      <tr><td data-k="作品"><a href="apps/sherlock.html">夏洛克</a></td><td data-k="干什么">查某个用户名在 481 个网站注册过没</td><td data-k="平台">安卓 · Windows</td><td data-k="离线" class="no">要联网</td><td data-k="适合谁">查自己信息暴露的</td></tr>
+      <tr><td data-k="作品"><a href="apps/goutoujunshi.html">狗头军师</a></td><td data-k="干什么">先接情绪再给一句话的恋爱军师</td><td data-k="平台">网页 · Windows</td><td data-k="离线" class="no">要 Key</td><td data-k="适合谁">聊天卡壳的</td></tr>
+      <tr><td data-k="作品"><a href="apps/moyu-timer.html">摸鱼计时器</a></td><td data-k="干什么">点开始、走开、回来</td><td data-k="平台">网页</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">计时摸鱼的</td></tr>
+      <tr><td data-k="作品"><a href="apps/word-count.html">码字统计</a></td><td data-k="干什么">字数、中英占比、朗读时长</td><td data-k="平台">网页</td><td data-k="离线" class="yes">能</td><td data-k="适合谁">要凑字数的</td></tr>
+    </tbody>
+  </table>
+
+  <h2>都想要？</h2>
+  <p class="sub">首页有全部 14 个的完整列表，可以按平台筛选：<a href="index.html#apps">去首页看看 →</a></p>
+  <a class="back" href="index.html">← 回首页</a>
+</div>
+</body>
+</html>

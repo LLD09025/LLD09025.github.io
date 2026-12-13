@@ -110,6 +110,12 @@
       "count": 3
     },
     {
+      "name": "caiji-5.0.apk",
+      "tag": "apk-caiji-5.0",
+      "size": 1397986,
+      "count": 2
+    },
+    {
       "name": "caiji-4.2.apk",
       "tag": "apk-caiji-4.2",
       "size": 843447,
@@ -200,12 +206,6 @@
       "count": 2
     },
     {
-      "name": "caiji-2.7.apk",
-      "tag": "apk-caiji-2.7",
-      "size": 503757,
-      "count": 2
-    },
-    {
       "name": "dsh-0.31.0.apk",
       "tag": "apk-dsh-0.31.0",
       "size": 82082973,
@@ -242,5 +242,5 @@
       "count": 0
     }
   ],
-  "updated": "2026-12-12T19:38:03+00:00"
+  "updated": "2026-12-13T02:07:09+00:00"
 }

@@ -22,7 +22,7 @@ button:focus-visible,
   .desk-trigger {
     position: fixed;
     right: clamp(16px, 2.4vw, 34px);
-    bottom: clamp(16px, 2.4vw, 34px);
+    bottom: calc(clamp(16px, 2.4vw, 34px) + 52px);   /* 让开右下角的功德木鱼 */
     z-index: 60;
     display: inline-flex;
     align-items: center;

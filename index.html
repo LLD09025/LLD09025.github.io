@@ -2898,5 +2898,97 @@ if ('serviceWorker' in navigator) {
 }
 
 </script>
+<!-- 满 1 岁验证（有概率弹，图个乐） -->
+<div id="ageGate" aria-hidden="true" hidden>
+  <div class="ag-box" role="dialog" aria-modal="true" aria-labelledby="ag-title">
+    <div class="ag-logo">LLD<span>09025</span></div>
+    <h2 id="ag-title">本站内容仅限成年人观看</h2>
+    <p class="ag-sub">包含但不限于：凌晨三点的提交、写到一半的重构、<br>没写注释的函数、以及作者本人。</p>
+    <p class="ag-ask">你确认你已经满 <b>1</b> 岁了吗？</p>
+    <div class="ag-btns">
+      <button type="button" class="ag-yes" id="agYes">我已满 1 岁，进入</button>
+      <button type="button" class="ag-no" id="agNo">我还不满 1 岁</button>
+    </div>
+    <p class="ag-foot">点错了会怎样？不会怎样，反正你也看不懂代码。</p>
+  </div>
+</div>
+<style>
+#ageGate{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  padding:24px;background:radial-gradient(circle at 50% 30%,#1a1330,#07070a 70%);
+  opacity:0;transition:opacity .35s ease;font-family:inherit}
+#ageGate[hidden]{display:none}
+#ageGate.on{opacity:1}
+.ag-box{max-width:420px;width:100%;text-align:center;padding:30px 24px 22px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.14);background:rgba(18,18,26,.96);
+  box-shadow:0 30px 80px -30px rgba(0,0,0,.95)}
+.ag-logo{font-size:15px;font-weight:700;letter-spacing:.16em;color:#8b7cff;margin-bottom:14px}
+.ag-logo span{color:#4fd1c5}
+.ag-box h2{font-size:19px;line-height:1.4;margin:0 0 12px;color:#f2f2f7}
+.ag-sub{font-size:12.5px;line-height:1.7;color:#8b8b98;margin:0 0 18px}
+.ag-ask{font-size:15px;color:#f2f2f7;margin:0 0 20px}
+.ag-ask b{color:#ffbe5a;font-size:19px;padding:0 2px}
+.ag-btns{display:flex;flex-direction:column;gap:10px}
+.ag-btns button{font:inherit;font-size:14px;border-radius:12px;padding:13px 16px;cursor:pointer;
+  border:1px solid transparent;transition:transform .15s ease,background .2s ease}
+.ag-yes{background:#7c5cff;color:#fff}
+.ag-yes:hover{background:#8f72ff;transform:translateY(-1px)}
+.ag-no{background:rgba(255,255,255,.06);color:#8b8b98;border-color:rgba(255,255,255,.12)}
+.ag-no:hover{color:#f2f2f7;background:rgba(255,255,255,.1)}
+.ag-foot{margin:16px 0 0;font-size:11px;color:#4a4a58}
+.ag-baby{font-size:52px;line-height:1;margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){#ageGate,.ag-btns button{transition:none}}
+</style>
+<script>
+(function () {
+  // 有概率弹：约 30%，同一个浏览器 14 天内点过就不再弹
+  try {
+    var ok = localStorage.getItem('lld-age-ok');
+    if (ok && Date.now() - Number(ok) < 14 * 864e5) return;
+    if (sessionStorage.getItem('lld-age-rolled')) return;
+    sessionStorage.setItem('lld-age-rolled', '1');
+  } catch (e) { /* 隐私模式，照弹 */ }
+
+  if (Math.random() > 0.3) return;
+
+  var gate = document.getElementById('ageGate');
+  if (!gate) return;
+
+  function open() {
+    gate.hidden = false;
+    gate.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(function () { gate.classList.add('on'); });
+    document.documentElement.style.overflow = 'hidden';
+    var yes = document.getElementById('agYes');
+    if (yes) yes.focus();
+  }
+
+  function close() {
+    gate.classList.remove('on');
+    gate.setAttribute('aria-hidden', 'true');
+    document.documentElement.style.overflow = '';
+    setTimeout(function () { gate.hidden = true; }, 350);
+    try { localStorage.setItem('lld-age-ok', String(Date.now())); } catch (e) {}
+  }
+
+  document.getElementById('agYes').addEventListener('click', close);
+
+  document.getElementById('agNo').addEventListener('click', function () {
+    var box = gate.querySelector('.ag-box');
+    box.innerHTML =
+      '<div class="ag-baby">🍼</div>' +
+      '<h2>乖，你还小</h2>' +
+      '<p class="ag-sub">这里的东西等你长大再看。<br>现在应该去看汪汪队，或者去写作业。</p>' +
+      '<div class="ag-btns"><button type="button" class="ag-yes" id="agBack">我骗你的，我满 1 岁了</button></div>';
+    document.getElementById('agBack').addEventListener('click', close);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') close();
+  });
+
+  if (document.readyState === 'complete') setTimeout(open, 400);
+  else addEventListener('load', function () { setTimeout(open, 400); });
+})();
+</script>
 </body>
 </html>

@@ -3250,5 +3250,104 @@ if ('serviceWorker' in navigator) {
   });
 })();
 </script>
+
+<!-- 更多高级但没用的东西 -->
+<script>
+(function () {
+  var reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (reduce) return;
+
+  /* 1) 首屏滚动视差：往下滚，标题慢慢往上飘、副标题慢一点 */
+  var hero = document.querySelector('.hero-main');
+  if (hero) {
+    var ticking = false, lastY = -1;
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        var y = window.scrollY;
+        if (y < 900 && y !== lastY) {
+          lastY = y;
+          hero.style.transform = 'translate3d(0,' + (y * -0.08).toFixed(1) + 'px,0)';
+          hero.style.opacity = String(Math.max(0, 1 - y / 900));
+        }
+        ticking = false;
+      });
+    }
+    addEventListener('scroll', onScroll, { passive: true });
+  }
+
+  /* 2) 滚到底部撒一次彩纸（只撒一次） */
+  var footer = document.querySelector('footer');
+  var done = false;
+  if (footer && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting && !done) { done = true; confetti(); io.disconnect(); }
+      });
+    }, { threshold: .25 });
+    io.observe(footer);
+  }
+
+  function confetti() {
+    var cv = document.createElement('canvas');
+    cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:195';
+    document.body.appendChild(cv);
+    var ctx = cv.getContext('2d');
+    var dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var COLORS = ['#8b7cff', '#4fd1c5', '#ffb56b', '#ff8fa3', '#fff'];
+    var ps = [];
+    for (var i = 0; i < 80; i++) {
+      ps.push({
+        x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .5,
+        y: innerHeight * .62 + Math.random() * 40,
+        vx: (Math.random() - .5) * 9,
+        vy: -6 - Math.random() * 7,
+        w: 4 + Math.random() * 5,
+        h: 6 + Math.random() * 8,
+        rot: Math.random() * 6.28,
+        vr: (Math.random() - .5) * .3,
+        c: COLORS[(Math.random() * COLORS.length) | 0],
+        life: 1
+      });
+    }
+    var frames = 0;
+    (function tick() {
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      for (var i = 0; i < ps.length; i++) {
+        var p = ps[i];
+        p.x += p.vx; p.y += p.vy; p.vy += .28; p.vx *= .995; p.rot += p.vr;
+        p.life -= .012;
+        if (p.life <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (++frames < 180) requestAnimationFrame(tick);
+      else cv.remove();
+    })();
+  }
+
+  /* 3) 控制台再来一段（开发者才看得到） */
+  try {
+    var art = [
+      '  _   _   _   _     _   _   _  ',
+      ' / \\ / \\ / \\ / \\   / \\ / \\ / \\ ',
+      '( L | L | D | 0 ) ( 9 | 0 | 2 | 5 )',
+      ' \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ '
+    ].join('\n');
+    console.log('%c' + art, 'color:#4fd1c5;font:11px/1.1 monospace');
+    console.log('%c这个站是纯手写的：没有框架、没有后端、没有 Cookie。', 'color:#8b8b98;font:12px/1.6 sans-serif');
+    console.log('%c想看看怎么做的？→ https://github.com/LLD09025/LLD09025.github.io', 'color:#8b7cff;font:12px/1.6 sans-serif');
+    console.log('%c偷偷告诉你：按 ↑↑↓↓←→←→BA 会下雨。', 'color:#ffb56b;font:12px/1.6 sans-serif');
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

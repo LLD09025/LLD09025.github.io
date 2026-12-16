@@ -1,5 +1,5 @@
 {
-  "total": 116,
+  "total": 118,
   "assets": [
     {
       "name": "dsh-1.3.0.apk",
@@ -17,7 +17,7 @@
       "name": "caiji-5.2.apk",
       "tag": "apk-caiji-5.2",
       "size": 1422632,
-      "count": 6
+      "count": 7
     },
     {
       "name": "dsh-0.33.0.apk",
@@ -47,6 +47,12 @@
       "name": "caiji-7.7.apk",
       "tag": "apk-caiji-7.7",
       "size": 10070216,
+      "count": 3
+    },
+    {
+      "name": "caiji-5.0.apk",
+      "tag": "apk-caiji-5.0",
+      "size": 1397986,
       "count": 3
     },
     {
@@ -125,12 +131,6 @@
       "name": "caiji-7.1.apk",
       "tag": "apk-caiji-7.1",
       "size": 9784925,
-      "count": 2
-    },
-    {
-      "name": "caiji-5.0.apk",
-      "tag": "apk-caiji-5.0",
-      "size": 1397986,
       "count": 2
     },
     {
@@ -242,5 +242,5 @@
       "count": 0
     }
   ],
-  "updated": "2026-12-16T13:21:39+00:00"
+  "updated": "2026-12-16T19:03:21+00:00"
 }

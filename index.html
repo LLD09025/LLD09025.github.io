@@ -380,6 +380,8 @@ h3{font-size:18px;letter-spacing:-.01em;line-height:1.35}
   margin-top:20px;padding-top:16px;border-top:1px solid var(--line-soft)}
 .card .foot .meta{margin-right:auto}
 .dl-num{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.dl.ghost.web{border-color:rgba(139,124,246,.45);color:#b9a7ff;background:rgba(139,124,246,.1)}
+.dl.ghost.web:hover{background:rgba(139,124,246,.2);color:#d6ccff}
 .dl.ghost{background:transparent;border-color:var(--line-soft);color:var(--muted);font-weight:500}
 .dl.ghost:hover{background:rgba(255,255,255,.08);color:var(--ink);border-color:rgba(255,255,255,.2)}
 .meta{font-size:11.5px;color:var(--faint);font-family:var(--mono);letter-spacing:.02em}
@@ -1745,6 +1747,7 @@ window.LLD_LOW = (function () {
 const APPS = [
   {
     name: '声波工坊 AudioLab',
+    web: 'apps/audiolab/',
     dlKey: 'audiolab',
     version: 'v1.0',
     platforms: ['android', 'web'],
@@ -1760,6 +1763,7 @@ const APPS = [
   },
   {
     name: '截图改字器',
+    web: 'apps/shottext/',
     dlKey: 'shottext',
     version: 'v2.9',
     platforms: ['web', 'android'],
@@ -1791,6 +1795,7 @@ const APPS = [
   },
   {
     name: '菜鸡耻辱',
+    web: 'apps/caiji/',
     dlKey: 'caiji',
     version: 'v7.9',
     beta: true,
@@ -1801,7 +1806,6 @@ const APPS = [
     date: '2026-12-18',
     desc: '18 个战国武将（白起/廉颇/荆轲/孙膑…七雄势力）各有全身立绘，也可把朋友的全身照丢进去，自动抠图做成照片角色（带裁切界面）；整体青铜水墨古风，按照片气质推荐元素和技能。四种玩法：<b>《战国杀》卡牌（已完成）</b>——47 种牌面/109 张牌池、体力点、装备区、判定区、伐避药锦囊、伏兵区，全部战国典故，牌面每张一幅专属水墨插画，支持结算统计与关键牌复盘；<b>影斗 1v1 / 推塔 3v3 / 乱斗 2v2（测试版）</b>——三种实时 3D 模式，41 骨专业角色模型 + 76 个动作、野怪营地、技能升级、旗鼓争夺、连招破防、完美闪避。单人练习三档 AI，不联网也能玩。<br><b>测试版意见反馈：QQ 群 708488422</b>',
     file: 'https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-7.9/caiji-7.9.apk',
-    open: true,
     img: 'assets/apps/caiji.png'
   },
   {
@@ -2047,6 +2051,9 @@ function cardHTML(app, i) {
       <p>${app.desc}</p>
       <div class="foot">
         <span class="meta">${app.size} · <span class="fresh${freshCls(app.date)}">${freshText(app.date)}</span>${dlCount === 0 || dlCount ? ` · 已下载 <b class="dl-num"${app.dlParts ? ` title="各版本：${app.dlParts.join(' / ')}"` : ''}>${dlCount}</b> 次` : ''}</span>
+        ${app.web ? `<a class="dl ghost web" href="${app.web}">
+           <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3.6 9h16.8M3.6 15h16.8M12 3c2.5 2.6 3.8 5.8 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.8-3.8-9S9.5 5.6 12 3z"/></svg>
+           网页版</a>` : ''}
         ${app.page ? `<a class="dl ghost" href="${app.page}">介绍</a>` : ''}
         ${btn}
       </div>

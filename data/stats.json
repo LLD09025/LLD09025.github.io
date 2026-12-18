@@ -32,6 +32,12 @@
       "count": 6
     },
     {
+      "name": "caiji-7.9.apk",
+      "tag": "apk-caiji-7.9",
+      "size": 10074312,
+      "count": 5
+    },
+    {
       "name": "dsh-0.32.0.apk",
       "tag": "apk-dsh-0.32.0",
       "size": 82082973,
@@ -86,16 +92,10 @@
       "count": 3
     },
     {
-      "name": "dsh-0.8.0.apk",
-      "tag": "apk-dsh-0.8.0",
-      "size": 101988640,
-      "count": 3
-    },
-    {
-      "name": "dsh-0.7.0.apk",
-      "tag": "apk-dsh-0.7.0",
-      "size": 102021255,
-      "count": 3
+      "name": "caiji-7.8.apk",
+      "tag": "apk-caiji-7.8",
+      "size": 10074312,
+      "count": 2
     },
     {
       "name": "caiji-7.6.apk",
@@ -200,10 +200,10 @@
       "count": 2
     },
     {
-      "name": "dsh-0.16.0.apk",
-      "tag": "apk-dsh-0.16.0",
-      "size": 82062493,
-      "count": 2
+      "name": "caiji-8.0.apk",
+      "tag": "apk-caiji-8.0",
+      "size": 10074312,
+      "count": 1
     },
     {
       "name": "dsh-0.31.0.apk",
@@ -242,5 +242,5 @@
       "count": 0
     }
   ],
-  "updated": "2026-12-18T13:16:21+00:00"
+  "updated": "2026-12-18T19:08:36+00:00"
 }

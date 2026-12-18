@@ -379,3 +379,105 @@
   font-variant-numeric:tabular-nums}
 .fb-contact button.primary{border-color:rgba(224,164,64,.75);
   background:linear-gradient(180deg,#ffd88a,#e0a440);color:#2a1a08;font-weight:700}
+
+/* 主玩法标记 */
+.main-tag{display:inline-block;margin-left:7px;padding:1px 8px;border-radius:7px;
+  font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:1px;vertical-align:2px;
+  color:#1a1008;background:linear-gradient(180deg,#8fe0c0,#4fbf96);
+  box-shadow:0 2px 10px -3px #4fbf96aa}
+/* 主玩法模式卡更突出 */
+.mode-card.main-mode{border-color:rgba(79,191,150,.5);
+  background:linear-gradient(165deg,rgba(79,191,150,.10),rgba(79,191,150,.03)),
+    linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}
+.mode-card.main-mode .m-ic{background:linear-gradient(180deg,#8fe0c0,#4fbf96);color:#10241c}
+
+/* ============================================================
+   沉浸式体验
+   ============================================================ */
+
+/* --- 环境粒子：飘动的火星 --- */
+.ambient{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.ambient i{position:absolute;bottom:-12px;width:3px;height:3px;border-radius:50%;
+  background:#ffb060;box-shadow:0 0 6px #ffb060;opacity:0;
+  animation:ember var(--dur,9s) linear var(--delay,0s) infinite}
+@keyframes ember{
+  0%{opacity:0;transform:translate(0,0) scale(.6)}
+  12%{opacity:.85}
+  70%{opacity:.5}
+  100%{opacity:0;transform:translate(var(--dx,20px),-108%) scale(1.1)}
+}
+
+/* --- 受击红晕 + 震屏 --- */
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:70;opacity:0;
+  background:radial-gradient(120% 90% at 50% 50%,transparent 42%,rgba(190,30,20,.55) 100%)}
+.vignette.on{animation:vig .55s ease-out both}
+@keyframes vig{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+@keyframes boardShake{
+  0%,100%{transform:translate(0,0)}
+  12%{transform:translate(-9px,4px)}
+  26%{transform:translate(8px,-4px)}
+  42%{transform:translate(-6px,3px)}
+  58%{transform:translate(5px,-2px)}
+  76%{transform:translate(-3px,1px)}
+}
+#card-ui.shake{animation:boardShake .42s cubic-bezier(.36,.07,.19,.97) both}
+
+/* --- 开局演出 --- */
+.opening{position:fixed;inset:0;z-index:90;display:none;place-items:center;
+  background:radial-gradient(80% 60% at 50% 50%,rgba(24,14,8,.92),rgba(8,5,3,.98))}
+.opening.on{display:grid}
+.opening .op-in{text-align:center;animation:opIn 2.2s cubic-bezier(.2,.9,.3,1) both}
+@keyframes opIn{
+  0%{opacity:0;transform:scale(1.5)}
+  18%{opacity:1;transform:scale(1)}
+  72%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(.94)}
+}
+.opening h1{font-family:var(--serif);font-size:52px;letter-spacing:18px;margin:0 0 14px;
+  color:#f3e7cd;text-shadow:0 0 30px rgba(217,180,94,.6),0 4px 0 #2a1a08}
+.opening .op-vs{font-family:var(--serif);font-size:15px;letter-spacing:6px;color:var(--gold);margin-bottom:20px}
+.opening .op-heroes{display:flex;align-items:center;gap:18px;justify-content:center;
+  animation:opHero 2.2s cubic-bezier(.2,.9,.3,1) both}
+@keyframes opHero{0%{opacity:0;transform:translateY(26px)}22%{opacity:1;transform:none}
+  72%{opacity:1}100%{opacity:0}}
+.opening .op-h{display:flex;flex-direction:column;align-items:center;gap:6px}
+.opening .op-h img{width:86px;height:86px;border-radius:50%;border:2px solid var(--gold);
+  box-shadow:0 0 26px -6px var(--gold)}
+.opening .op-h b{font-family:var(--serif);font-size:14px;color:#f3e7cd}
+.opening .op-h i{font-style:normal;font-size:10px;color:var(--dim2)}
+.opening .op-x{font-family:var(--serif);font-size:22px;color:#c8442e;text-shadow:0 0 14px #c8442e88}
+
+/* --- 战报（侧边卷轴） --- */
+.warchronicle{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 108px);
+  width:min(46%,190px);z-index:9;pointer-events:none;
+  display:flex;flex-direction:column;gap:4px;max-height:34vh;overflow:hidden}
+.wc-line{font-size:10.5px;line-height:1.45;padding:4px 9px;border-radius:7px;
+  background:linear-gradient(90deg,rgba(24,15,8,.92),rgba(24,15,8,.5));
+  border-left:2px solid var(--c,#8a7a5a);color:#d8cbb0;
+  animation:wcIn .4s cubic-bezier(.2,1.2,.4,1) both}
+.wc-line.fade{opacity:.45}
+@keyframes wcIn{0%{opacity:0;transform:translateX(-16px)}100%{opacity:1;transform:none}}
+.wc-line b{color:#ffd88a}
+.wc-line.dmg{border-left-color:#c8442e}
+.wc-line.heal{border-left-color:#4fbf96}
+.wc-line.skill{border-left-color:#8b7cf6}
+
+/* --- 技能元素特效（覆盖层） --- */
+.skfx{position:fixed;inset:0;pointer-events:none;z-index:72;overflow:hidden}
+.skfx .ring{position:absolute;border-radius:50%;border:3px solid var(--c,#ffd88a);
+  animation:skRing .8s cubic-bezier(.2,.9,.3,1) both}
+@keyframes skRing{0%{width:10px;height:10px;opacity:1;margin:-5px 0 0 -5px}
+  100%{width:420px;height:420px;opacity:0;margin:-210px 0 0 -210px}}
+.skfx .bolt{position:absolute;width:3px;background:linear-gradient(180deg,#fff8d0,#ffb060);
+  transform-origin:top;animation:skBolt .34s ease-out both}
+@keyframes skBolt{0%{opacity:1;transform:scaleY(0)}40%{opacity:1;transform:scaleY(1)}
+  100%{opacity:0;transform:scaleY(1)}}
+.skfx .shard{position:absolute;width:7px;height:7px;background:#c9a06a;
+  animation:skShard .8s cubic-bezier(.2,.7,.4,1) both}
+@keyframes skShard{0%{opacity:1;transform:translate(0,0) rotate(0)}
+  100%{opacity:0;transform:translate(var(--sx,40px),var(--sy,-70px)) rotate(220deg)}}
+.skfx .ember{position:absolute;width:5px;height:5px;border-radius:50%;
+  background:#ff8a3a;box-shadow:0 0 8px #ff6a20;
+  animation:skEmber .9s ease-out both}
+@keyframes skEmber{0%{opacity:1;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(var(--sx,30px),var(--sy,-90px)) scale(.3)}}

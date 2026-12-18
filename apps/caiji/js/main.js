@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.9';
+const VERSION = 'v8.0';
 
 // 测试版反馈联系方式（用户提供后填入）
 const FEEDBACK = {
@@ -48,7 +48,7 @@ const PUBLIC_SITE = (QP.get('server') || localStorage.getItem('cc_server'))
 const myId = () => (S.local ? S.localId : S.id);
 
 const S = {
-  id: null, name: '', char: null, room: null, mode: 'fight',
+  id: null, name: '', char: null, room: null, mode: 'card',
   ws: null, snap: null, prevSnap: null, inGame: false, renderer: null,
   screen: 'home', photo: null, cardSel: null,
   hero: null,
@@ -115,6 +115,121 @@ function showScreen(name) {
   if (name === 'home') renderHome();
 }
 
+// ================= 沉浸式体验 =================
+const ELEMENT_FX = {
+  fire: { c: '#ff7a3a', kind: 'ember' },
+  water: { c: '#6ab8ff', kind: 'ring' },
+  wind: { c: '#9fe8c0', kind: 'shard' },
+  thunder: { c: '#ffe066', kind: 'bolt' },
+  earth: { c: '#c9a06a', kind: 'shard' },
+  light: { c: '#fff2c0', kind: 'ring' },
+  dark: { c: '#b07cff', kind: 'ember' },
+};
+
+// 环境飘火星
+function startAmbient() {
+  const box = $('#ambient');
+  if (!box || box.dataset.on) return;
+  box.dataset.on = '1';
+  for (let i = 0; i < 14; i++) {
+    const e = document.createElement('i');
+    e.style.left = (4 + Math.random() * 92) + '%';
+    e.style.setProperty('--dur', (7 + Math.random() * 7).toFixed(1) + 's');
+    e.style.setProperty('--delay', (-Math.random() * 9).toFixed(1) + 's');
+    e.style.setProperty('--dx', ((Math.random() - 0.5) * 70).toFixed(0) + 'px');
+    e.style.opacity = '';
+    box.appendChild(e);
+  }
+}
+
+// 受击红晕
+function hitVignette() {
+  const v = $('#vignette');
+  if (!v) return;
+  v.classList.remove('on'); void v.offsetWidth; v.classList.add('on');
+}
+
+// 棋盘震屏
+function boardShake() {
+  const b = $('#card-ui');
+  if (!b) return;
+  b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+  setTimeout(() => b.classList.remove('shake'), 460);
+}
+
+// 战报（滚动的战场纪事）
+function chronicle(text, kind = '') {
+  const box = $('#wc');
+  if (!box) return;
+  const el = document.createElement('div');
+  el.className = 'wc-line ' + kind;
+  el.innerHTML = text;
+  box.prepend(el);
+  while (box.children.length > 6) box.lastChild.remove();
+  [...box.children].forEach((c, i) => c.classList.toggle('fade', i >= 4));
+}
+
+// 技能元素特效
+function skillFx(element) {
+  const box = $('#skfx');
+  if (!box) return;
+  const fx = ELEMENT_FX[element] || ELEMENT_FX.fire;
+  const cx = innerWidth / 2, cy = innerHeight * 0.52;
+  const mk = (cls, n, setup) => {
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement('div');
+      e.className = cls;
+      e.style.setProperty('--c', fx.c);
+      e.style.left = cx + 'px';
+      e.style.top = cy + 'px';
+      setup(e, i, n);
+      box.appendChild(e);
+      setTimeout(() => e.remove(), 1000);
+    }
+  };
+  if (fx.kind === 'ring') {
+    mk('ring', 3, (e, i) => { e.style.animationDelay = (i * 0.09) + 's'; });
+  } else if (fx.kind === 'bolt') {
+    mk('bolt', 5, (e, i) => {
+      e.style.left = (cx + (i - 2) * 34) + 'px';
+      e.style.top = (cy - 180) + 'px';
+      e.style.height = (140 + Math.random() * 90) + 'px';
+      e.style.animationDelay = (i * 0.035) + 's';
+    });
+    mk('ring', 1, () => {});
+  } else if (fx.kind === 'shard') {
+    mk('shard', 14, (e) => {
+      const a = Math.random() * Math.PI * 2, d = 70 + Math.random() * 130;
+      e.style.setProperty('--sx', (Math.cos(a) * d).toFixed(0) + 'px');
+      e.style.setProperty('--sy', (Math.sin(a) * d * 0.7).toFixed(0) + 'px');
+    });
+  } else {
+    mk('ember', 20, (e) => {
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 150;
+      e.style.setProperty('--sx', (Math.cos(a) * d * 0.6).toFixed(0) + 'px');
+      e.style.setProperty('--sy', (-40 - Math.random() * 110).toFixed(0) + 'px');
+    });
+    mk('ring', 1, () => {});
+  }
+}
+
+// 开局演出
+function openingShow(meHero, foeHero) {
+  const box = $('#opening');
+  if (!box) return;
+  const h = (hero, mine) => hero ? `<div class="op-h">
+      <img src="art/heroes/${hero.id}-face.jpg" alt="">
+      <b>${hero.name || ''}</b><i>${mine ? '你' : '对手'}</i></div>` : '';
+  box.innerHTML = `<div class="op-in">
+    <h1>战国杀</h1>
+    <div class="op-vs">对 局 开 始</div>
+    <div class="op-heroes">${h(meHero, true)}<span class="op-x">对</span>${h(foeHero, false)}</div>
+  </div>`;
+  box.classList.add('on');
+  (win => 0)(0);
+  setTimeout(() => { box.classList.remove('on'); box.innerHTML = ''; }, 2150);
+}
+
 // ---------------- 反馈（测试版） ----------------
 function renderFeedback() {
   const box = $('#fb-bar');
@@ -177,22 +292,25 @@ function renderHome() {
   const m = $('#home-mode');
   m.innerHTML = '';
   const modes = [
+    { id: 'card', name: '战国杀', sub: '1v1 卡牌对战', icon: 'i-card',
+      tags: '47 牌面 · 109 张牌池 · 七雄武将', main: true },
     { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 重击 · 技能', beta: true },
     { id: 'moba', name: '推塔', sub: '团战推塔', icon: 'i-team', tags: '兵线 · 防御塔 · 基地', beta: true },
     { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-bolt', tags: '抢人头 · 先到 8 分', beta: true },
-    { id: 'card', name: '战国杀', sub: '1v1 卡牌', icon: 'i-card', tags: '伐 · 避 · 药 + 锦囊装备' },
   ];
   for (const md of modes) {
     const b = document.createElement('button');
-    b.className = 'mode-card' + (S.mode === md.id ? ' sel' : '');
+    b.className = 'mode-card' + (S.mode === md.id ? ' sel' : '') + (md.main ? ' main-mode' : '');
+    b.dataset.mode = md.id;
     b.innerHTML = `
       <span class="m-ic"><svg><use href="#${md.icon}"/></svg></span>
-      <span class="m-name">${md.name}${md.beta ? '<i class="beta-tag">测试版</i>' : ''}</span>
+      <span class="m-name">${md.name}${md.main ? '<i class="main-tag">主玩法</i>' : ''}${md.beta ? '<i class="beta-tag">测试版</i>' : ''}</span>
       <span class="m-sub">${md.sub}</span>
       <span class="m-tags">${md.tags}</span>`;
     b.onclick = () => { S.mode = md.id; renderHome(); };
     m.appendChild(b);
   }
+  startAmbient();
   $('#home-char').textContent = S.char ? `${S.char.name} · ${ELEMENTS[S.char.element]?.name}` : '还没创建角色';
   $('#home-char').className = 'charline ' + (S.char ? 'has' : '');
   renderFeedback();
@@ -1135,6 +1253,9 @@ function preloadCardArt() {
 window.preloadCardArt = preloadCardArt;
 
 function startSoloCard() {
+  const meH = S.char && HEROES.find(h => h.id === S.char.heroId);
+  const foeH = (SEL && SEL.foe) || null;
+  setTimeout(() => openingShow(meH, foeH), 260);
   preloadCardArt();
   const base = S.char || compileCharacter({ ...heroToChar(HEROES[0]), id: 'me' });
   let mine = base;
@@ -1851,6 +1972,7 @@ function portraitHTML(p, mine) {
 }
 
 function renderCard(snap) {
+  startAmbient();
   const meId = myId();
   const me = snap.players.find(p => p.id === meId);
   const foe = snap.players.find(p => p.id !== meId);
@@ -1983,6 +2105,7 @@ function renderCard(snap) {
         ${me.cardItems.ward ? `<button class="sgs-item ${myTurn ? '' : 'dis'}" data-item="ward"
           style="--c:#ffd166"><b>护</b><small>护甲</small></button>` : ''}
       </div>` : ''}
+      <div class="warchronicle" id="wc"></div>
       <div class="sgs-hand">${(() => { bindHandTilt(); return handCards; })()}</div>
       <div class="card-actions">
         ${reacting ? `<button id="card-pass">不出</button>` : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
@@ -2010,6 +2133,7 @@ function renderCard(snap) {
       if (b.classList.contains('dis')) return;
       sfx.cast(me.element);
       b.classList.remove('used'); void b.offsetWidth; b.classList.add('used');
+      skillFx(me.element);
       cardInput({ type: 'skill', idx: Number(b.dataset.sk) });
     };
   });
@@ -2033,6 +2157,7 @@ function cardFxFromEvents(snap) {
     if (ev.type === 'cardPlay') {
       showPlayedCard(ev.card, ev.by === myId());
       sfx.playCard();
+      if (ev.card?.name) chronicle(`<b>${ev.by === myId() ? '你' : '对手'}</b> 打出【${ev.card.name}】`);
     } else if (ev.type === 'cardDraw') {
       sfx.drawCard();
     } else if (ev.type === 'turn') {
@@ -2048,8 +2173,10 @@ function cardFxFromEvents(snap) {
         void row.offsetWidth;                 // 强制重排，让动画能重复触发
         row.classList.add('hit');
         setTimeout(() => row.classList.remove('hit'), 380);
-        if (ev.target === myId()) haptic('hit');
+        if (ev.target === myId()) { haptic('hit'); hitVignette(); boardShake(); }
         avoidFloat(row, ev.amount ?? 1, 'dmg');
+        const tgt = ev.target === myId() ? '你' : '对手';
+        chronicle(`<b>${tgt}</b> 受到 <b>${ev.amount ?? 1}</b> 点伤害`, 'dmg');
       }
       if (row) { row.classList.add('shake'); setTimeout(() => row.classList.remove('shake'), 320); }
       floatNumber(ev.amount, ev.target === myId() ? 'mine' : 'foe', ev.crit);
@@ -2057,6 +2184,8 @@ function cardFxFromEvents(snap) {
       sfx.death();
     } else if (ev.type === 'fail') {
       toast(ev.text);
+    } else if (ev.type === 'heal') {
+      chronicle(`<b>${ev.who === myId() ? '你' : '对手'}</b> 回复 <b>${ev.amount ?? 1}</b> 点体力`, 'heal');
     } else if (ev.type === 'firstTurnBonus') {
       toast('后手补偿：本回合攻击范围 +1');
       sfx.buff?.();

@@ -937,6 +937,12 @@ html.perf-low .card::after{display:none}
   .linkgrid{align-items:start}
 }
 
+
+/* 应用的「部分测试版」标记 */
+.card h3 .beta{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:7px;
+  font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.5px;vertical-align:2px;
+  color:#2a1a08;background:linear-gradient(180deg,#ffd88a,#e0a440);
+  box-shadow:0 2px 8px -3px rgba(224,164,64,.6)}
 </style>
 
 <!-- 分享卡片 -->
@@ -1787,12 +1793,13 @@ const APPS = [
     name: '菜鸡耻辱',
     dlKey: 'caiji',
     version: 'v7.9',
+    beta: true,
     platforms: ['web', 'android'],
     icon: 'bolt',
     tone: 'violet',
     size: '9.6 MB',
     date: '2026-12-18',
-    desc: '10 个战国武将（白起/廉颇/荆轲/孙膑…七雄势力）可直接出阵，也可把朋友的全身照丢进去，自动抠图做成照片立牌角色（带裁切界面）；整体视觉是青铜水墨古风（深色衣服也不会被吃掉，抠不准还能用笔刷自己修），按照片气质推荐元素和技能，点数内调属性配招。玩法：1v1 实时格斗（三连击 + 重击 + 技能）、推塔（兵线、防御塔、基地，拆家获胜）、2-6 人乱斗、原创《战国杀》1v1 卡牌（体力点/装备区/判定区/伐避药锦囊，全部战国典故、加入锁定技）。单人练习可选三档 AI 难度，不联网也能玩；联机在局域网跑一下服务器即可。',
+    desc: '18 个战国武将（白起/廉颇/荆轲/孙膑…七雄势力）各有全身立绘，也可把朋友的全身照丢进去，自动抠图做成照片角色（带裁切界面）；整体青铜水墨古风，按照片气质推荐元素和技能。四种玩法：<b>《战国杀》卡牌（已完成）</b>——47 种牌面/109 张牌池、体力点、装备区、判定区、伐避药锦囊、伏兵区，全部战国典故，牌面每张一幅专属水墨插画，支持结算统计与关键牌复盘；<b>影斗 1v1 / 推塔 3v3 / 乱斗 2v2（测试版）</b>——三种实时 3D 模式，41 骨专业角色模型 + 76 个动作、野怪营地、技能升级、旗鼓争夺、连招破防、完美闪避。单人练习三档 AI，不联网也能玩。<br><b>测试版意见反馈：QQ 群 708488422</b>',
     file: 'https://github.com/LLD09025/LLD09025.github.io/releases/download/apk-caiji-7.9/caiji-7.9.apk',
     open: true,
     img: 'assets/apps/caiji.png'
@@ -2036,7 +2043,7 @@ function cardHTML(app, i) {
           : `<span class="icon ${app.tone}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[app.icon] || ICONS.grid}</svg></span>`}
         <span class="chips">${chips}</span>
       </div>
-      <h3>${app.page ? `<a class="ttl" href="${app.page}">${app.name}</a>` : app.name} <em>${app.version}</em></h3>
+      <h3>${app.page ? `<a class="ttl" href="${app.page}">${app.name}</a>` : app.name} <em>${app.version}</em>${app.beta ? '<i class="beta">部分测试版</i>' : ''}</h3>
       <p>${app.desc}</p>
       <div class="foot">
         <span class="meta">${app.size} · <span class="fresh${freshCls(app.date)}">${freshText(app.date)}</span>${dlCount === 0 || dlCount ? ` · 已下载 <b class="dl-num"${app.dlParts ? ` title="各版本：${app.dlParts.join(' / ')}"` : ''}>${dlCount}</b> 次` : ''}</span>

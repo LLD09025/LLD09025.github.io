@@ -374,3 +374,8 @@
   color:#2a1a08;background:linear-gradient(180deg,#ffd88a,#e0a440);
   padding:2px 10px;border-radius:0 0 8px 8px;box-shadow:0 3px 12px -4px #000a;
   animation:betaPulse 2.6s ease-in-out infinite}
+.fb-cv span{font-size:11px;color:var(--dim2);margin-right:8px}
+.fb-cv b{font-size:18px;color:var(--gold);font-family:var(--serif);letter-spacing:1.5px;
+  font-variant-numeric:tabular-nums}
+.fb-contact button.primary{border-color:rgba(224,164,64,.75);
+  background:linear-gradient(180deg,#ffd88a,#e0a440);color:#2a1a08;font-weight:700}

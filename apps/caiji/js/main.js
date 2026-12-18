@@ -15,11 +15,12 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.8';
+const VERSION = 'v7.9';
 
 // 测试版反馈联系方式（用户提供后填入）
 const FEEDBACK = {
-  contact: '',          // 例：'QQ 12345678' / '微信 xxx' / '邮箱 a@b.com'
+  qqGroup: '708488422',
+  contact: 'QQ 群：708488422',
   note: '这三个模式还在早期测试阶段，欢迎提意见',
 };
 const ITEM_DEF = {
@@ -120,7 +121,7 @@ function renderFeedback() {
   if (!box) return;
   box.innerHTML = `<span class="fb-dot"></span>
     <b>影斗 / 推塔 / 乱斗 是测试版</b>
-    <span class="fb-sub">${FEEDBACK.note}</span>
+    <span class="fb-sub">${FEEDBACK.note} · QQ 群 ${FEEDBACK.qqGroup}</span>
     <button id="fb-open">提意见</button>`;
   $('#fb-open').onclick = openFeedback;
 }
@@ -147,11 +148,10 @@ function openFeedback() {
       </ol>
     </div>
     <div class="fb-contact">
-      <h4>联系方式</h4>
-      ${FEEDBACK.contact
-        ? `<div class="fb-cv">${FEEDBACK.contact}</div>
-           <button id="fb-copy">复制</button>`
-        : `<p class="fb-empty">（联系方式待填写）</p>`}
+      <h4>联系我们</h4>
+      <div class="fb-cv"><span>QQ 群</span><b>${FEEDBACK.qqGroup}</b></div>
+      <button id="fb-copy">复制群号</button>
+      <button id="fb-join" class="primary">打开 QQ 加群</button>
     </div>
     <div class="fb-ver">当前版本 ${VERSION}</div>
   </div>`;
@@ -159,7 +159,16 @@ function openFeedback() {
   $('#fb-close').onclick = () => { box.classList.remove('on'); sfx.ui(); };
   const cp = $('#fb-copy');
   if (cp) cp.onclick = () => {
-    navigator.clipboard?.writeText(FEEDBACK.contact).then(() => toast('已复制'), () => toast('复制失败'));
+    navigator.clipboard?.writeText(FEEDBACK.qqGroup).then(() => toast('群号已复制'), () => toast('复制失败'));
+  };
+  const jn = $('#fb-join');
+  if (jn) jn.onclick = () => {
+    // QQ 群卡片：手机上直接唤起 QQ，桌面端回落网页
+    const scheme = `mqqapi://card/show_pslcard?src_type=internal&version=1&uin=${FEEDBACK.qqGroup}&card_type=group&source=qrcode`;
+    try { location.href = scheme; } catch { /* 忽略 */ }
+    setTimeout(() => {
+      if (!document.hidden) window.open(`https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=${FEEDBACK.qqGroup}`, '_blank');
+    }, 900);
   };
 }
 

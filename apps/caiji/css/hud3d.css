@@ -314,3 +314,63 @@
   100%{transform:none;opacity:1}
 }
 .sgs-hand .card3d.hover-up{transform:translateY(-8px)}
+
+/* ============ 测试版标签 & 反馈 ============ */
+.beta-tag{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:7px;
+  font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:1px;vertical-align:2px;
+  color:#2a1a08;background:linear-gradient(180deg,#ffd88a,#e0a440);
+  box-shadow:0 2px 8px -3px #e0a44099;animation:betaPulse 2.6s ease-in-out infinite}
+@keyframes betaPulse{0%,100%{opacity:.85}50%{opacity:1;box-shadow:0 2px 12px -2px #ffd88acc}}
+
+.fb-bar{display:flex;align-items:center;gap:7px;margin:12px 4px 0;padding:9px 12px;
+  border-radius:11px;font-size:11.5px;line-height:1.4;
+  background:linear-gradient(180deg,rgba(224,164,64,.13),rgba(224,164,64,.06));
+  border:1px solid rgba(224,164,64,.34);color:var(--txt)}
+.fb-bar .fb-dot{width:7px;height:7px;border-radius:50%;background:#ffd88a;flex:none;
+  box-shadow:0 0 9px #ffd88a;animation:betaPulse 1.8s ease-in-out infinite}
+.fb-bar b{color:#ffd88a;font-weight:700;white-space:nowrap}
+.fb-bar .fb-sub{color:var(--dim2);font-size:10.5px;flex:1;min-width:0}
+.fb-bar button{flex:none;padding:5px 11px;border-radius:8px;font-size:11px;
+  border:1px solid rgba(224,164,64,.55);background:rgba(224,164,64,.16);color:#ffe2a8}
+
+.feedback{position:fixed;inset:0;z-index:80;display:none;
+  background:rgba(8,5,3,.72);backdrop-filter:blur(2px);padding:18px;overflow-y:auto}
+.feedback.on{display:block}
+.fb-panel{max-width:430px;margin:24px auto;border-radius:16px;padding:18px;
+  background:linear-gradient(180deg,#241a12,#1a120c);border:1px solid var(--line);
+  box-shadow:0 24px 60px -20px #000}
+.fb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.fb-head h3{font-family:var(--serif);font-size:19px;color:var(--gold);letter-spacing:2px;margin:0}
+.fb-head button{padding:5px 12px;border-radius:8px;font-size:11.5px;
+  border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--dim)}
+.fb-state{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.fb-row{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.07)}
+.fb-row.beta{border-color:rgba(224,164,64,.4);background:rgba(224,164,64,.07)}
+.fb-row b{font-family:var(--serif);font-size:13px;color:var(--txt)}
+.fb-row i{font-style:normal;font-size:10px;margin-left:8px;padding:1px 7px;border-radius:6px;
+  background:rgba(255,255,255,.1);color:var(--dim2)}
+.fb-row.beta i{background:linear-gradient(180deg,#ffd88a,#e0a440);color:#2a1a08;font-weight:700}
+.fb-row p{margin:5px 0 0;font-size:11px;color:var(--dim2);line-height:1.5}
+.fb-how h4,.fb-contact h4{font-family:var(--serif);font-size:13px;color:var(--gold);
+  letter-spacing:1.5px;margin:0 0 7px}
+.fb-how ol{margin:0 0 16px;padding-left:19px;font-size:11.5px;color:var(--dim);line-height:1.85}
+.fb-how ol b{color:#ffd88a}
+.fb-contact{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fb-contact h4{width:100%;margin-bottom:2px}
+.fb-cv{font-family:var(--serif);font-size:15px;color:var(--txt);padding:8px 14px;
+  border-radius:9px;background:rgba(255,255,255,.06);border:1px solid var(--line);
+  user-select:all;letter-spacing:.5px}
+.fb-contact button{padding:7px 14px;border-radius:9px;font-size:11.5px;
+  border:1px solid rgba(224,164,64,.5);background:rgba(224,164,64,.14);color:#ffe2a8}
+.fb-empty{font-size:11.5px;color:var(--dim2);margin:0}
+.fb-ver{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);
+  font-size:10px;color:var(--dim2);text-align:center;letter-spacing:1px}
+
+/* 游戏内测试版角标 */
+.beta-flag{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 4px);
+  transform:translateX(-50%);z-index:14;pointer-events:none;
+  font-family:var(--serif);font-size:10px;letter-spacing:2px;font-weight:700;
+  color:#2a1a08;background:linear-gradient(180deg,#ffd88a,#e0a440);
+  padding:2px 10px;border-radius:0 0 8px 8px;box-shadow:0 3px 12px -4px #000a;
+  animation:betaPulse 2.6s ease-in-out infinite}

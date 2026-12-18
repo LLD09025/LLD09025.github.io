@@ -15,7 +15,13 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v7.7';
+const VERSION = 'v7.8';
+
+// 测试版反馈联系方式（用户提供后填入）
+const FEEDBACK = {
+  contact: '',          // 例：'QQ 12345678' / '微信 xxx' / '邮箱 a@b.com'
+  note: '这三个模式还在早期测试阶段，欢迎提意见',
+};
 const ITEM_DEF = {
   pill: { name: '回血丹', icon: '丹', color: '#7dffb0', desc: '回复 30% 体力' },
   talisman: { name: '疾风符', icon: '风', color: '#8fd3ff', desc: '移速 +60%，3 秒' },
@@ -108,14 +114,63 @@ function showScreen(name) {
   if (name === 'home') renderHome();
 }
 
+// ---------------- 反馈（测试版） ----------------
+function renderFeedback() {
+  const box = $('#fb-bar');
+  if (!box) return;
+  box.innerHTML = `<span class="fb-dot"></span>
+    <b>影斗 / 推塔 / 乱斗 是测试版</b>
+    <span class="fb-sub">${FEEDBACK.note}</span>
+    <button id="fb-open">提意见</button>`;
+  $('#fb-open').onclick = openFeedback;
+}
+
+function openFeedback() {
+  sfx.ui();
+  const box = $('#feedback');
+  const rows = [
+    ['影斗 / 推塔 / 乱斗', '测试版', '这三个月读模式还在早期，机制、手感、画面都可能大改'],
+    ['战国杀（卡牌）', '正式版', '牌池、平衡、演出已完成，可以当成品玩'],
+  ];
+  box.innerHTML = `<div class="fb-panel">
+    <div class="fb-head"><h3>提意见</h3><button id="fb-close">关闭</button></div>
+    <div class="fb-state">
+      ${rows.map(([n, s2, d]) => `<div class="fb-row ${s2 === '测试版' ? 'beta' : ''}">
+        <b>${n}</b><i>${s2}</i><p>${d}</p></div>`).join('')}
+    </div>
+    <div class="fb-how">
+      <h4>怎么反馈</h4>
+      <ol>
+        <li>说清楚是<b>哪个模式</b>、<b>什么操作下</b>出的问题</li>
+        <li>截个图或录一小段，比纯文字有用得多</li>
+        <li>说你的<b>期望</b>是什么（"我希望打起来更快"比"不好玩"有用）</li>
+      </ol>
+    </div>
+    <div class="fb-contact">
+      <h4>联系方式</h4>
+      ${FEEDBACK.contact
+        ? `<div class="fb-cv">${FEEDBACK.contact}</div>
+           <button id="fb-copy">复制</button>`
+        : `<p class="fb-empty">（联系方式待填写）</p>`}
+    </div>
+    <div class="fb-ver">当前版本 ${VERSION}</div>
+  </div>`;
+  box.classList.add('on');
+  $('#fb-close').onclick = () => { box.classList.remove('on'); sfx.ui(); };
+  const cp = $('#fb-copy');
+  if (cp) cp.onclick = () => {
+    navigator.clipboard?.writeText(FEEDBACK.contact).then(() => toast('已复制'), () => toast('复制失败'));
+  };
+}
+
 // ---------------- 首页 ----------------
 function renderHome() {
   const m = $('#home-mode');
   m.innerHTML = '';
   const modes = [
-    { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 重击 · 技能' },
-    { id: 'moba', name: '推塔', sub: '团战推塔', icon: 'i-team', tags: '兵线 · 防御塔 · 基地' },
-    { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-bolt', tags: '抢人头 · 先到 8 分' },
+    { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 重击 · 技能', beta: true },
+    { id: 'moba', name: '推塔', sub: '团战推塔', icon: 'i-team', tags: '兵线 · 防御塔 · 基地', beta: true },
+    { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-bolt', tags: '抢人头 · 先到 8 分', beta: true },
     { id: 'card', name: '战国杀', sub: '1v1 卡牌', icon: 'i-card', tags: '伐 · 避 · 药 + 锦囊装备' },
   ];
   for (const md of modes) {
@@ -123,7 +178,7 @@ function renderHome() {
     b.className = 'mode-card' + (S.mode === md.id ? ' sel' : '');
     b.innerHTML = `
       <span class="m-ic"><svg><use href="#${md.icon}"/></svg></span>
-      <span class="m-name">${md.name}</span>
+      <span class="m-name">${md.name}${md.beta ? '<i class="beta-tag">测试版</i>' : ''}</span>
       <span class="m-sub">${md.sub}</span>
       <span class="m-tags">${md.tags}</span>`;
     b.onclick = () => { S.mode = md.id; renderHome(); };
@@ -131,6 +186,7 @@ function renderHome() {
   }
   $('#home-char').textContent = S.char ? `${S.char.name} · ${ELEMENTS[S.char.element]?.name}` : '还没创建角色';
   $('#home-char').className = 'charline ' + (S.char ? 'has' : '');
+  renderFeedback();
 }
 
 // ---------------- 角色创建 ----------------
@@ -933,6 +989,8 @@ function randomAiChar() {
 }
 
 function startSolo(mode) {
+  const bf = $('#beta-flag');
+  if (bf) bf.style.display = (mode !== 'card') ? '' : 'none';
   if (mode === 'card') return openSelect();
   if (mode === 'moba') return startSoloMoba();
   const mine = S.char || compileCharacter({

@@ -1,0 +1,2591 @@
+{
+ "tilesets": [
+  {
+   "theme": "hospital",
+   "name": "hospital-wall",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-wall/hospital-wall.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-wallface",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-wallface/hospital-wallface.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-wall-blob",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-wall-blob/hospital-wall-blob.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-wallface-blob",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-wallface-blob/hospital-wallface-blob.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-floor",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-floor/hospital-floor.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-door",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-door/hospital-door.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-window",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-window/hospital-window.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-wall-simple",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-wall-simple/hospital-wall-simple.tileset.tres"
+  },
+  {
+   "theme": "hospital",
+   "name": "hospital-wallface-simple",
+   "tres": "res://assets/scene/hospital/pb/out/hospital-wallface-simple/hospital-wallface-simple.tileset.tres"
+  },
+  {
+   "theme": "whitehouse",
+   "name": "whitehouse-wall",
+   "tres": "res://assets/scene/whitehouse/pb/out/whitehouse-wall/whitehouse-wall.tileset.tres"
+  },
+  {
+   "theme": "whitehouse",
+   "name": "whitehouse-wallface",
+   "tres": "res://assets/scene/whitehouse/pb/out/whitehouse-wallface/whitehouse-wallface.tileset.tres"
+  },
+  {
+   "theme": "whitehouse",
+   "name": "whitehouse-wall-blob",
+   "tres": "res://assets/scene/whitehouse/pb/out/whitehouse-wall-blob/whitehouse-wall-blob.tileset.tres"
+  },
+  {
+   "theme": "whitehouse",
+   "name": "whitehouse-wallface-blob",
+   "tres": "res://assets/scene/whitehouse/pb/out/whitehouse-wallface-blob/whitehouse-wallface-blob.tileset.tres"
+  },
+  {
+   "theme": "whitehouse",
+   "name": "whitehouse-floor",
+   "tres": "res://assets/scene/whitehouse/pb/out/whitehouse-floor/whitehouse-floor.tileset.tres"
+  },
+  {
+   "theme": "whitehouse",
+   "name": "whitehouse-door",
+   "tres": "res://assets/scene/whitehouse/pb/out/whitehouse-door/whitehouse-door.tileset.tres"
+  },
+  {
+   "theme": "whitehouse",
+   "name": "whitehouse-window",
+   "tres": "res://assets/scene/whitehouse/pb/out/whitehouse-window/whitehouse-window.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-wall",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-wall/warehouse-wall.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-wallface",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-wallface/warehouse-wallface.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-wall-blob",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-wall-blob/warehouse-wall-blob.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-wallface-blob",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-wallface-blob/warehouse-wallface-blob.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-floor",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-floor/warehouse-floor.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-door",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-door/warehouse-door.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-window",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-window/warehouse-window.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-wall-simple",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-wall-simple/warehouse-wall-simple.tileset.tres"
+  },
+  {
+   "theme": "warehouse",
+   "name": "warehouse-wallface-simple",
+   "tres": "res://assets/scene/warehouse/pb/out/warehouse-wallface-simple/warehouse-wallface-simple.tileset.tres"
+  },
+  {
+   "theme": "ship",
+   "name": "ship-wall",
+   "tres": "res://assets/scene/ship/pb/out/ship-wall/ship-wall.tileset.tres"
+  },
+  {
+   "theme": "ship",
+   "name": "ship-wallface",
+   "tres": "res://assets/scene/ship/pb/out/ship-wallface/ship-wallface.tileset.tres"
+  },
+  {
+   "theme": "ship",
+   "name": "ship-wall-blob",
+   "tres": "res://assets/scene/ship/pb/out/ship-wall-blob/ship-wall-blob.tileset.tres"
+  },
+  {
+   "theme": "ship",
+   "name": "ship-wallface-blob",
+   "tres": "res://assets/scene/ship/pb/out/ship-wallface-blob/ship-wallface-blob.tileset.tres"
+  },
+  {
+   "theme": "ship",
+   "name": "ship-floor",
+   "tres": "res://assets/scene/ship/pb/out/ship-floor/ship-floor.tileset.tres"
+  },
+  {
+   "theme": "ship",
+   "name": "ship-door",
+   "tres": "res://assets/scene/ship/pb/out/ship-door/ship-door.tileset.tres"
+  },
+  {
+   "theme": "ship",
+   "name": "ship-window",
+   "tres": "res://assets/scene/ship/pb/out/ship-window/ship-window.tileset.tres"
+  },
+  {
+   "theme": "office",
+   "name": "office-wall",
+   "tres": "res://assets/scene/office/pb/out/office-wall/office-wall.tileset.tres"
+  },
+  {
+   "theme": "office",
+   "name": "office-wallface",
+   "tres": "res://assets/scene/office/pb/out/office-wallface/office-wallface.tileset.tres"
+  },
+  {
+   "theme": "office",
+   "name": "office-wall-blob",
+   "tres": "res://assets/scene/office/pb/out/office-wall-blob/office-wall-blob.tileset.tres"
+  },
+  {
+   "theme": "office",
+   "name": "office-wallface-blob",
+   "tres": "res://assets/scene/office/pb/out/office-wallface-blob/office-wallface-blob.tileset.tres"
+  },
+  {
+   "theme": "office",
+   "name": "office-floor",
+   "tres": "res://assets/scene/office/pb/out/office-floor/office-floor.tileset.tres"
+  },
+  {
+   "theme": "office",
+   "name": "office-door",
+   "tres": "res://assets/scene/office/pb/out/office-door/office-door.tileset.tres"
+  },
+  {
+   "theme": "office",
+   "name": "office-window",
+   "tres": "res://assets/scene/office/pb/out/office-window/office-window.tileset.tres"
+  }
+ ],
+ "props": [
+  {
+   "theme": "hospital",
+   "name": "bed",
+   "dir": "res://assets/scene/hospital/pb/out/prop-bed",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "bench",
+   "dir": "res://assets/scene/hospital/pb/out/prop-bench",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "bottle_crate",
+   "dir": "res://assets/scene/hospital/pb/out/prop-bottle_crate",
+   "states": {
+    "name": "prop-bottle_crate",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "cabinet",
+   "dir": "res://assets/scene/hospital/pb/out/prop-cabinet",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "cable_reel",
+   "dir": "res://assets/scene/hospital/pb/out/prop-cable_reel",
+   "states": {
+    "name": "prop-cable_reel",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "cardboard_box",
+   "dir": "res://assets/scene/hospital/pb/out/prop-cardboard_box",
+   "states": {
+    "name": "prop-cardboard_box",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "cart",
+   "dir": "res://assets/scene/hospital/pb/out/prop-cart",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "chair_tipped",
+   "dir": "res://assets/scene/hospital/pb/out/prop-chair_tipped",
+   "states": {
+    "name": "prop-chair_tipped",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "intact": "frames/intact.png",
+     "tipped": "frames/tipped.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "chart_rack",
+   "dir": "res://assets/scene/hospital/pb/out/prop-chart_rack",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "curtain",
+   "dir": "res://assets/scene/hospital/pb/out/prop-curtain",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "door",
+   "dir": "res://assets/scene/hospital/pb/out/prop-door",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "elecbox",
+   "dir": "res://assets/scene/hospital/pb/out/prop-elecbox",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "gurney",
+   "dir": "res://assets/scene/hospital/pb/out/prop-gurney",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "iv_stand",
+   "dir": "res://assets/scene/hospital/pb/out/prop-iv_stand",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "light",
+   "dir": "res://assets/scene/hospital/pb/out/prop-light",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "mop_bucket",
+   "dir": "res://assets/scene/hospital/pb/out/prop-mop_bucket",
+   "states": {
+    "name": "prop-mop_bucket",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "o2",
+   "dir": "res://assets/scene/hospital/pb/out/prop-o2",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "op_table",
+   "dir": "res://assets/scene/hospital/pb/out/prop-op_table",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "ramp",
+   "dir": "res://assets/scene/hospital/pb/out/prop-ramp",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "screen_fold",
+   "dir": "res://assets/scene/hospital/pb/out/prop-screen_fold",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "sink",
+   "dir": "res://assets/scene/hospital/pb/out/prop-sink",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "stretcher",
+   "dir": "res://assets/scene/hospital/pb/out/prop-stretcher",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "surgical_light",
+   "dir": "res://assets/scene/hospital/pb/out/prop-surgical_light",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "tools_scatter",
+   "dir": "res://assets/scene/hospital/pb/out/prop-tools_scatter",
+   "states": {
+    "name": "prop-tools_scatter",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "trash",
+   "dir": "res://assets/scene/hospital/pb/out/prop-trash",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "trash_bag",
+   "dir": "res://assets/scene/hospital/pb/out/prop-trash_bag",
+   "states": {
+    "name": "prop-trash_bag",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "triage_desk",
+   "dir": "res://assets/scene/hospital/pb/out/prop-triage_desk",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "water_jug",
+   "dir": "res://assets/scene/hospital/pb/out/prop-water_jug",
+   "states": {
+    "name": "prop-water_jug",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "hospital",
+   "name": "wheelchair",
+   "dir": "res://assets/scene/hospital/pb/out/prop-wheelchair",
+   "states": {}
+  },
+  {
+   "theme": "hospital",
+   "name": "window",
+   "dir": "res://assets/scene/hospital/pb/out/prop-window",
+   "states": {}
+  },
+  {
+   "theme": "whitehouse",
+   "name": "bookshelf",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-bookshelf",
+   "states": {
+    "prop": "bookshelf",
+    "size": [
+     128,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "cart_serving",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-cart_serving",
+   "states": {
+    "prop": "cart_serving",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "chair",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-chair",
+   "states": {
+    "prop": "chair",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "column",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-column",
+   "states": {
+    "prop": "column",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "dining_table",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-dining_table",
+   "states": {
+    "prop": "dining_table",
+    "size": [
+     128,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "searched": "frames/searched.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "door",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-door",
+   "states": {
+    "prop": "door",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "elecbox",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-elecbox",
+   "states": {
+    "prop": "elecbox",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "fireplace",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-fireplace",
+   "states": {
+    "prop": "fireplace",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "flag",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-flag",
+   "states": {
+    "prop": "flag",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "grandfather_clock",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-grandfather_clock",
+   "states": {
+    "prop": "grandfather_clock",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "light",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-light",
+   "states": {
+    "prop": "light",
+    "size": [
+     128,
+     128
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "painting",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-painting",
+   "states": {
+    "prop": "painting",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "piano",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-piano",
+   "states": {
+    "prop": "piano",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "podium",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-podium",
+   "states": {
+    "prop": "podium",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "rug",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-rug",
+   "states": {
+    "prop": "rug",
+    "size": [
+     128,
+     128
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "rug_border",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-rug_border",
+   "states": {
+    "prop": "rug_border",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "screen",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-screen",
+   "states": {
+    "prop": "screen",
+    "size": [
+     128,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "security_monitor",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-security_monitor",
+   "states": {
+    "prop": "security_monitor",
+    "size": [
+     128,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "sofa",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-sofa",
+   "states": {
+    "prop": "sofa",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "vase",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-vase",
+   "states": {
+    "prop": "vase",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "whitehouse",
+   "name": "window",
+   "dir": "res://assets/scene/whitehouse/pb/out/prop-window",
+   "states": {
+    "prop": "window",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "intact": "frames/intact.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "barrel",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-barrel",
+   "states": {
+    "prop": "barrel",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "intact": "frames/intact.png",
+     "destroyed": "frames/destroyed.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "bottles",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-bottles",
+   "states": {
+    "name": "prop-bottles",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "box_flattened",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-box_flattened",
+   "states": {
+    "name": "prop-box_flattened",
+    "size": [
+     128,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "bucket",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-bucket",
+   "states": {
+    "name": "prop-bucket",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "cable_drum",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-cable_drum",
+   "states": {
+    "prop": "cable_drum",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "conveyor",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-conveyor",
+   "states": {
+    "prop": "conveyor",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "crane",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-crane",
+   "states": {
+    "prop": "crane",
+    "size": [
+     128,
+     128
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "crate",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-crate",
+   "states": {
+    "prop": "crate",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "crate_open",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-crate_open",
+   "states": {
+    "name": "prop-crate_open",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "crate_stack",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-crate_stack",
+   "states": {
+    "prop": "crate_stack",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "door",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-door",
+   "states": {
+    "prop": "door",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "elecbox",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-elecbox",
+   "states": {
+    "prop": "elecbox",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "forklift",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-forklift",
+   "states": {
+    "prop": "forklift",
+    "size": [
+     128,
+     128
+    ],
+    "interact": true,
+    "states": {
+     "off": "frames/off.png",
+     "on": "frames/on.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "light",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-light",
+   "states": {
+    "prop": "light",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "oil_can",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-oil_can",
+   "states": {
+    "name": "prop-oil_can",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "pallet",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-pallet",
+   "states": {
+    "prop": "pallet",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "pallet_broken",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-pallet_broken",
+   "states": {
+    "name": "prop-pallet_broken",
+    "size": [
+     128,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "pallet_jack",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-pallet_jack",
+   "states": {
+    "prop": "pallet_jack",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "pallet_stack",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-pallet_stack",
+   "states": {
+    "prop": "pallet_stack",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "rack",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-rack",
+   "states": {
+    "prop": "rack",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "rack_row",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-rack_row",
+   "states": {
+    "prop": "rack_row",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "sandbag",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-sandbag",
+   "states": {
+    "prop": "sandbag",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "scale",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-scale",
+   "states": {
+    "prop": "scale",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "toolbox",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-toolbox",
+   "states": {
+    "prop": "toolbox",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "tools_scatter",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-tools_scatter",
+   "states": {
+    "name": "prop-tools_scatter",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "trash_bag",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-trash_bag",
+   "states": {
+    "name": "prop-trash_bag",
+    "size": [
+     64,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "wheelbarrow",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-wheelbarrow",
+   "states": {
+    "name": "prop-wheelbarrow",
+    "size": [
+     128,
+     64
+    ],
+    "kind": "clutter",
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "window",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-window",
+   "states": {
+    "prop": "window",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "intact": "frames/intact.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  },
+  {
+   "theme": "warehouse",
+   "name": "workbench",
+   "dir": "res://assets/scene/warehouse/pb/out/prop-workbench",
+   "states": {
+    "prop": "workbench",
+    "size": [
+     128,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "searched": "frames/searched.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "barrel",
+   "dir": "res://assets/scene/ship/pb/out/prop-barrel",
+   "states": {
+    "prop": "barrel",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "intact": "frames/intact.png",
+     "destroyed": "frames/destroyed.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "console",
+   "dir": "res://assets/scene/ship/pb/out/prop-console",
+   "states": {
+    "prop": "console",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "container",
+   "dir": "res://assets/scene/ship/pb/out/prop-container",
+   "states": {
+    "prop": "container",
+    "size": [
+     128,
+     128
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "deck_grate",
+   "dir": "res://assets/scene/ship/pb/out/prop-deck_grate",
+   "states": {
+    "prop": "deck_grate",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "door",
+   "dir": "res://assets/scene/ship/pb/out/prop-door",
+   "states": {
+    "prop": "door",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "elecbox",
+   "dir": "res://assets/scene/ship/pb/out/prop-elecbox",
+   "states": {
+    "prop": "elecbox",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "engine",
+   "dir": "res://assets/scene/ship/pb/out/prop-engine",
+   "states": {
+    "prop": "engine",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "extinguisher",
+   "dir": "res://assets/scene/ship/pb/out/prop-extinguisher",
+   "states": {
+    "prop": "extinguisher",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "intact": "frames/intact.png",
+     "destroyed": "frames/destroyed.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "gangway",
+   "dir": "res://assets/scene/ship/pb/out/prop-gangway",
+   "states": {
+    "prop": "gangway",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "hatch",
+   "dir": "res://assets/scene/ship/pb/out/prop-hatch",
+   "states": {
+    "prop": "hatch",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "life_raft",
+   "dir": "res://assets/scene/ship/pb/out/prop-life_raft",
+   "states": {
+    "prop": "life_raft",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "lifeboat",
+   "dir": "res://assets/scene/ship/pb/out/prop-lifeboat",
+   "states": {
+    "prop": "lifeboat",
+    "size": [
+     128,
+     128
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "lifebuoy",
+   "dir": "res://assets/scene/ship/pb/out/prop-lifebuoy",
+   "states": {
+    "prop": "lifebuoy",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "light",
+   "dir": "res://assets/scene/ship/pb/out/prop-light",
+   "states": {
+    "prop": "light",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "locker",
+   "dir": "res://assets/scene/ship/pb/out/prop-locker",
+   "states": {
+    "prop": "locker",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "manifold",
+   "dir": "res://assets/scene/ship/pb/out/prop-manifold",
+   "states": {
+    "prop": "manifold",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "pipes",
+   "dir": "res://assets/scene/ship/pb/out/prop-pipes",
+   "states": {
+    "prop": "pipes",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "rope_coil",
+   "dir": "res://assets/scene/ship/pb/out/prop-rope_coil",
+   "states": {
+    "prop": "rope_coil",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "vent",
+   "dir": "res://assets/scene/ship/pb/out/prop-vent",
+   "states": {
+    "prop": "vent",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "winch",
+   "dir": "res://assets/scene/ship/pb/out/prop-winch",
+   "states": {
+    "prop": "winch",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "ship",
+   "name": "window",
+   "dir": "res://assets/scene/ship/pb/out/prop-window",
+   "states": {
+    "prop": "window",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "intact": "frames/intact.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "chair",
+   "dir": "res://assets/scene/office/pb/out/prop-chair",
+   "states": {
+    "prop": "chair",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "coffee",
+   "dir": "res://assets/scene/office/pb/out/prop-coffee",
+   "states": {
+    "prop": "coffee",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "copier",
+   "dir": "res://assets/scene/office/pb/out/prop-copier",
+   "states": {
+    "prop": "copier",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "desk",
+   "dir": "res://assets/scene/office/pb/out/prop-desk",
+   "states": {
+    "prop": "desk",
+    "size": [
+     128,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "searched": "frames/searched.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "door",
+   "dir": "res://assets/scene/office/pb/out/prop-door",
+   "states": {
+    "prop": "door",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "elecbox",
+   "dir": "res://assets/scene/office/pb/out/prop-elecbox",
+   "states": {
+    "prop": "elecbox",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "file_cabinet",
+   "dir": "res://assets/scene/office/pb/out/prop-file_cabinet",
+   "states": {
+    "prop": "file_cabinet",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "open": "frames/open.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "fire_hydrant",
+   "dir": "res://assets/scene/office/pb/out/prop-fire_hydrant",
+   "states": {
+    "prop": "fire_hydrant",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "light",
+   "dir": "res://assets/scene/office/pb/out/prop-light",
+   "states": {
+    "prop": "light",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "on": "frames/on.png",
+     "off": "frames/off.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "meeting_table",
+   "dir": "res://assets/scene/office/pb/out/prop-meeting_table",
+   "states": {
+    "prop": "meeting_table",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "partition",
+   "dir": "res://assets/scene/office/pb/out/prop-partition",
+   "states": {
+    "prop": "partition",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "plant",
+   "dir": "res://assets/scene/office/pb/out/prop-plant",
+   "states": {
+    "prop": "plant",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "printer",
+   "dir": "res://assets/scene/office/pb/out/prop-printer",
+   "states": {
+    "prop": "printer",
+    "size": [
+     128,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "closed": "frames/closed.png",
+     "searched": "frames/searched.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "projector",
+   "dir": "res://assets/scene/office/pb/out/prop-projector",
+   "states": {
+    "prop": "projector",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "server_rack",
+   "dir": "res://assets/scene/office/pb/out/prop-server_rack",
+   "states": {
+    "prop": "server_rack",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "shredder",
+   "dir": "res://assets/scene/office/pb/out/prop-shredder",
+   "states": {
+    "prop": "shredder",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "vending",
+   "dir": "res://assets/scene/office/pb/out/prop-vending",
+   "states": {
+    "prop": "vending",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "water",
+   "dir": "res://assets/scene/office/pb/out/prop-water",
+   "states": {
+    "prop": "water",
+    "size": [
+     64,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "whiteboard",
+   "dir": "res://assets/scene/office/pb/out/prop-whiteboard",
+   "states": {
+    "prop": "whiteboard",
+    "size": [
+     128,
+     64
+    ],
+    "interact": false,
+    "states": {
+     "default": "frames/default.png"
+    }
+   }
+  },
+  {
+   "theme": "office",
+   "name": "window",
+   "dir": "res://assets/scene/office/pb/out/prop-window",
+   "states": {
+    "prop": "window",
+    "size": [
+     64,
+     64
+    ],
+    "interact": true,
+    "states": {
+     "intact": "frames/intact.png",
+     "broken": "frames/broken.png"
+    }
+   }
+  }
+ ],
+ "decals": [
+  {
+   "theme": "hospital",
+   "name": "backpack",
+   "dir": "res://assets/scene/hospital/pb/out/decal-backpack"
+  },
+  {
+   "theme": "hospital",
+   "name": "blood_drag",
+   "dir": "res://assets/scene/hospital/pb/out/decal-blood_drag"
+  },
+  {
+   "theme": "hospital",
+   "name": "blood_pool",
+   "dir": "res://assets/scene/hospital/pb/out/decal-blood_pool"
+  },
+  {
+   "theme": "hospital",
+   "name": "blood_small",
+   "dir": "res://assets/scene/hospital/pb/out/decal-blood_small"
+  },
+  {
+   "theme": "hospital",
+   "name": "bullet_hole_a",
+   "dir": "res://assets/scene/hospital/pb/out/decal-bullet_hole_a"
+  },
+  {
+   "theme": "hospital",
+   "name": "bullet_hole_b",
+   "dir": "res://assets/scene/hospital/pb/out/decal-bullet_hole_b"
+  },
+  {
+   "theme": "hospital",
+   "name": "casing",
+   "dir": "res://assets/scene/hospital/pb/out/decal-casing"
+  },
+  {
+   "theme": "hospital",
+   "name": "cigarette",
+   "dir": "res://assets/scene/hospital/pb/out/decal-cigarette"
+  },
+  {
+   "theme": "hospital",
+   "name": "drag_marks",
+   "dir": "res://assets/scene/hospital/pb/out/decal-drag_marks"
+  },
+  {
+   "theme": "hospital",
+   "name": "footprints",
+   "dir": "res://assets/scene/hospital/pb/out/decal-footprints"
+  },
+  {
+   "theme": "hospital",
+   "name": "glass_shards",
+   "dir": "res://assets/scene/hospital/pb/out/decal-glass_shards"
+  },
+  {
+   "theme": "hospital",
+   "name": "handprint",
+   "dir": "res://assets/scene/hospital/pb/out/decal-handprint"
+  },
+  {
+   "theme": "hospital",
+   "name": "headwrap",
+   "dir": "res://assets/scene/hospital/pb/out/decal-headwrap"
+  },
+  {
+   "theme": "hospital",
+   "name": "jerry_trace",
+   "dir": "res://assets/scene/hospital/pb/out/decal-jerry_trace"
+  },
+  {
+   "theme": "hospital",
+   "name": "leaflet",
+   "dir": "res://assets/scene/hospital/pb/out/decal-leaflet"
+  },
+  {
+   "theme": "hospital",
+   "name": "magazine_scatter",
+   "dir": "res://assets/scene/hospital/pb/out/decal-magazine_scatter"
+  },
+  {
+   "theme": "hospital",
+   "name": "paper_scraps",
+   "dir": "res://assets/scene/hospital/pb/out/decal-paper_scraps"
+  },
+  {
+   "theme": "hospital",
+   "name": "prayer_rug",
+   "dir": "res://assets/scene/hospital/pb/out/decal-prayer_rug"
+  },
+  {
+   "theme": "hospital",
+   "name": "puddle",
+   "dir": "res://assets/scene/hospital/pb/out/decal-puddle"
+  },
+  {
+   "theme": "hospital",
+   "name": "razor_wire",
+   "dir": "res://assets/scene/hospital/pb/out/decal-razor_wire"
+  },
+  {
+   "theme": "warehouse",
+   "name": "backpack",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-backpack"
+  },
+  {
+   "theme": "warehouse",
+   "name": "blood_drag",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-blood_drag"
+  },
+  {
+   "theme": "warehouse",
+   "name": "blood_pool",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-blood_pool"
+  },
+  {
+   "theme": "warehouse",
+   "name": "blood_small",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-blood_small"
+  },
+  {
+   "theme": "warehouse",
+   "name": "bullet_hole_a",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-bullet_hole_a"
+  },
+  {
+   "theme": "warehouse",
+   "name": "bullet_hole_b",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-bullet_hole_b"
+  },
+  {
+   "theme": "warehouse",
+   "name": "casing",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-casing"
+  },
+  {
+   "theme": "warehouse",
+   "name": "cigarette",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-cigarette"
+  },
+  {
+   "theme": "warehouse",
+   "name": "drag_marks",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-drag_marks"
+  },
+  {
+   "theme": "warehouse",
+   "name": "footprints",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-footprints"
+  },
+  {
+   "theme": "warehouse",
+   "name": "glass_shards",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-glass_shards"
+  },
+  {
+   "theme": "warehouse",
+   "name": "handprint",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-handprint"
+  },
+  {
+   "theme": "warehouse",
+   "name": "headwrap",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-headwrap"
+  },
+  {
+   "theme": "warehouse",
+   "name": "jerry_trace",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-jerry_trace"
+  },
+  {
+   "theme": "warehouse",
+   "name": "leaflet",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-leaflet"
+  },
+  {
+   "theme": "warehouse",
+   "name": "magazine_scatter",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-magazine_scatter"
+  },
+  {
+   "theme": "warehouse",
+   "name": "paper_scraps",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-paper_scraps"
+  },
+  {
+   "theme": "warehouse",
+   "name": "prayer_rug",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-prayer_rug"
+  },
+  {
+   "theme": "warehouse",
+   "name": "puddle",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-puddle"
+  },
+  {
+   "theme": "warehouse",
+   "name": "razor_wire",
+   "dir": "res://assets/scene/warehouse/pb/out/decal-razor_wire"
+  }
+ ],
+ "clutter": [],
+ "units": {
+  "dir": "res://assets/units_top",
+  "frame_w": 32,
+  "frame_h": 32,
+  "dirs": [
+   "down",
+   "se",
+   "right",
+   "ne",
+   "up",
+   "nw",
+   "left",
+   "sw"
+  ],
+  "frames": {
+   "stand": 1,
+   "aim": 2,
+   "walk": 4,
+   "fire": 3
+  },
+  "draw_order": [
+   "pack",
+   "body",
+   "vest",
+   "small_body",
+   "head",
+   "small_head",
+   "weapon"
+  ],
+  "anchor": "center: Rect2(pos.x - 16, pos.y - 16, 32, 32)",
+  "layer_files": {
+   "body": "body_<底子>_<state>.png",
+   "pack": "gear_pack_<型>_<state>.png",
+   "vest": "gear_vest_<型>_<state>.png",
+   "head": "gear_head_<型>_<state>.png",
+   "weapon": "weapon_<型>_<state>.png",
+   "small_body": "gear_small_body_<型>_<state>.png",
+   "small_head": "gear_small_head_<型>_<state>.png"
+  },
+  "variants": []
+ },
+ "fx": [
+  {
+   "name": "cannon-smoke.png",
+   "path": "res://assets/fx/pb/cannon-smoke/animations/cannon-smoke.png"
+  },
+  {
+   "name": "cannon-smoke.png",
+   "path": "res://assets/fx/pb/cannon-smoke/cannon-smoke.png"
+  },
+  {
+   "name": "cannon-smoke-0.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-0.png"
+  },
+  {
+   "name": "cannon-smoke-1.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-1.png"
+  },
+  {
+   "name": "cannon-smoke-10.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-10.png"
+  },
+  {
+   "name": "cannon-smoke-11.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-11.png"
+  },
+  {
+   "name": "cannon-smoke-12.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-12.png"
+  },
+  {
+   "name": "cannon-smoke-13.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-13.png"
+  },
+  {
+   "name": "cannon-smoke-14.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-14.png"
+  },
+  {
+   "name": "cannon-smoke-15.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-15.png"
+  },
+  {
+   "name": "cannon-smoke-16.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-16.png"
+  },
+  {
+   "name": "cannon-smoke-17.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-17.png"
+  },
+  {
+   "name": "cannon-smoke-18.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-18.png"
+  },
+  {
+   "name": "cannon-smoke-19.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-19.png"
+  },
+  {
+   "name": "cannon-smoke-2.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-2.png"
+  },
+  {
+   "name": "cannon-smoke-20.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-20.png"
+  },
+  {
+   "name": "cannon-smoke-21.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-21.png"
+  },
+  {
+   "name": "cannon-smoke-22.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-22.png"
+  },
+  {
+   "name": "cannon-smoke-23.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-23.png"
+  },
+  {
+   "name": "cannon-smoke-24.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-24.png"
+  },
+  {
+   "name": "cannon-smoke-25.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-25.png"
+  },
+  {
+   "name": "cannon-smoke-26.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-26.png"
+  },
+  {
+   "name": "cannon-smoke-27.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-27.png"
+  },
+  {
+   "name": "cannon-smoke-28.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-28.png"
+  },
+  {
+   "name": "cannon-smoke-29.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-29.png"
+  },
+  {
+   "name": "cannon-smoke-3.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-3.png"
+  },
+  {
+   "name": "cannon-smoke-30.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-30.png"
+  },
+  {
+   "name": "cannon-smoke-31.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-31.png"
+  },
+  {
+   "name": "cannon-smoke-32.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-32.png"
+  },
+  {
+   "name": "cannon-smoke-33.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-33.png"
+  },
+  {
+   "name": "cannon-smoke-34.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-34.png"
+  },
+  {
+   "name": "cannon-smoke-35.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-35.png"
+  },
+  {
+   "name": "cannon-smoke-36.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-36.png"
+  },
+  {
+   "name": "cannon-smoke-37.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-37.png"
+  },
+  {
+   "name": "cannon-smoke-38.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-38.png"
+  },
+  {
+   "name": "cannon-smoke-39.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-39.png"
+  },
+  {
+   "name": "cannon-smoke-4.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-4.png"
+  },
+  {
+   "name": "cannon-smoke-40.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-40.png"
+  },
+  {
+   "name": "cannon-smoke-41.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-41.png"
+  },
+  {
+   "name": "cannon-smoke-42.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-42.png"
+  },
+  {
+   "name": "cannon-smoke-43.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-43.png"
+  },
+  {
+   "name": "cannon-smoke-5.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-5.png"
+  },
+  {
+   "name": "cannon-smoke-6.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-6.png"
+  },
+  {
+   "name": "cannon-smoke-7.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-7.png"
+  },
+  {
+   "name": "cannon-smoke-8.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-8.png"
+  },
+  {
+   "name": "cannon-smoke-9.png",
+   "path": "res://assets/fx/pb/cannon-smoke/frames/cannon-smoke-9.png"
+  },
+  {
+   "name": "dust-puff.png",
+   "path": "res://assets/fx/pb/dust-puff/animations/dust-puff.png"
+  },
+  {
+   "name": "dust-puff.png",
+   "path": "res://assets/fx/pb/dust-puff/dust-puff.png"
+  },
+  {
+   "name": "dust-puff-0.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-0.png"
+  },
+  {
+   "name": "dust-puff-1.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-1.png"
+  },
+  {
+   "name": "dust-puff-10.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-10.png"
+  },
+  {
+   "name": "dust-puff-11.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-11.png"
+  },
+  {
+   "name": "dust-puff-2.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-2.png"
+  },
+  {
+   "name": "dust-puff-3.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-3.png"
+  },
+  {
+   "name": "dust-puff-4.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-4.png"
+  },
+  {
+   "name": "dust-puff-5.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-5.png"
+  },
+  {
+   "name": "dust-puff-6.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-6.png"
+  },
+  {
+   "name": "dust-puff-7.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-7.png"
+  },
+  {
+   "name": "dust-puff-8.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-8.png"
+  },
+  {
+   "name": "dust-puff-9.png",
+   "path": "res://assets/fx/pb/dust-puff/frames/dust-puff-9.png"
+  },
+  {
+   "name": "explosion.png",
+   "path": "res://assets/fx/pb/explosion/animations/explosion.png"
+  },
+  {
+   "name": "explosion.png",
+   "path": "res://assets/fx/pb/explosion/explosion.png"
+  },
+  {
+   "name": "explosion-0.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-0.png"
+  },
+  {
+   "name": "explosion-1.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-1.png"
+  },
+  {
+   "name": "explosion-10.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-10.png"
+  },
+  {
+   "name": "explosion-11.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-11.png"
+  },
+  {
+   "name": "explosion-12.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-12.png"
+  },
+  {
+   "name": "explosion-13.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-13.png"
+  },
+  {
+   "name": "explosion-14.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-14.png"
+  },
+  {
+   "name": "explosion-15.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-15.png"
+  },
+  {
+   "name": "explosion-16.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-16.png"
+  },
+  {
+   "name": "explosion-17.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-17.png"
+  },
+  {
+   "name": "explosion-18.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-18.png"
+  },
+  {
+   "name": "explosion-19.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-19.png"
+  },
+  {
+   "name": "explosion-2.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-2.png"
+  },
+  {
+   "name": "explosion-20.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-20.png"
+  },
+  {
+   "name": "explosion-21.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-21.png"
+  },
+  {
+   "name": "explosion-22.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-22.png"
+  },
+  {
+   "name": "explosion-23.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-23.png"
+  },
+  {
+   "name": "explosion-24.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-24.png"
+  },
+  {
+   "name": "explosion-25.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-25.png"
+  },
+  {
+   "name": "explosion-26.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-26.png"
+  },
+  {
+   "name": "explosion-27.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-27.png"
+  },
+  {
+   "name": "explosion-28.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-28.png"
+  },
+  {
+   "name": "explosion-29.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-29.png"
+  },
+  {
+   "name": "explosion-3.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-3.png"
+  },
+  {
+   "name": "explosion-30.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-30.png"
+  },
+  {
+   "name": "explosion-31.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-31.png"
+  },
+  {
+   "name": "explosion-4.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-4.png"
+  },
+  {
+   "name": "explosion-5.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-5.png"
+  },
+  {
+   "name": "explosion-6.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-6.png"
+  },
+  {
+   "name": "explosion-7.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-7.png"
+  },
+  {
+   "name": "explosion-8.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-8.png"
+  },
+  {
+   "name": "explosion-9.png",
+   "path": "res://assets/fx/pb/explosion/frames/explosion-9.png"
+  },
+  {
+   "name": "shadow_128x64.png",
+   "path": "res://assets/fx/shadow_128x64.png"
+  },
+  {
+   "name": "shadow_16x8.png",
+   "path": "res://assets/fx/shadow_16x8.png"
+  },
+  {
+   "name": "shadow_32x16.png",
+   "path": "res://assets/fx/shadow_32x16.png"
+  },
+  {
+   "name": "shadow_64x32.png",
+   "path": "res://assets/fx/shadow_64x32.png"
+  }
+ ]
+}

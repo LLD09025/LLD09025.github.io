@@ -1,11 +1,17 @@
 {
-  "total": 106,
+  "total": 112,
   "assets": [
     {
       "name": "folia-2.4.2-rear.apk",
       "tag": "apk-folia-2.4.2-rear",
       "size": 20414586,
-      "count": 10
+      "count": 11
+    },
+    {
+      "name": "caiji-9.0.apk",
+      "tag": "apk-caiji-9.0",
+      "size": 10131966,
+      "count": 7
     },
     {
       "name": "caiji-5.2.apk",
@@ -84,12 +90,6 @@
       "tag": "win-xiaoyu-0.1",
       "size": 3792986,
       "count": 3
-    },
-    {
-      "name": "caiji-9.0.apk",
-      "tag": "apk-caiji-9.0",
-      "size": 10131966,
-      "count": 2
     },
     {
       "name": "caiji-8.0.apk",
@@ -236,11 +236,11 @@
       "count": 0
     },
     {
-      "name": "shottext-2.9.apk",
+      "name": "shottext-3.5.apk",
       "tag": "local",
-      "size": 1381224,
+      "size": 1384854,
       "count": 0
     }
   ],
-  "updated": "2026-12-19T07:13:36+00:00"
+  "updated": "2026-12-19T13:07:05+00:00"
 }

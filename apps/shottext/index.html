@@ -288,14 +288,15 @@ input[type=color]{width:42px;height:34px;padding:2px;background:#0f141c;border:1
       <label><span class="lb">宽</span><input id="pW" type="number" step="1"></label>
       <label><span class="lb">高</span><input id="pH" type="number" step="1"></label>
     </div>
-
-    </details>
-<details class="grp"><summary>快捷样式</summary>
-<div class="r">
+    <div class="r">
       <span class="lb">透视</span>
       <button class="thin" id="btnPersp">开启透视</button>
       <button class="thin ghost" id="btnRect">回到矩形</button>
     </div>
+
+
+    </details>
+<details class="grp"><summary>快捷样式</summary>
 
     <div class="r">
       <span class="lb">样式</span>
@@ -806,15 +807,8 @@ function renderBlockOff(b) {
   const c = cv2.getContext('2d');
   c.translate(-b.x, -b.y);
   paintBlock(c, b);
-  if (b.quad) {
-    const lq = b.quad.map(pt => [pt[0] - b.x, pt[1] - b.y]);
-    c.globalCompositeOperation = 'destination-in';
-    c.beginPath();
-    c.moveTo(lq[0][0], lq[0][1]); c.lineTo(lq[1][0], lq[1][1]);
-    c.lineTo(lq[3][0], lq[3][1]); c.lineTo(lq[2][0], lq[2][1]);
-    c.closePath(); c.fill();
-    c.globalCompositeOperation = 'source-over';
-  }
+  // 不需要在这里按四边形裁切：warpTo 会按三角形裁剪到四边形内。
+  // （早先版本用 destination-in 裁切，会把整块内容清空，是 bug。）
   return cv2;
 }
 

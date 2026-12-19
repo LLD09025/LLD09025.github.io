@@ -3,6 +3,12 @@ name: stamp-sw
 # 谁改页面谁要跑 stamp-sw.py，但总有人忘。
 # 这个工作流兜底：推到 main 之后自动算一次，版本落后就自己提交。
 # 自己的提交带 [skip ci]，不会无限套娃。
+#
+# 并发说明：连着两次 push 会触发两个 run，而 checkout 拿的是「触发那一次
+# 的 SHA」，不是 main 最新 —— 于是两个 run 会各自改同一行 VERSION，
+# rebase 时必然冲突，一个成功一个失败（2026-12-19 那次就是这样）。
+# 所以这里不直接提交自己算的结果，而是每轮先 fetch + reset 到最新 main
+# 再重算；被抢先就重来一轮。谁最后推上去谁的结果就是对的。
 
 on:
   push:
@@ -28,29 +34,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          ref: main
 
-      - name: 算并写版本号
-        run: python3 scripts/stamp-sw.py
-
-      - name: 有变化就提交
+      - name: 从最新 main 重算版本号，落后就提交并推送
         run: |
-          if git diff --quiet -- sw.js; then
-            echo "sw.js 已经是最新，不用动"
-            exit 0
-          fi
-          echo "版本落后，提交修正："
-          git diff --unified=0 -- sw.js | head -20
           git config user.name  "lld-bot"
           git config user.email "3900178448@qq.com"
-          git add sw.js
-          git commit -m "自动同步 sw 版本号 [skip ci]"
-          for i in 1 2 3; do
-            git fetch origin main
-            git rebase origin/main || { echo "rebase 冲突，放弃，等下一个人手动跑"; exit 1; }
-            if git push origin HEAD:main; then
-              echo "已推送"; exit 0
+          for i in 1 2 3 4; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 scripts/stamp-sw.py
+            if git diff --quiet -- sw.js; then
+              echo "sw.js 已经是最新，不用动"
+              exit 0
             fi
+            echo "版本落后，提交修正（第 $i 轮）："
+            git diff --unified=0 -- sw.js | head -20
+            git add sw.js
+            git commit -q -m "自动同步 sw 版本号 [skip ci]"
+            if git push origin HEAD:main; then
+              echo "已推送"
+              exit 0
+            fi
+            echo "被别的提交抢先，重算一次"
             sleep 3
           done
-          echo "推了三次没成功"; exit 1
+          echo "连推 4 轮都没成功"
+          exit 1

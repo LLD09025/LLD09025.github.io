@@ -1,12 +1,6 @@
 {
-  "total": 118,
+  "total": 104,
   "assets": [
-    {
-      "name": "dsh-1.3.0.apk",
-      "tag": "apk-dsh-1.3.0",
-      "size": 124623,
-      "count": 15
-    },
     {
       "name": "folia-2.4.2-rear.apk",
       "tag": "apk-folia-2.4.2-rear",
@@ -90,6 +84,12 @@
       "tag": "win-xiaoyu-0.1",
       "size": 3792986,
       "count": 3
+    },
+    {
+      "name": "caiji-8.0.apk",
+      "tag": "apk-caiji-8.0",
+      "size": 10074312,
+      "count": 2
     },
     {
       "name": "caiji-7.8.apk",
@@ -200,16 +200,16 @@
       "count": 2
     },
     {
-      "name": "caiji-8.0.apk",
-      "tag": "apk-caiji-8.0",
-      "size": 10074312,
-      "count": 1
-    },
-    {
       "name": "dsh-0.31.0.apk",
       "tag": "apk-dsh-0.31.0",
       "size": 82082973,
       "count": 1
+    },
+    {
+      "name": "caiji-9.0.apk",
+      "tag": "apk-caiji-9.0",
+      "size": 10131966,
+      "count": 0
     },
     {
       "name": "AudioLab-1.0.apk",
@@ -242,5 +242,5 @@
       "count": 0
     }
   ],
-  "updated": "2026-12-18T19:08:36+00:00"
+  "updated": "2026-12-19T01:23:05+00:00"
 }

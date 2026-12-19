@@ -712,25 +712,31 @@ function quadScanlines(q) {
   }
   return out;
 }
-// 把离屏画布按网格细分贴到四边形上（canvas2d 没有真透视，用小格仿射近似）
+// 把离屏画布按网格细分贴到四边形上。
+// canvas2d 只有仿射，没有透视 —— 所以每格拆成两个三角形，各自精确贴（误差为 0）。
 function warpTo(c, srcCv, q, N) {
   const sw = srcCv.width, sh = srcCv.height;
   const cw = sw / N, chh = sh / N;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const q00 = quadPt(q, i / N, j / N), q10 = quadPt(q, (i + 1) / N, j / N),
-          q01 = quadPt(q, i / N, (j + 1) / N), q11 = quadPt(q, (i + 1) / N, (j + 1) / N);
-    const a = (q10[0] - q00[0]) / cw, b2 = (q10[1] - q00[1]) / cw;
-    const cc = (q01[0] - q00[0]) / chh, d = (q01[1] - q00[1]) / chh;
-    const e = q00[0] - a * (i * cw) - cc * (j * chh);
-    const f = q00[1] - b2 * (i * cw) - d * (j * chh);
+
+  const tri = (s0, s1, s2, d0, d1, d2) => {
+    const a1 = (d1[0] - d0[0]) / (s1[0] - s0[0] || 1), b1 = (d1[1] - d0[1]) / (s1[0] - s0[0] || 1);
+    const c1 = (d2[0] - d0[0]) / (s2[1] - s0[1] || 1), d1v = (d2[1] - d0[1]) / (s2[1] - s0[1] || 1);
+    const e1 = d0[0] - a1 * s0[0] - c1 * s0[1], f1 = d0[1] - b1 * s0[0] - d1v * s0[1];
     c.save();
     c.beginPath();
-    c.moveTo(q00[0], q00[1]); c.lineTo(q10[0], q10[1]);
-    c.lineTo(q11[0], q11[1]); c.lineTo(q01[0], q01[1]); c.closePath();
+    c.moveTo(d0[0], d0[1]); c.lineTo(d1[0], d1[1]); c.lineTo(d2[0], d2[1]); c.closePath();
     c.clip();
-    c.transform(a, b2, cc, d, e, f);
+    c.transform(a1, b1, c1, d1v, e1, f1);
     c.drawImage(srcCv, 0, 0);
     c.restore();
+  };
+
+  for (let j = 0; j < N; j++) for (let i2 = 0; i2 < N; i2++) {
+    const q00 = quadPt(q, i2 / N, j / N), q10 = quadPt(q, (i2 + 1) / N, j / N),
+          q01 = quadPt(q, i2 / N, (j + 1) / N), q11 = quadPt(q, (i2 + 1) / N, (j + 1) / N);
+    const sx0 = i2 * cw, sy0 = j * chh, sx1 = (i2 + 1) * cw, sy1 = (j + 1) * chh;
+    tri([sx0, sy0], [sx1, sy0], [sx0, sy1], q00, q10, q01);
+    tri([sx1, sy1], [sx0, sy1], [sx1, sy0], q11, q01, q10);
   }
 }
 

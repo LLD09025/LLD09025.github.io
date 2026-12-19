@@ -92,6 +92,7 @@ export function createMatch({ mode, players, options = {}, seed = Date.now() }) 
   if (mode === 'moba') initMoba(state);
   if (mode === 'arena') initArena(state);
   if (mode === 'card') initCard(state, rng);
+  if (mode === 'identity') initIdentity(state, rng);
   return state;
 }
 
@@ -554,7 +555,7 @@ function updateMonsters(state) {
 export function setInput(state, pid, input) {
   const p = state.players.find(x => x.id === pid);
   if (!p) return;
-  if (state.mode === 'card') return cardInput(state, p, input);
+  if (state.mode === 'card' || state.mode === 'identity') return cardInput(state, p, input);
 
   // 非移动类指令（买装备 / 用道具），先处理掉
   if (input.type === 'buy') { buyUpgrade(state, p, input.id); return; }
@@ -582,7 +583,7 @@ export function tick(state) {
   if (state.phase === 'over') return flushEvents(state);
   state.events = [];
   state.t += DT;
-  if (state.mode === 'card') { cardTick(state); return flushEvents(state); }
+  if (state.mode === 'card' || state.mode === 'identity') { cardTick(state); return flushEvents(state); }
 
   const w = state.world;
   for (const p of state.players) {
@@ -1312,6 +1313,183 @@ const CARD_DEFS = [
   { id: 'chidao', name: '驰道', type: 'equip', slot: 'horse', color: 'red', n: 1, text: '双方之间的距离 -1（秦驰道，双向）' },
 ];
 
+// ---------------- 多人身份局（战国杀·合纵局）----------------
+// 4 种身份，全部战国典故命名：君王 / 相邦 / 叛军 / 纵横家（0~1 个）
+export const IDENTITY_ROLES = {
+  lord:       { name: '君王',   public: true,  desc: '身份明置、体力上限 +1；杀光所有叛军与纵横家' },
+  chancellor: { name: '相邦',   public: false, desc: '身份隐藏；保君王，帮他杀光叛军与纵横家' },
+  rebel:      { name: '叛军',   public: false, desc: '身份隐藏；杀死君王' },
+  schemer:    { name: '纵横家', public: false, desc: '身份隐藏；先让其他人死，最后与君王单挑并杀死他' },
+};
+// 人数配置（座位随机分配这些身份）
+// 人数配置（座位随机分配这些身份）。**相邦数量跟着叛军走**：
+// 原表 4~5 人是 1 相邦 vs 1~2 叛军 → 君王方 98%/70%（太稳），6 人是 1 相邦 vs 3 叛军 → 君王方 0%（太崩）。
+// 240 局实测后按"相邦 ≈ 叛军"重排，让各人数的胜率都落在合理区间（数据见 test/identity.mjs 输出）。
+export const IDENTITY_SETUPS = {
+  3: ['lord', 'rebel', 'schemer'],                                                  // 君王 1 / 叛军 1
+  4: ['lord', 'rebel', 'rebel', 'schemer'],                                         // 君王 1 / 叛军 2
+  5: ['lord', 'chancellor', 'rebel', 'rebel', 'schemer'],                           // 相邦 1 / 叛军 2
+  6: ['lord', 'chancellor', 'chancellor', 'rebel', 'rebel', 'schemer'],             // 相邦 2 / 叛军 2
+  7: ['lord', 'chancellor', 'chancellor', 'rebel', 'rebel', 'rebel', 'schemer'],    // 相邦 2 / 叛军 3
+  8: ['lord', 'chancellor', 'chancellor', 'chancellor', 'rebel', 'rebel', 'rebel', 'schemer'],  // 相邦 3 / 叛军 3
+};
+export const IDENTITY_MIN = 3;
+export const IDENTITY_MAX = 8;
+export const isIdentity = (state) => state.mode === 'identity';
+
+// 存活玩家的座位环（距离计算用；死了就被跳过）
+function identitySeatRing(state) {
+  return state.players.filter(p => p.alive !== false).map(p => p.seat).sort((a, b) => a - b);
+}
+const IDENTITY_ROLE_NAME = (role) => (IDENTITY_ROLES[role] || {}).name || role;
+const identityRoleOf = (state, role) => state.players.find(p => p.role === role) || null;
+
+// 身份局目标选择：只接受指令里显式给的 target（避免误伤队友）
+function identityTargetFor(state, p, card, input) {
+  const want = input?.target;
+  if (want === undefined || want === null) return null;   // 必须显式指定，绝不自动挑（否则容易误伤队友）
+  const t = state.players.find(x => x.id === want);
+  if (!t || t.id === p.id || t.alive === false) return null;
+  return t;
+}
+// 从 p 出发、按下标环找最近的一个"允许攻击"的玩家（range 内优先）
+function identityNearest(state, p, filter) {
+  const ring = identitySeatRing(state);
+  let best = null, bd = 1e9;
+  for (const o of state.players) {
+    if (o.id === p.id || o.alive === false) continue;
+    if (filter && !filter(o)) continue;
+    const d = cardDistance(state, p, o);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+// 座位顺序里的下一个存活玩家（火牛阵转移等用）
+function identityNextAlive(state, p) {
+  const n = state.players.length;
+  for (let k = 1; k <= n; k++) {
+    const q = state.players[(p.seat + k) % n];
+    if (q && q.alive !== false && q.id !== p.id) return q;
+  }
+  return null;
+}
+
+function initIdentity(state, rng) {
+  const n = Math.max(IDENTITY_MIN, Math.min(IDENTITY_MAX, state.players.length));
+  const roles = shuffleArr((IDENTITY_SETUPS[n] || IDENTITY_SETUPS[IDENTITY_MIN]).slice(), rng ?? state.rng);
+  state.card = {
+    deck: buildDeck(rng ?? state.rng),
+    discard: [],
+    turn: 0,
+    round: 1,
+    phase: 'play',
+    pending: null,
+    log: [],
+    winner: null,
+    winnerRole: null,
+    identity: true,
+    shaUsed: 0,
+    jiuBuff: false,
+    stats: { cardPlays: 0, damage: 0, judges: 0, draws: 0, turns: 0, skillUses: 0, items: 0, traps: 0, trapHits: 0, kills: 0 },
+    cardCounts: {},
+    lastKill: null,
+  };
+  state.players.forEach((p, i) => {
+    p.stat = { dealt: 0, taken: 0, casts: 0, heals: 0, hits: 0 };
+    p.cardItems = { pill: 1, ward: 1 };
+    p.lock = {};
+    for (const sk of p.char.skills.filter(s => s.type === 'passive')) {
+      for (const k of Object.keys(sk.passive || {})) p.lock[k] = (p.lock[k] || 0) + sk.passive[k];
+    }
+    p.role = roles[i] || 'rebel';
+    p.seat = i;
+    p.alive = true;
+    p.roleRevealed = p.role === 'lord';                 // 君王身份明置
+    // 身份局体力：基础沿用 1v1 的 10~14；君王按 lead 规格 +1，人多时再 +1（6~8 人局叛军集火太猛，实测君王方胜率会掉到 0~5%）
+    const lordBonus = 1 + Math.max(0, Math.floor((n - 4) / 3));      // 4人+1、7~8人+2
+    const guardBonus = n >= 6 ? 1 : 0;                                // 6~8 人局叛军 3~4 个，相邦也 +1 才扛得住
+    p.maxHp = Math.max(10, Math.min(14, Math.round((p.char.maxHp || 1000) / 91)))
+      + (p.role === 'lord' ? lordBonus : 0) + (p.role === 'chancellor' ? guardBonus : 0);
+    p.hp = p.maxHp;
+    p.hand = [];
+    p.equip = { weapon: null, armor: null, horse: null };
+    p.judge = [];
+    p.skipPlay = false;
+    p.skipDraw = false;
+    p.dead = false;
+    p.team = i;
+    p.skillLv = {};
+    p.traps = [];
+    p.turnsStarted = 0;
+    p.firstTurnBonus = false;
+    p.rangeBonus = 0; p.dmgBonus = 0; p.guardNext = 0; p.heavyGuard = 0;
+    p.skills = [];
+    for (const sk of p.char.skills.filter(s => s.type !== 'passive')) p.skills.push({ ...sk, kind: 'skill' });
+    for (let k = 0; k < 4; k++) cardDraw(state, p, 1);
+  });
+  // 只发"发牌完毕"的信号与人数；各自的身份从自己的快照里读（避免把隐藏身份广播出去）
+  pushQueue(state, { type: 'roleDeal', seats: n, roles: IDENTITY_SETUPS[n].length });
+  beginTurn(state, state.players[0]);
+}
+
+// 身份局胜负判定：君王+相邦 / 叛军 / 纵横家 三线
+function identityCheckWin(state) {
+  const c = state.card;
+  if (!c || c.phase === 'over') return false;
+  const lord = identityRoleOf(state, 'lord');
+  const rebelsAlive = state.players.some(p => p.role === 'rebel' && p.alive !== false);
+  const schemerAlive = state.players.some(p => p.role === 'schemer' && p.alive !== false);
+  const lordAlive = !!lord && lord.alive !== false;
+  let winnerRole = null;
+  if (!lordAlive) {
+    if (schemerAlive) {
+      // 君王已死但纵横家还活着：游戏继续（纵横家 vs 剩下的相邦）；只剩纵横家时他才赢
+      const others = state.players.filter(p => p.alive !== false && p.role !== 'schemer');
+      if (!others.length) winnerRole = 'schemer';
+    } else winnerRole = 'rebel';
+  } else if (!rebelsAlive && !schemerAlive) winnerRole = 'lord';
+  if (!winnerRole) return false;
+  c.winnerRole = winnerRole;
+  c.winner = winnerRole === 'lord' ? (lord ? lord.id : null)
+    : winnerRole === 'rebel' ? (state.players.find(p => p.role === 'rebel' && p.alive !== false)?.id
+      || state.players.find(p => p.role === 'rebel')?.id || null)
+      : (state.players.find(p => p.role === 'schemer')?.id || null);
+  c.phase = 'over';
+  state.phase = 'over';
+  state.winner = winnerRole;
+  const winP = state.players.find(p => p.id === c.winner) || null;
+  pushQueue(state, {
+    type: 'gameOver', winner: winnerRole,
+    winnerPlayer: c.winner, winnerName: winP ? winP.name : null,
+    rounds: c.round, alive: state.players.filter(p => p.alive !== false).length,
+    roles: state.players.map(p => ({ id: p.id, role: p.role, alive: p.alive !== false, kills: p.kills || 0 })),
+    stats: { ...(c.stats || {}) },
+  });
+  return true;
+}
+
+// 击杀奖惩（按 lead 的规则）：杀叛军→摸 3；君王/相邦杀相邦→弃光自己的牌；纵横家杀人→无奖惩
+function identityKillReward(state, killer, victim) {
+  const c = state.card;
+  if (!killer || killer.role === 'schemer') {
+    pushQueue(state, { type: 'killReward', player: killer ? killer.id : null, victim: victim.id, kind: 'none' });
+    return;
+  }
+  if (victim.role === 'rebel') {
+    cardDraw(state, killer, 3);
+    pushQueue(state, { type: 'killReward', player: killer.id, victim: victim.id, kind: 'rebel', draw: 3 });
+    cardLog(c, `${killer.name} 讨平叛军【${victim.name}】，摸 3 张牌`);
+  } else if (victim.role === 'chancellor' && (killer.role === 'lord' || killer.role === 'chancellor')) {
+    const n = killer.hand.length + Object.values(killer.equip).filter(Boolean).length;
+    for (const card of killer.hand.splice(0)) c.discard.push(card);
+    for (const slot of Object.keys(killer.equip)) { if (killer.equip[slot]) { c.discard.push(killer.equip[slot]); killer.equip[slot] = null; } }
+    pushQueue(state, { type: 'killReward', player: killer.id, victim: victim.id, kind: 'punish', discarded: n });
+    cardLog(c, `${killer.name} 误杀相邦【${victim.name}】，弃掉所有牌（${n} 张）`);
+  } else {
+    pushQueue(state, { type: 'killReward', player: killer.id, victim: victim.id, kind: 'none' });
+  }
+}
+
 // 卡牌模式的技能成长：按回合数自动升级（第 3/6/9 回合各升 1 级，上限 3 级）。
 // 字段与 moba 完全同名同结构（skillLv / skillCd / skillMul），客户端一套 UI 通吃两种模式。
 // 卡牌里没有"秒"这个概念，所以两个字段在卡牌里的含义是：
@@ -1364,6 +1542,14 @@ function growCardSkills(state, p) {
     pushQueue(state, { type: 'skillUp', owner: p.id, id: sk.id, lv: targetLv, name: sk.name, mode: 'card', round: c.round });
   }
 }
+
+// 需要指定目标的牌（判定/伤害/拿牌类锦囊 + 【伐】）。1v1 时目标恒定是唯一的对手；
+// 身份局由指令里的 target 指定。自用牌（摸牌/回血/装备/自我强化）不需要目标。
+const CARD_NEEDS_TARGET = {
+  sha: 1, guohe: 1, shunshou: 1, juedou: 1, nanman: 1, wanjian: 1, lebu: 1, bingliang: 1,
+  changping: 1, wanbi: 1, hezong: 1, lianheng: 1, zongheng: 1, shuanggou: 1, shenniu: 1,
+  zhizi: 1, maling: 1, xiayu: 1, huanbing: 1, lianhz: 1, menghui: 1, hezongm: 1,
+};
 
 function shuffleArr(a, rng) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -1460,6 +1646,12 @@ const cardLog = (c, text) => { c.log.push(text); if (c.log.length > 40) c.log.sh
 
 function cardDistance(state, from, to) {
   let d = 1;
+  if (state.mode === 'identity') {
+    // 环形座位：相邻为 1，绕另一边取较小值；只用存活玩家成环（死了就被跳过）
+    const seat = identitySeatRing(state);
+    const i = seat.indexOf(from.seat), j = seat.indexOf(to.seat);
+    if (i >= 0 && j >= 0) d = seat.length <= 2 ? 1 : Math.min(Math.abs(i - j), seat.length - Math.abs(i - j));
+  }
   const toh = to.equip.horse, froh = from.equip.horse;
   if (toh && toh.id === 'dilu') d += 1;
   if (toh && toh.id === 'jueying') d += 1;
@@ -1487,10 +1679,16 @@ function beginTurn(state, p) {
   p.rangeBonus = 0; p.dmgBonus = 0; p.guardNext = 0;       // 上回合的临时效果不延续（先清，再挂后手补偿）
   p.turnsStarted = (p.turnsStarted || 0) + 1;
   // 后手补偿：第二个玩家的第一个自己的回合，攻击范围 +1（只那一个回合，让他能更早够到人）
-  if (state.players.indexOf(p) === 1 && p.turnsStarted === 1 && !p.firstTurnBonus) {
+  if (state.mode === 'card' && state.players.indexOf(p) === 1 && p.turnsStarted === 1 && !p.firstTurnBonus) {
     p.firstTurnBonus = true;
     p.rangeBonus = 1;
     pushQueue(state, { type: 'firstTurnBonus', player: p.id, range: 1 });
+  }
+  // 身份局保底：回合拖到很久还没打完，就开始"粮尽"掉血（不可避），保证一定能收敛
+  if (isIdentity(state) && c.round >= 18) {
+    cardLog(c, `${p.name} 粮尽，损失 1 点体力`);
+    damageCard(state, p, 1, null);
+    if (c.phase === 'over') return;
   }
   growCardSkills(state, p);          // 技能随回合数成长（第 3/6/9 回合）
   cardLog(c, `${p.name} 的回合`);
@@ -1559,7 +1757,7 @@ function judgePhase(state, p) {
         cardLog(c, `${p.name} 火牛阵命中，受 3 点伤害`);
         damageCard(state, p, 3, null);
       } else {
-        const foe = state.players.find(x => x.id !== p.id);
+        const foe = state.mode === 'identity' ? identityNextAlive(state, p) : state.players.find(x => x.id !== p.id);
         if (foe) { foe.judge.push(card); cardLog(c, `火牛阵传给 ${foe.name}`); }
       }
     }
@@ -1627,6 +1825,27 @@ function dying(state, p, src) {
   }
   p.hp = 0;
   p.dead = true;
+  if (isIdentity(state)) {
+    p.alive = false;
+    p.roleRevealed = true;
+    // 死亡弃牌（身份局惯例）：手牌/装备/判定区/伏兵区全部进弃牌堆，避免死者被针对
+    for (const card of p.hand.splice(0)) c.discard.push(card);
+    for (const slot of Object.keys(p.equip)) { if (p.equip[slot]) { c.discard.push(p.equip[slot]); p.equip[slot] = null; } }
+    for (const card of p.judge.splice(0)) c.discard.push(card);
+    for (const card of p.traps.splice(0)) c.discard.push(card);
+    pushQueue(state, { type: 'die', player: p.id, role: p.role, seat: p.seat });
+    pushQueue(state, { type: 'roleReveal', player: p.id, role: p.role, name: IDENTITY_ROLE_NAME(p.role), seat: p.seat });
+    if (src && src.id) src.kills = (src.kills || 0) + 1;
+    if (c.stats) c.stats.kills = (c.stats.kills || 0) + 1;
+    identityKillReward(state, src, p);
+    cardLog(c, `${p.name}（${IDENTITY_ROLE_NAME(p.role)}）阵亡`);
+    if (!identityCheckWin(state)) {
+      // 死的是当前行动者 → 立刻把回合交给下一个存活玩家，否则会卡住
+      const cur = state.players[c.turn];
+      if (cur && cur.alive === false) beginTurn(state, nextTurn(state));
+    }
+    return;
+  }
   pushQueue(state, { type: 'die', player: p.id });
   c.phase = 'over';
   const winner = src ? src.id : (state.players.find(x => x.id !== p.id)?.id || null);
@@ -1672,11 +1891,13 @@ function cardInput(state, p, input) {
       pushQueue(state, { type: 'item', player: p.id, item: it, text: '回血丹：回复 1 点体力' });
       cardLog(c, `${p.name} 使用【回血丹】回复 1 点体力`);
     } else if (it === 'ward') {
+      const who = (isIdentity(state) && input.target) ? state.players.find(x => x.id === input.target && x.alive !== false) : p;
+      if (!who) return fail(state, '需要指定一个存活的目标');
       p.cardItems[it]--;
-      p.armorTemp = (p.armorTemp || 0) + 1;
+      who.armorTemp = (who.armorTemp || 0) + 1;
       if (c.stats) c.stats.items = (c.stats.items || 0) + 1;
-      pushQueue(state, { type: 'item', player: p.id, item: it, text: '护身符：获得 1 点护甲' });
-      cardLog(c, `${p.name} 使用【护身符】获得 1 点护甲`);
+      pushQueue(state, { type: 'item', player: p.id, item: it, text: '护身符：获得 1 点护甲', target: who === p ? null : who.id });
+      cardLog(c, `${p.name} 使用【护身符】${who === p ? '获得 1 点护甲' : '给 ' + who.name + ' 1 点护甲'}`);
     }
     return;
   }
@@ -1698,22 +1919,41 @@ function cardInput(state, p, input) {
     if (used.length >= globalCap) return fail(state, '本回合的技能已经用完了');
     if (usedCount >= maxUses) return fail(state, maxUses > 1 ? '这个技能本回合用完了' : '这个技能本回合用过了');
     if (p.stat) p.stat.casts++;
-    const foe = state.players.find(x => x.id !== p.id);
+    const foe = isIdentity(state) ? identityTargetFor(state, p, sk, input) : state.players.find(x => x.id !== p.id);
     used.push(sk.id);
     c.skillsUsed[p.id] = used;
     const kind = sk.kind;
     const amt = Math.max(1, Math.round(cardSkillMul(lv)));   // 1 → lv1:2 lv2:2 lv3:3
     const tag = lv > 0 ? `（${lv} 级）` : '';
-    if (kind === 'heal') { p.hp = Math.min(p.maxHp, p.hp + amt); if (p.stat) p.stat.heals += amt; cardLog(c, `${p.name} 发动【${sk.name}】${tag}，回复 ${amt} 点体力`); }
+    if (kind === 'heal') {
+      const who = (isIdentity(state) && input.target) ? (state.players.find(x => x.id === input.target && x.alive !== false) || p) : p;
+      who.hp = Math.min(who.maxHp, who.hp + amt);
+      if (p.stat) p.stat.heals += amt;
+      cardLog(c, `${p.name} 发动【${sk.name}】${tag}，回复 ${amt} 点体力${who === p ? '' : '（给 ' + who.name + '）'}`);
+    }
     else if (kind === 'shield' || kind === 'buff') { p.armorTemp = (p.armorTemp || 0) + amt; cardLog(c, `${p.name} 发动【${sk.name}】${tag}，获得 ${amt} 点护甲`); }
     else if (kind === 'dash') { cardDraw(state, p, amt); cardLog(c, `${p.name} 发动【${sk.name}】${tag}，摸 ${amt} 张牌`); }
     else { damageCard(state, foe, amt, p); cardLog(c, `${p.name} 发动【${sk.name}】${tag}，造成 ${amt} 点伤害`); }
     if (c.stats) c.stats.skillUses = (c.stats.skillUses || 0) + 1;
     return;
   }
+  // 语义指令（身份局客户端按这个发）：{type:'sha', target} / {type:'trick', id, target}
+  if (input.type === 'sha' || input.type === 'trick') {
+    if (c.phase !== 'play' || active.id !== p.id) return;
+    const wantId = input.type === 'sha' ? 'sha' : input.id;
+    const idx = p.hand.findIndex(x => x.id === wantId);
+    if (idx < 0) return fail(state, '手上没有这张牌');
+    input = { ...input, type: 'play', idx };
+  }
   if (input.type !== 'play') return;
   const card = p.hand[input.idx];
   if (!card) return;
+
+  // 目标选择：1v1 是唯一的对手（与改动前逐位一致）；身份局读指令里的 target
+  const foe = state.mode === 'identity' ? identityTargetFor(state, p, card, input) : state.players.find(x => x.id !== p.id);
+  if (CARD_NEEDS_TARGET[card.id]) {
+    if (!foe || foe.dead) return fail(state, '需要指定一个存活的目标');
+  }
 
   // 响应阶段：只能出【闪】/【杀】
   if (c.phase === 'react') {
@@ -1739,10 +1979,11 @@ function cardInput(state, p, input) {
 
   // 出牌
   if (card.id === 'sha') {
-    const foe = state.players.find(x => x.id !== p.id);
-    if (c.shaUsed >= 1 && p.equip.weapon?.id !== 'crossbow' && !c.unlimitedSha) {
-      return fail(state, '本回合【伐】已用完');
-    }
+    // 每回合【伐】次数：默认 1；秦弩/胡服骑射 = 不限；连弩 = +1；矢尽援绝等临时加成 = +N
+    const shaLimit = c.unlimitedSha || p.equip.weapon?.id === 'crossbow'
+      ? 99 : 1 + (p.shaBonus || 0) + (p.equip.weapon?.id === 'liannu' ? 1 : 0);
+    if (c.shaUsed >= shaLimit) return fail(state, '本回合【伐】已用完');
+    if (!foe) return fail(state, '需要指定一个存活的目标');
     if (cardDistance(state, p, foe) > attackRange(p)) return fail(state, '距离不够');
     p.hand.splice(input.idx, 1); c.discard.push(card);
     cardPlayed(state, p, card);
@@ -1760,10 +2001,13 @@ function cardInput(state, p, input) {
     return;
   }
   if (card.id === 'tao') {
-    if (p.hp >= p.maxHp) return fail(state, '体力已满');
+    // 身份局可以给盟友喂药（传 target）；不传 target 就是自己 → 1v1 行为逐位不变
+    const who = (isIdentity(state) && input.target) ? state.players.find(x => x.id === input.target && x.alive !== false && x.id !== p.id) : p;
+    if (!who) return fail(state, '需要指定一个存活的队友');
+    if (who.hp >= who.maxHp) return fail(state, `${who === p ? '' : who.name + ' '}体力已满`);
     p.hand.splice(input.idx, 1); c.discard.push(card);
-    p.hp = Math.min(p.maxHp, p.hp + 1);
-    cardLog(c, `${p.name} 使用【药】`);
+    who.hp = Math.min(who.maxHp, who.hp + 1);
+    cardLog(c, `${p.name} 使用【药】${who === p ? '' : '救' + who.name}`);
     cardPlayed(state, p, card);
     return;
   }
@@ -1784,7 +2028,6 @@ function cardInput(state, p, input) {
     return;
   }
   if (card.type === 'trick') {
-    const foe = state.players.find(x => x.id !== p.id);
     // 缓兵之计放宽后有前置条件：对方判定区与装备区都空着就没得拆，直接判为"打不出去"（牌不消耗）
     if (card.id === 'huanbing' && !foe.judge.length && !Object.values(foe.equip).filter(Boolean).length) {
       return fail(state, '对方判定区与装备区都是空的');
@@ -2028,9 +2271,8 @@ function resolvePending(state, dodged) {
   const target = state.players.find(x => x.id === pend.target);
 
   if (pend.kind === 'duel' && dodged) {
-    // 决斗：对方出了杀，轮到我出
-    const other = state.players.find(x => x.id !== pend.from);
-    c.pending = { ...pend, from: other.id, target: attacker.id, turns: (pend.turns || 0) + 1 };
+    // 决斗：对方出了杀，轮到我出 —— 参与者只有发起者和目标两人，互换即可（1v1 时与改动前一致）
+    c.pending = { ...pend, from: pend.target, target: pend.from, turns: (pend.turns || 0) + 1 };
     c.phase = 'react';
     return;
   }
@@ -2067,15 +2309,28 @@ function resolvePending(state, dodged) {
   }
 }
 
+// 只推进"轮到谁"：身份局跳过阵亡座位；card 模式与改动前逐位一致（+1 取模、绕回 0 算一轮）
+function nextTurn(state) {
+  const c = state.card, n = state.players.length;
+  let next = (c.turn + 1) % n;
+  if (isIdentity(state)) {
+    for (let k = 1; k <= n; k++) {
+      const cand = (c.turn + k) % n;
+      if (state.players[cand].alive !== false) { next = cand; break; }
+    }
+    if (next <= c.turn) c.round++;
+  } else if (next === 0) c.round++;
+  c.turn = next;
+  return state.players[next];
+}
+
 function endTurn(state) {
   const c = state.card;
   const p = state.players[c.turn];
   // 弃牌到体力上限
   while (p.hand.length > p.maxHp) c.discard.push(p.hand.pop());
   p.skipPlay = false;
-  c.turn = (c.turn + 1) % state.players.length;
-  if (c.turn === 0) c.round++;
-  beginTurn(state, state.players[c.turn]);
+  beginTurn(state, nextTurn(state));
 }
 
 function cardTick(state) {
@@ -2302,7 +2557,7 @@ function botAct(state, p, goal, cfg, rng) {
 // 对外入口：AI 玩家这一帧的输入（卡牌模式不走这里）
 export function botInput(state, pid, opts = {}) {
   const p = state.players.find(x => x.id === pid);
-  if (!p || p.dead || state.phase === 'over' || state.mode === 'card') return {};
+  if (!p || p.dead || state.phase === 'over' || state.mode === 'card' || state.mode === 'identity') return {};
   const cfg = BOT_DIFF[opts.difficulty] || BOT_DIFF.normal;
   const rng = state.aiRng || state.rng;
   const mem = botMem(p);
@@ -2332,14 +2587,27 @@ export const CARD_BOT_DIFF = {
 
 const cardIdx = (p, id) => p.hand.findIndex(x => x.id === id);
 
+// 1v1 卡牌 AI：目标恒定是唯一的对手（与改动前逐位一致）
 export function cardBotMove(state, pid, opts = {}) {
+  return cardBotDecide(state, pid, null, opts);
+}
+
+// 共用决策内核：显式传入目标（1v1 传 null → 自动取唯一对手；身份局传按身份选出来的对手）
+function cardBotDecide(state, pid, forcedFoe, opts = {}) {
   const c = state.card;
   const p = state.players.find(x => x.id === pid);
   if (!p || !c || p.dead || c.phase === 'over') return {};
   const cfg = CARD_BOT_DIFF[opts.difficulty] || CARD_BOT_DIFF.normal;
   const rng = state.aiRng || state.rng;
-  const foe = state.players.find(x => x.id !== p.id);
+  const foe = forcedFoe || state.players.find(x => x.id !== p.id);
   if (!foe) return {};
+  // 身份局：限制一回合内的出牌次数（手牌会越攒越多，否则 AI 永远有牌可出、回合结束不了）。
+  // 只作用于身份局 —— 1v1 的 AI 行为保持逐位不变（有基线文件守着）。
+  if (isIdentity(state)) {
+    const mark = c.round + '|' + c.turn;
+    if (!p.aiTurn || p.aiTurn.mark !== mark) p.aiTurn = { mark, n: 0 };
+    if (p.aiTurn.n >= (opts.maxPlaysPerTurn || 6)) return { type: 'end' };
+  }
 
   // 响应阶段：需要【避】/【伐】就出，没有就放弃
   if (c.phase === 'react') {
@@ -2435,12 +2703,99 @@ export function cardBotMove(state, pid, opts = {}) {
   return { type: 'end' };
 }
 
+// 身份局 AI：按身份挑目标（君王/相邦打叛军→纵横家；叛军打君王；纵横家先装忠臣再反水）
+function identityRoleFoe(state, p) {
+  const alive = state.players.filter(o => o.alive !== false && o.id !== p.id);
+  if (!alive.length) return null;
+  const nearest = (list) => {
+    let best = null, bd = 1e9;
+    for (const o of list) { const d = cardDistance(state, p, o); if (d < bd) { bd = d; best = o; } }
+    return best;
+  };
+  const lord = state.players.find(o => o.role === 'lord');
+  const rebels = alive.filter(o => o.role === 'rebel');
+  const schemers = alive.filter(o => o.role === 'schemer');
+  const chancellors = alive.filter(o => o.role === 'chancellor');
+  if (p.role === 'lord' || p.role === 'chancellor') {
+    if (rebels.length) return nearest(rebels);
+    if (schemers.length) return nearest(schemers);
+    return nearest(alive);                      // 只剩自己人也要打最近的，避免卡住
+  }
+  if (p.role === 'rebel') {
+    if (lord && lord.alive !== false) return lord;
+    return nearest(chancellors.length ? chancellors : alive);
+  }
+  // 纵横家：① 装忠臣（打叛军）② 清场（打相邦）③ 反水（单挑君王）
+  if (rebels.length) return nearest(rebels);
+  if (chancellors.length) return nearest(chancellors);
+  if (lord && lord.alive !== false) return lord;
+  return nearest(alive);
+}
+
+// 射程内最近的存活玩家（身份局 AI 的回溯目标）
+function identityReachableFoe(state, p) {
+  let best = null, bd = 1e9;
+  const range = attackRange(p);
+  for (const o of state.players) {
+    if (o.id === p.id || o.alive === false) continue;
+    const d = cardDistance(state, p, o);
+    if (d <= range && d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+
+// 身份局 AI 入口：返回可直接喂 setInput 的输入（含 target）
+export function identityBotMove(state, pid, opts = {}) {
+  const c = state.card;
+  const p = state.players.find(x => x.id === pid);
+  if (!p || !c || !isIdentity(state) || c.phase === 'over' || p.alive === false) return {};
+  // 身份局的"保君王"逻辑：君王血低时，相邦优先把治疗手段给君王（药/护身符/治疗技能）
+  if (c.phase === 'play' && (p.role === 'chancellor' || p.role === 'lord')) {
+    const lord = state.players.find(x => x.role === 'lord');
+    if (lord && lord.alive !== false && lord.id !== p.id && lord.hp < lord.maxHp * 0.4) {
+      const mark = c.round + '|' + c.turn;
+      if (!p.aiTurn || p.aiTurn.mark !== mark) p.aiTurn = { mark, n: 0 };
+      // 一回合只出手一次救君王：否则相邦每回合能把君王奶满，"保君王"变成无敌（实测 4~6 人局君王方 98%/88%）
+      if (p.aiTurn.n < (opts.maxPlaysPerTurn || 6) && !p.aiTurn.healedLord) {
+        const taoIdx = p.hand.findIndex(x => x.id === 'tao');
+        if (taoIdx >= 0) { p.aiTurn.healedLord = true; p.aiTurn.n++; return { type: 'play', idx: taoIdx, target: lord.id }; }
+        if (p.cardItems?.ward && !lord.armorTemp) { p.aiTurn.healedLord = true; p.aiTurn.n++; return { type: 'item', item: 'ward', target: lord.id }; }
+        const healIdx = (p.skills || []).findIndex((sk, i) => sk.kind === 'heal'
+          && !((c.skillsUsed?.[p.id] || []).includes(sk.id) || []).length
+          && (((c.skillsUsed?.[p.id]) || []).length < cardSkillGlobalCap(p)));
+        if (healIdx >= 0) { p.aiTurn.healedLord = true; p.aiTurn.n++; return { type: 'skill', idx: healIdx, target: lord.id }; }
+      }
+    }
+  }
+  const foe = identityRoleFoe(state, p);
+  let act = cardBotDecide(state, pid, foe, opts);
+  // 卡牌是回合制：空输入（被"节奏节流"挡下）会让这个回合永远结束不了（实测卡死 300 秒）。
+  // 所以主决策为空时，用 gap=0 立刻再决策一次，保证每帧都给出一个明确输入。
+  if (!act || !act.type) act = cardBotDecide(state, pid, foe, { ...opts, gap: 0 });
+  // 身份局特有：按身份选的目标够不着时，用射程内最近的人再试一次；否则双方都够不着就会一直空过回合
+  if (!act || !act.type || act.type === 'end') {
+    const reach = identityReachableFoe(state, p);
+    if (reach && (!foe || reach.id !== foe.id)) {
+      const retry = cardBotDecide(state, pid, reach, { ...opts, gap: 0 });
+      if (retry && retry.type) act = retry;        // 'end' 也要采纳，否则又变成空输入
+    }
+  }
+  if (!act || !act.type) return act || {};
+  if (isIdentity(state) && p.aiTurn && act.type !== 'end') p.aiTurn.n++;
+  if (act.type === 'play' && act.idx !== undefined) {
+    const card = p.hand[act.idx];
+    if (card && CARD_NEEDS_TARGET[card.id] && foe) return { ...act, target: foe.id };
+  }
+  if (act.type === 'skill' && foe) return { ...act, target: foe.id };
+  return act;
+}
+
 // ---------------- 快照 ----------------
 export function snapshot(state, viewerId = null) {
-  if (state.mode === 'card') {
+  if (state.mode === 'card' || state.mode === 'identity') {
     const c = state.card || {};
     return {
-      mode: 'card', phase: c.phase === 'over' ? 'over' : c.phase, t: state.t,
+      mode: state.mode, phase: c.phase === 'over' ? 'over' : c.phase, t: state.t,
       turn: c.turn, round: c.round, active: c.active,
       winner: c.winner, pending: c.pending ? { ...c.pending, card: undefined } : null,
       players: state.players.map(p => ({
@@ -2457,6 +2812,15 @@ export function snapshot(state, viewerId = null) {
         skillCd: cardSkillSheet(p, c, 'cd'),
         skillMul: cardSkillSheet(p, c, 'mul'),
         traps: (p.traps || []).map(x => ({ id: x.id, name: x.name, text: x.text, color: x.color, dmg: x.dmg || 2 })),
+        // ---- 身份局专有（card 模式下这些是 undefined，不影响老字段）----
+        role: isIdentity(state) ? ((p.id === viewerId || p.roleRevealed) ? p.role : 'hidden') : undefined,
+        roleRevealed: isIdentity(state) ? !!p.roleRevealed : undefined,
+        roleName: isIdentity(state) ? ((p.id === viewerId || p.roleRevealed) ? IDENTITY_ROLE_NAME(p.role) : '隐藏') : undefined,
+        seat: isIdentity(state) ? p.seat : undefined,
+        alive: isIdentity(state) ? p.alive !== false : undefined,
+        kills: isIdentity(state) ? (p.kills || 0) : undefined,
+        targets: isIdentity(state) && p.alive !== false ? state.players.filter(o => o.alive !== false && o.id !== p.id)
+          .map(o => ({ id: o.id, dist: cardDistance(state, p, o), inRange: cardDistance(state, p, o) <= attackRange(p) })) : undefined,
         turnBuffs: { range: p.rangeBonus || 0, dmg: p.dmgBonus || 0, guard: p.guardNext || 0, armor: p.armorTemp || 0 },
       })),
       deckCount: c.deck?.length || 0,
@@ -2464,6 +2828,11 @@ export function snapshot(state, viewerId = null) {
       shaUsed: c.shaUsed || 0,
       maxSha: state.players.some(p => p.equip?.weapon?.id === 'crossbow') ? 99 : 1,
       lastFail: c.lastFail || null,
+      // 身份局：观战者视角 + 终局阵营
+      spectator: isIdentity(state) ? !!(viewerId && state.players.find(x => x.id === viewerId && x.alive === false)) : undefined,
+      identity: isIdentity(state) || undefined,
+      winnerRole: isIdentity(state) ? (c.winnerRole || null) : undefined,
+      aliveCount: isIdentity(state) ? state.players.filter(x => x.alive !== false).length : undefined,
       stats: { ...(c.stats || {}) },
       cardCounts: c.cardCounts || {},
       log: (c.log || []).slice(-8),

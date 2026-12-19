@@ -4,7 +4,7 @@ import {
   HEROES, STATES, heroToChar, COUNTERS, countersOf,
   validateBuild, skillCost, statCost, suggestElement, compileCharacter,
 } from '../shared/data.js';
-import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver, botInput, cardBotMove } from '../shared/sim.js';
+import { createMatch, setInput as simSetInput, tick as simTick, snapshot as simSnapshot, isOver as simOver, botInput, cardBotMove, identityBotMove } from '../shared/sim.js';
 import { processPhoto, makeSprites, simpleSprite, makeCharacterArt } from './photo.js';
 import { BattleRenderer } from './render.js';
 import { Renderer3D } from './render3d.js';
@@ -15,7 +15,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = n => Math.round(n);
 
-const VERSION = 'v8.0';
+const VERSION = 'v9.0';
 
 // 测试版反馈联系方式（用户提供后填入）
 const FEEDBACK = {
@@ -213,6 +213,55 @@ function skillFx(element) {
   }
 }
 
+// ---- 多人身份局：座位条 ----
+const ROLE_NAME = { lord: '君王', chancellor: '相邦', rebel: '叛军', schemer: '纵横家' };
+// 卡牌类模式（1v1 战牌 + 多人身份局）：共用卡牌界面
+const isCardLike = (m) => m === 'card' || m === 'identity';
+
+// 座位条（2~8 人）：显示所有对手，可点选目标
+function seatBar(snap, meId, onPick) {
+  const seats = snap.players.filter(p => p.id !== meId);
+  const activeId = snap.active;
+  const tgt = S.cardTarget || null;
+  const pickable = !!onPick && S.needTarget;
+  return `<div class="sgs-seats">${seats.map(p => {
+    const isTurn = p.id === activeId;
+    const meTurn = snap.active === meId;
+    const isDead = p.dead || p.alive === false;
+    const cls = ['sgs-seat'];
+    if (isTurn) cls.push(meTurn ? 'turn' : 'turn-foe');
+    if (isDead) cls.push('dead');
+    if (tgt === p.id) cls.push('target');
+    if (pickable && !isDead) cls.push('pickable');
+    // 身份徽标：君王恒公开；其他人死了也公开（身份局惯例）
+    const role = (p.roleRevealed || p.role === 'lord' || isDead) ? (p.role || null) : null;
+    return `<div class="${cls.join(' ')}" data-seat="${p.id}">
+      ${role ? `<span class="role-badge ${role}">${ROLE_NAME[role] || ''}</span>` : ''}
+      <img src="art/heroes/${p.heroId || 'baiqi'}-face.jpg" alt="">
+      <div class="st-b">
+        <div class="st-n">${p.name}</div>
+        <div class="st-hp">${Array.from({ length: p.maxHp || 0 }, (_, i) =>
+          `<i class="${i < (p.hp || 0) ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="st-c">手牌 ${p.handCount ?? 0}${p.armor ? ' · 甲 ' + p.armor : ''}</div>
+      </div>
+      ${p.seat != null ? `<span class="seat-no">${p.seat + 1}</span>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+// 身份揭示演出
+function roleRevealShow(role, isMe) {
+  const box = $('#roleReveal');
+  if (!box) return;
+  const tip = { lord: '你是君王 · 明置身份', chancellor: '你是相邦 · 辅佐君王',
+    rebel: '你是叛军 · 推翻君王', schemer: '你是纵横家 · 先除众人' }[role] || '';
+  box.innerHTML = `<div class="rr-card" style="background-image:url(art/roles/${role}.jpg)"></div>
+    <div class="rr-tip">${tip}</div>`;
+  box.classList.add('on');
+  sfx.turn?.();
+  setTimeout(() => { box.classList.remove('on'); box.innerHTML = ''; }, 1700);
+}
+
 // 开局演出
 function openingShow(meHero, foeHero) {
   const box = $('#opening');
@@ -294,6 +343,8 @@ function renderHome() {
   const modes = [
     { id: 'card', name: '战国杀', sub: '1v1 卡牌对战', icon: 'i-card',
       tags: '47 牌面 · 109 张牌池 · 七雄武将', main: true },
+    { id: 'identity', name: '合纵局', sub: '3-8 人身份对战', icon: 'i-team',
+      tags: '君王 · 相邦 · 叛军 · 纵横家', multi: true },
     { id: 'fight', name: '影斗', sub: '1v1 实时格斗', icon: 'i-sword', tags: '连招 · 重击 · 技能', beta: true },
     { id: 'moba', name: '推塔', sub: '团战推塔', icon: 'i-team', tags: '兵线 · 防御塔 · 基地', beta: true },
     { id: 'arena', name: '乱斗', sub: '2-6 人团战', icon: 'i-bolt', tags: '抢人头 · 先到 8 分', beta: true },
@@ -304,7 +355,7 @@ function renderHome() {
     b.dataset.mode = md.id;
     b.innerHTML = `
       <span class="m-ic"><svg><use href="#${md.icon}"/></svg></span>
-      <span class="m-name">${md.name}${md.main ? '<i class="main-tag">主玩法</i>' : ''}${md.beta ? '<i class="beta-tag">测试版</i>' : ''}</span>
+      <span class="m-name">${md.name}${md.main ? '<i class="main-tag">主玩法</i>' : ''}${md.multi ? '<i class="multi-tag">多人</i>' : ''}${md.beta ? '<i class="beta-tag">测试版</i>' : ''}</span>
       <span class="m-sub">${md.sub}</span>
       <span class="m-tags">${md.tags}</span>`;
     b.onclick = () => { S.mode = md.id; renderHome(); };
@@ -1119,6 +1170,7 @@ function startSolo(mode) {
   const bf = $('#beta-flag');
   if (bf) bf.style.display = (mode !== 'card') ? '' : 'none';
   if (mode === 'card') return openSelect();
+  if (mode === 'identity') return openIdentitySetup();
   if (mode === 'moba') return startSoloMoba();
   const mine = S.char || compileCharacter({
     id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
@@ -1252,6 +1304,61 @@ function preloadCardArt() {
 }
 window.preloadCardArt = preloadCardArt;
 
+// 合纵局：先选人数
+function openIdentitySetup() {
+  const box = $('#identitySetup');
+  box.innerHTML = `<div class="ids-panel">
+    <h3>合纵局</h3>
+    <p class="ids-sub">3~8 人身份对战 · 与其他玩家对战请建房</p>
+    <div class="ids-nums">
+      ${[3,4,5,6,7,8].map(n => `<button data-n="${n}">
+        <b>${n}</b><span>人</span>
+        <em>${n <= 4 ? '快局' : n <= 6 ? '标准' : '混战'}</em></button>`).join('')}
+    </div>
+    <div class="ids-roles">
+      <span class="role-badge lord">君王</span> 杀光叛军与纵横家
+      <span class="role-badge chancellor">相邦</span> 保君王
+      <span class="role-badge rebel">叛军</span> 杀君王
+      <span class="role-badge schemer">纵横家</span> 先除众人
+    </div>
+    <button id="ids-close" class="ids-close">返回</button>
+  </div>`;
+  box.classList.add('on');
+  $('#ids-close').onclick = () => { box.classList.remove('on'); sfx.ui(); };
+  $$('.ids-nums button', box).forEach(b => {
+    b.onclick = () => { box.classList.remove('on'); sfx.ui(); startSoloIdentity(Number(b.dataset.n)); };
+  });
+}
+
+function startSoloIdentity(n) {
+  const mine = S.char || compileCharacter({
+    id: 'me', name: S.build.name || S.name || '菜鸡', element: S.build.element,
+    chaos: S.build.chaos, stats: S.build.stats,
+    skills: S.build.skills.length ? S.build.skills : ['flame_shot', 'gale_step', 'thunder_palm', 'p_rage'],
+  });
+  const used = new Set([mine.heroId]);
+  const players = [{ id: 'me', name: mine.name || '你', char: mine }];
+  for (let i = 1; i < n; i++) {
+    let h = HEROES[Math.floor(Math.random() * HEROES.length)];
+    let guard = 0;
+    while (used.has(h.id) && guard++ < 30) h = HEROES[Math.floor(Math.random() * HEROES.length)];
+    used.add(h.id);
+    players.push({ id: 'ai' + i, name: h.name, char: compileCharacter({ ...heroToChar(h), id: 'ai' + i }) });
+  }
+  S.local = createMatch({ mode: 'identity', seed: Date.now(), players });
+  S.localId = 'me';
+  S.cardAcc = 0;
+  S.identitySig = null;
+  startGame({ mode: 'identity', local: true, roster: players.map(p => ({ id: p.id, name: p.name })) });
+  // 身份揭示
+  const meP = players[0];
+  setTimeout(() => {
+    const snap = simSnapshot(S.local, 'me');
+    const r = snap.players.find(x => x.id === 'me');
+    if (r && r.role) roleRevealShow(r.role, true);
+  }, 2400);
+}
+
 function startSoloCard() {
   const meH = S.char && HEROES.find(h => h.id === S.char.heroId);
   const foeH = (SEL && SEL.foe) || null;
@@ -1294,12 +1401,17 @@ function _unusedStartSoloCard() {
 
 let aiCardAt = 0;
 function aiCardAct() {
-  // 卡牌 AI 策略在 sim.js 的 cardBotMove（纯函数、走 state.aiRng、能在 Node 里跑 200 局平衡测试）
+  // 卡牌/身份局 AI 都在 sim.js（纯函数、走 state.aiRng、能在 Node 里跑几百局平衡测试）
   const sim = S.local;
-  if (!sim?.card || sim.t < aiCardAt) return;
+  if (sim.t < aiCardAt) return;
+  const isIdentity = sim.mode === 'identity';
+  if (!isIdentity && !sim.card) return;
+  if (isIdentity && !sim.identity) return;
+  const bot = isIdentity ? identityBotMove : cardBotMove;
   for (const p of sim.players) {
     if (p.id === S.localId) continue;
-    simSetInput(sim, p.id, cardBotMove(sim, p.id, { difficulty: S.diff }));
+    if (isIdentity && (p.alive === false || p.dead)) continue;
+    simSetInput(sim, p.id, bot(sim, p.id, { difficulty: S.diff }));
   }
   aiCardAt = sim.t + 0.8;
 }
@@ -1413,8 +1525,8 @@ function startGame(m) {
   S.lastTs = 0;
   if (S.renderer) { S.renderer.fx = []; S.renderer.particles = []; S.renderer.rings = []; S.renderer.numbers = []; }
   showScreen('game');
-  $('#game-hud').classList.toggle('card-mode', m.mode === 'card');
-  $('#card-ui').classList.toggle('on', m.mode === 'card');
+  $('#game-hud').classList.toggle('card-mode', isCardLike(m.mode));
+  $('#card-ui').classList.toggle('on', isCardLike(m.mode));
   $('#battle-hud').classList.toggle('on', m.mode !== 'card');
   $('#touch').classList.toggle('on', m.mode !== 'card');
   $('#result').classList.remove('on');
@@ -1466,7 +1578,7 @@ function startGame(m) {
   }
   if (m.mode !== 'card') $('#cv').style.display = '';
   if (!S.loopOn) { S.loopOn = true; requestAnimationFrame(loop); }
-  toast(m.mode === 'card' ? '你的回合开始' : '战斗开始！');
+  toast(isCardLike(m.mode) ? '你的回合开始' : '战斗开始！');
 }
 
 // 自适应画质：按实测帧时间逐级升降（抽出来方便测试）
@@ -1505,7 +1617,7 @@ function loop(ts) {
   adaptQuality(dt);
   try {
     if (S.local && !S.localDone) {
-      if (S.local.mode === 'card') stepCardLocal(dt);
+      if (isCardLike(S.local.mode)) stepCardLocal(dt);
       else stepLocal(dt);
       if (S.renderer && S.snapLocal) S.renderer.render(S.snapLocal, S.localId, dt);
     } else if (S.renderer && S.snap?.world) {
@@ -1534,7 +1646,7 @@ function loop(ts) {
 function onSnap(snap) {
   S.prevSnap = S.snap;
   S.snap = snap;
-  if (snap.mode === 'card') {
+  if (isCardLike(snap.mode)) {
     for (const ev of snap.events || []) if (ev.type === 'cardfx' || ev.type === 'log') sfx.card();
     renderCard(snap);
     return;
@@ -1971,9 +2083,131 @@ function portraitHTML(p, mine) {
   return `<div class="sgs-tile" style="--c:${st.color}"><span>${(p.name || '将')[0]}</span></div>`;
 }
 
+
+// ============ 多人身份局渲染 ============
+const TARGET_CARDS = new Set(['sha','guohe','shunshou','juedou','nanman','wanjian','lebu','bingliang',
+  'changping','wanbi','hezong','lianheng','zongheng','shuanggou','shenniu','zhizi','maling','xiayu','huanbing','lianhz','menghui','hezongm']);
+function needsTarget(card) { return TARGET_CARDS.has(card && card.id); }
+
+function renderIdentity(snap, meId) {
+  const me = snap.players.find(p => p.id === meId);
+  if (!me) return;
+  const sig = JSON.stringify([
+    snap.phase, snap.active, snap.turn, snap.aliveCount, snap.spectator,
+    snap.players.map(p => [p.id, p.hp, p.handCount, p.alive, p.roleRevealed, p.armor]),
+    S.cardTarget, S.needTarget, (me.hand || []).map(c => c.uid).join(','),
+  ]);
+  if (sig === S.identitySig) return;
+  S.identitySig = sig;
+
+  cardFxFromEvents(snap);
+
+  const myTurn = snap.active === meId && snap.phase === 'play';
+  const reacting = snap.phase === 'react' && snap.pending?.target === meId ? snap.pending : null;
+  const alive = snap.players.filter(p => p.alive !== false && !p.dead);
+
+  // 观战：我已阵亡
+  if (snap.spectator || me.alive === false || me.dead) {
+    $('#card-ui').innerHTML = `
+      <div class="warchronicle" id="wc"></div>
+      ${seatBar(snap, meId)}
+      <div class="spec-box">
+        <b>你已阵亡</b>
+        <p>身份：${me.roleName || ''} · 击杀 ${me.kills || 0}</p>
+        <p class="spec-tip">剩余 ${snap.aliveCount ?? alive.length} 人 · 观战中</p>
+      </div>`;
+    fitCardUi();
+    return;
+  }
+
+  const hand = (me.hand || []).map((c, i) => {
+    const dis = reacting
+      ? !((reacting.need === 'shan' && c.id === 'shan') || (reacting.need === 'sha' && c.id === 'sha'))
+      : !myTurn;
+    return `<button class="sgs-card card3d t-${c.type}${dis ? ' dis' : ''}" data-idx="${i}">
+      <span class="sgs-cn">${c.name}</span>
+      <span class="sgs-ct">${c.color === 'red' ? '♥' : '♠'}</span>
+      ${needsTarget(c) && myTurn ? '<span class="need-tgt">选目标</span>' : ''}
+    </button>`;
+  }).join('');
+
+  const roleTag = me.role ? `<span class="role-badge ${me.role} me-role">${me.roleName || ''}</span>` : '';
+  $('#card-ui').innerHTML = `
+    <div class="warchronicle" id="wc"></div>
+    ${seatBar(snap, meId)}
+    <div class="sgs-banner" id="sgs-banner">${
+      snap.phase === 'over' ? '对局结束' : myTurn ? '你的回合 · 请出牌' : '等待其他玩家'
+    }</div>
+    <div class="sgs-me-panel">
+      <div class="mp-av"><img src="art/heroes/${me.heroId || 'baiqi'}-face.jpg" alt="">${roleTag}</div>
+      <div class="mp-b">
+        <b>${me.name}</b>
+        ${hpDots(me)}
+        <span class="mp-c">手牌 ${me.handCount ?? 0} · 范围 ${me.range ?? 1}${me.armor ? ' · 甲 ' + me.armor : ''}</span>
+      </div>
+      <div class="mp-piles"><span>牌堆 <b>${snap.deckCount ?? '?'}</b></span>
+        <span>弃牌 <b>${snap.discardCount ?? '?'}</b></span></div>
+    </div>
+    <div class="sgs-hand">${hand}</div>
+    <div class="card-actions">
+      ${reacting ? '<button id="card-pass">不出</button>' : `<button id="card-end" ${myTurn ? '' : 'disabled'}>结束回合</button>`}
+    </div>`;
+  bindIdentityInput(snap, me);
+  fitCardUi();
+}
+
+function bindIdentityInput(snap, me) {
+  const send2 = (input) => {
+    if (S.local) simSetInput(S.local, S.localId, input);
+    else send({ t: 'input', input });
+  };
+  $$('.sgs-card', $('#card-ui')).forEach(b => {
+    b.onclick = () => {
+      if (b.classList.contains('dis')) { toast('现在出不了这张'); return; }
+      const idx = Number(b.dataset.idx);
+      const c = (me.hand || [])[idx];
+      sfx.ui();
+      if (c && needsTarget(c)) {
+        S.pendingCard = { idx };
+        S.needTarget = true;
+        S.cardTarget = null;
+        toast('选一个目标');
+        S.identitySig = null;
+        renderIdentity(simSnapshot(S.local, S.localId), S.localId);
+      } else {
+        send2({ type: 'play', idx });
+      }
+    };
+  });
+  $$('.sgs-seat', $('#card-ui')).forEach(el => {
+    el.onclick = () => {
+      if (!S.needTarget) return;
+      const tid = el.dataset.seat;
+      const t = (me.targets || []).find(x => x.id === tid);
+      if (t && t.inRange === false) { toast('距离不够'); return; }
+      const pc = S.pendingCard;
+      sfx.ui();
+      if (pc) send2({ type: 'play', idx: pc.idx, target: tid });
+      S.pendingCard = null; S.needTarget = false; S.cardTarget = null;
+      S.identitySig = null;
+    };
+  });
+  const end = $('#card-end');
+  if (end) end.onclick = () => { sfx.ui(); S.needTarget = false; send2({ type: 'end' }); };
+  const pass = $('#card-pass');
+  if (pass) pass.onclick = () => { sfx.ui(); send2({ type: 'end' }); };
+}
+
+function fitCardUi() {
+  const n = (S.snapLocal?.players || []).length || 2;
+  const ui = $('#card-ui');
+  if (ui) ui.classList.toggle('many', n >= 5);
+}
+
 function renderCard(snap) {
   startAmbient();
   const meId = myId();
+  if (snap.mode === 'identity') return renderIdentity(snap, meId);
   const me = snap.players.find(p => p.id === meId);
   const foe = snap.players.find(p => p.id !== meId);
   if (!me || !foe) return;
@@ -2634,7 +2868,7 @@ function boot() {
     };
     tryJoin();
   }
-  window.__cc = { S, send, startSolo, simSetInput, simSnapshot, showResult, sealResult, act, adaptQuality };   // 调试钩子
+  window.__cc = { S, send, startSolo, simSetInput, simSnapshot, showResult, sealResult, act, adaptQuality, seatBar, roleRevealShow, chronicle, skillFx };   // 调试钩子
   addEventListener('error', e => { window.__ccErr = String(e.message); });
   addEventListener('unhandledrejection', e => { window.__ccErr = 'rej:' + String(e.reason); });
 }
